@@ -103,14 +103,15 @@ class Worker:
         finally:
             sender.close()
 
-    def expect(self, trace: Trace, kind: str, wait: float) -> dict:
+    def expect(self, trace: Trace, kind: str, wait: float, *, record: bool = True) -> dict:
         if not self._reader.poll(wait):
             raise IncompleteRun(f"Timed out awaiting {kind}.")
         try:
             observed, details = self._reader.recv()
         except EOFError as error:
             raise IncompleteRun(f"Worker exited before {kind}.") from error
-        trace.append(observed, details)
+        if record:
+            trace.append(observed, details)
         if observed != kind:
             description = details.get("error_type", observed)
             raise IncompleteRun(f"Expected {kind}, observed {description}.")
@@ -195,7 +196,7 @@ def _matches_expected(spec: RunSpec, original: dict, final: dict,
     )
 
 
-def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints) -> RunReport:
+def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints, *, omit_checkpoint: bool = False) -> RunReport:
     raw, seed, envelope = _load_fixture(root, spec)
     trace = Trace(spec)
     worker_set = []
@@ -271,6 +272,10 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints) -> RunReport:
         else:
             first.expect(trace, "commit_observed", budget(15))
             first_result = first.expect(trace, "delivery_result", budget(15))
+            if omit_checkpoint:
+                # The test-only observer drops the event while the real worker stays parked.
+                first.expect(trace, "checkpoint_observed", budget(15), record=False)
+                first.expect(trace, "checkpoint_observed", budget(0.25))
             checkpoint = first.expect(trace, "checkpoint_observed", budget(15))
             if checkpoint["name"] != _POSTCOMMIT or checkpoint["preceding"] != "outer_commit":
                 raise IncompleteRun("The postcommit barrier did not witness the outer commit.")
@@ -326,6 +331,7 @@ def run_scenario(spec: RunSpec, *, root: Path | None = None) -> RunReport:
 
 def run_comparison(
     project: str, scenario: str, output: Path, *, root: Path | None = None,
+    _omit_checkpoint: bool = False,
 ) -> dict:
     root = (root or Path.cwd()).resolve()
     comparison_id = uuid4().hex
@@ -338,7 +344,7 @@ def run_comparison(
     lab = LabEnvironment(root).get(project)
     reports = []
     for spec in specs:
-        report = _observe_run(spec, root, lab)
+        report = _observe_run(spec, root, lab, omit_checkpoint=_omit_checkpoint)
         reports.append(report)
         if report.status == RunStatus.INCOMPLETE:
             break

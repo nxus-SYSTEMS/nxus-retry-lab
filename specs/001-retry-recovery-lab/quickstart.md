@@ -48,9 +48,9 @@ RETRY_LAB_EVIDENCE_DIR="$REVIEW_OUT/incomplete" \
 uv run --locked retry-lab reset --project "$LAB_PROJECT" --confirm "$LAB_PROJECT"
 uv run --locked retry-lab report --input "$REVIEW_OUT/inventory"
 uv run --locked retry-lab report --input "$REVIEW_OUT/scheduling"
-status=0
-uv run --locked retry-lab report --input "$REVIEW_OUT/incomplete" || status=$?
-test "$status" -eq 2
+report_rc=0
+uv run --locked retry-lab report --input "$REVIEW_OUT/incomplete" || report_rc=$?
+test "$report_rc" -eq 2
 uv run --locked pytest tests/test_trace_report.py -q
 ```
 

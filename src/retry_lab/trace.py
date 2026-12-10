@@ -14,6 +14,7 @@ import subprocess
 from time import monotonic
 
 from .contracts import RunReport, RunSpec
+from .report import read_comparison as read_comparison
 
 
 def create_output(requested: Path, root: Path) -> Path:

@@ -36,6 +36,8 @@ def _parser() -> Parser:
             command.add_argument("--fault", choices=["postcommit-preack"], default="postcommit-preack")
         if name == "reset":
             command.add_argument("--confirm", required=True)
+    report = commands.add_parser("report")
+    report.add_argument("--input", type=Path, required=True)
     return parser
 
 
@@ -56,7 +58,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = _parser().parse_args(argv)
         root = Path.cwd()
-        if args.command == "start":
+        if args.command == "report":
+            from .trace import read_comparison
+
+            outcome = read_comparison(args.input)
+        elif args.command == "start":
             _progress(f"Checking local ownership and readiness for {args.project}.")
             lab = LabEnvironment(root).start(args.project)
             outcome = {"status": "ready", "project": lab.project, "summary": lab.public_summary()}

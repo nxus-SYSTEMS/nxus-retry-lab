@@ -1,0 +1,112 @@
+# Retry lab demo runbook
+
+Use this runbook from the root of a fresh local worktree at a reviewed commit that includes the offline `report` command. The retained comparisons record successful inventory and scheduling runs. The end-to-end clean-checkout procedure below, including the incomplete run and replay after reset, is pending A10 qualification. [Acceptance tasks](../specs/001-retry-recovery-lab/tasks.md)
+
+## Prepare the worktree and local images
+
+Install CPython 3.11, uv, Git, Docker Engine and the Docker Compose v2 CLI plugin. Docker Desktop supplies the engine and plugin on macOS. Use Docker’s selected local Unix-socket context. In a dedicated shell for the demo, clear Docker host/context overrides and check the reviewed source and interpreter before starting the lab.
+
+```sh
+test -z "$(git status --porcelain --untracked-files=all)"
+git rev-parse HEAD
+uv sync --locked --python 3.11 --no-python-downloads
+uv run --locked --offline --python 3.11 --no-python-downloads python -c \
+  'import platform, sys; assert platform.python_implementation() == "CPython" and sys.version_info[:2] == (3, 11); print(platform.python_version())'
+unset DOCKER_HOST DOCKER_CONTEXT
+docker compose version
+```
+
+Stop setup if the worktree check or interpreter verification fails. Provision the two [pinned public images](../compose.yaml) once on the selected local engine before starting the experiment. The empty Docker CLI configuration keeps the public pulls independent of stored registry credentials.
+
+```sh
+(
+  set -eu
+  lab_context=$(docker context show)
+  lab_socket=$(docker context inspect "$lab_context" --format '{{ .Endpoints.docker.Host }}')
+  case "$lab_socket" in
+    unix:///*) ;;
+    *) printf '%s\n' 'Select a local Docker Unix-socket context.' >&2; exit 1 ;;
+  esac
+  public_config=$(mktemp -d /tmp/nxus-retry-public.XXXXXXXX)
+  trap 'rmdir "$public_config"' EXIT
+  docker --config "$public_config" --host "$lab_socket" pull \
+    docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a
+  docker --config "$public_config" --host "$lab_socket" pull \
+    docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+)
+```
+
+After provisioning, the runtime uses the local Docker engine and the two local services. The lab starts with image pulls disabled. The following commands also put uv in offline mode for this shell.
+
+## Start the lab and run both comparisons
+
+Keep the same checkout and shell through reset. Create a private parent directory outside the worktree. Each comparison creates its own child directory, which must be absent before you run it.
+
+```sh
+export UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never
+REVIEW_OUT=$(mktemp -d /tmp/nxus-retry-review.XXXXXXXX)
+LAB_PROJECT=$(uv run --locked python -c 'from uuid import uuid4; print("review-" + uuid4().hex)')
+uv run --locked retry-lab start --project "$LAB_PROJECT"
+```
+
+Continue when start reports the project as `ready` and displays two resolved loopback endpoints. It generates private, disposable credentials for this project. Keep its ignored ownership configuration in place until reset completes.
+
+```sh
+uv run --locked retry-lab compare --project "$LAB_PROJECT" --scenario inventory \
+  --output "$REVIEW_OUT/inventory"
+uv run --locked retry-lab compare --project "$LAB_PROJECT" --scenario scheduling \
+  --output "$REVIEW_OUT/scheduling"
+```
+
+Use the retained observations as a reference when reading the fresh comparisons.
+
+| Comparison | Retained execution | Observed outcome |
+| --- | --- | --- |
+| Inventory A01–A02 | `475ad67` · [Evidence index](../evidence/inventory/comparison.json) · [Readback summary](../evidence/inventory/report.md) | Both legs had stock 9 and one reservation at the checkpoint. After redelivery, naïve ended at stock 8 with two reservations. Protected ended at stock 9 with one reservation and returned the original ID. |
+| Scheduling A07 | `42ac32f` · [Evidence index](../evidence/scheduling/comparison.json) · [Readback summary](../evidence/scheduling/report.md) | Independent reads in each leg found the original appointment and its four allocations at the checkpoint and after recovery. The naïve redelivery returned `resource_conflict`. Protected returned the original appointment ID. |
+
+The additional retained tests cover fresh intent, conflict and continuation, rollback, and concurrent claims for inventory, plus capacity contention, adjacent slots, and changed-slot identity conflict for scheduling. [Inventory A03–A06](../evidence/inventory/identity-verification.json) · [Scheduling A08–A09](../evidence/scheduling/capacity-verification.json)
+
+## Capture the incomplete run and reset
+
+While Docker is available, run the test-only checkpoint-loss case. It starts a separate test-owned project, withholds the supervisor’s checkpoint observation, and exports its partial inventory comparison before the fixture cleans up that project. It exercises the real worker, broker, and database. The checked-in verifier fixture covers offline validation separately.
+
+```sh
+RETRY_LAB_EVIDENCE_DIR="$REVIEW_OUT/incomplete" \
+  uv run --locked pytest tests/acceptance/test_rabbitmq_evidence.py -q -k test_incomplete_live_run
+```
+
+Keep the partial comparison even if the test fails. Once the runs finish, reset the successful-run project by typing its exact name in both arguments. Review the printed project and the list of containers, network, and volumes. The ownership check limits removal to that project and the exports remain under `$REVIEW_OUT`.
+
+```sh
+uv run --locked retry-lab reset --project "$LAB_PROJECT" --confirm "$LAB_PROJECT"
+```
+
+## Review the evidence offline
+
+Run the same reader after teardown. The inventory and scheduling reports should return `0` when their evidence verifies. The readable incomplete bundle should identify the missing checkpoint and return `2`. Missing, unreadable, or unverifiable required evidence also returns `2`. A fully observed outcome that contradicts the scenario expectation returns `1`. Treat the retained bundles as recorded replay when using them in the demo.
+
+```sh
+uv run --locked retry-lab report --input "$REVIEW_OUT/inventory"
+uv run --locked retry-lab report --input "$REVIEW_OUT/scheduling"
+report_rc=0
+uv run --locked retry-lab report --input "$REVIEW_OUT/incomplete" || report_rc=$?
+test "$report_rc" -eq 2
+```
+
+1. Open each `comparison.json` and follow its relative report, manifest and JSON Lines trace references. The reader checks the referenced hashes.
+2. In both complete traces, verify one confirmed persistent publish per leg, the first delivery, the post-commit checkpoint, the forced worker exit, and a replacement worker receiving the original event and operation with the same body digest and the broker’s redelivery flag.
+3. Follow the independent readback references at the checkpoint and after recovery. Compare the committed reservation or appointment rows and the recovered result IDs. An acknowledgment attempt records the client action. The broker’s receipt is unknown.
+4. In the incomplete trace, identify the last observed phase and the missing checkpoint. Leave unobserved committed effects unknown. Retain the whole bundle and its original source revision if promoting it into reviewed evidence.
+
+To replay an existing bundle, give `report --input` its directory, such as `evidence/inventory` or `evidence/scheduling`. [Evidence format and provenance](../specs/001-retry-recovery-lab/contracts/message-evidence.md)
+
+## Diagnose startup, run, or cleanup failures
+
+- If setup or start fails, check CPython 3.11, the locked environment, Docker’s local context, and both pinned local images. If the project name already exists, choose a new one or use scoped reset only for a project you still own from the same checkout.
+- After a run fails or times out, preserve the output and read the last observed trace phase. Check an ambiguous publish or commit against the original run before attempting another comparison. A fresh comparison uses a new output path and new run namespaces.
+- If reset refuses ownership, keep the ownership file and investigate from the same checkout and Docker context. Avoid broad Docker cleanup commands. For support, share the lab command name, phase, exit code, source revision, and a reviewed trace excerpt. Keep raw environment dumps, credentials, and private paths out of support messages. [CLI diagnostics](../specs/001-retry-recovery-lab/contracts/runner-cli.md#results-and-deadlines)
+
+## Try one synthetic fixture change
+
+In a disposable copy of the reviewed worktree, change the inventory fixture’s `event-1` and `intent-1` to `event-exercise-1` and `intent-exercise-1`. Use a new project and a fresh output parent, then rerun only the inventory comparison. Verify that both legs share the changed fixture digest, each delivery and its redelivery carry the new IDs, and the stock and reservation counts still match the table above. Reset the exercise project from its own checkout. Keep the modified-worktree capture as diagnostic exercise material. [Inventory fixture](../scenarios/inventory.json)
