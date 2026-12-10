@@ -1,0 +1,63 @@
+{
+  "artifacts": [
+    {
+      "path": "evidence/qualification/final-review.json",
+      "sha256": "37edaa73a85611964197e2cac9c06e0ab04be50e79ea460c22e80bf92da3de3c"
+    },
+    {
+      "path": "media/scene-evidence.json",
+      "sha256": "d699c9688ac30aa850304faa344c9b4bc4125586a30f572316428841a6f8724a"
+    },
+    {
+      "path": "media/script.md",
+      "sha256": "a96e0321716a40da354048ef63cbbb2c8dfe90124e90dbb26d69c2a0a0a12436"
+    },
+    {
+      "path": "media/captions.vtt",
+      "sha256": "6e8926c643b3c88e500143088074c79c31b68d5d5efab469f8740cb962589832"
+    }
+  ],
+  "executed_at": "2026-12-10T22:45:24.667873+00:00",
+  "kind": "qualification",
+  "result": "PASS",
+  "schema_version": 1,
+  "scope": [
+    "FR-011"
+  ],
+  "scope_hashes": {
+    "assets/ui/walkthroughs/manifest.json": "6312b295a856e7752563c1ef5a95ae090d5e085df7e3e610f23cd27ba5b164e0",
+    "assets/ui/walkthroughs/record-inspection-annotation.svg": "0fdd5c8d8362c884a0c2e2ab9a01eb661f3f131ee12d1c13964a746b6061b0da",
+    "assets/ui/walkthroughs/record-inspection.png": "8c449ccd6f22d0b2e3524a72a12306a291240ed256d0ff9f55a808dc54b5d72b",
+    "assets/ui/walkthroughs/reset-recovery-annotation.svg": "0a397a39d0b82b4ce8f1dea728298f6afc4e24da04c0a97c17e87c9362f8c139",
+    "assets/ui/walkthroughs/reset-recovery.png": "a3b928c2c634bfe60ecea30b16c701bd630627f1d3d9b954c1037e79b8c96530",
+    "assets/ui/walkthroughs/run-controls-annotation.svg": "7287b56fa98593ffc2849a1ca2484f2bb4b9f14a1fe8f3f23f82b65306105458",
+    "assets/ui/walkthroughs/run-controls.png": "6c78d9dd87d9e9bd572bc4503fc3381b32b71822509bb763ba69c1d3be8165b7",
+    "docs/demo-runbook.md": "533a2680aa4b37a66f3acb59d42fb1d4917d558995823e581fd2147e89ab0b29",
+    "docs/internal/as-built/architecture.md": "b48de27d83ba86a4c02c94c7e8f5ca32553b27bf765755332a69bc85aa9924e2",
+    "docs/internal/as-built/code-walkthrough.md": "3c02cf07a64cf4510b129e7aa456f69b8ee4acadacfe4450603cbd9a821dee3d",
+    "docs/user/walkthroughs/a01-inventory-negative-control.md": "b69c272f848754e78dd03e528d19c995935d83db930d2c6e42b88ec5c8dda832",
+    "docs/user/walkthroughs/a02-protected-replay.md": "46845706941c320fdd3ceedc668b7789d7b213bbce98b8a0b45ff9339ff4b6d2",
+    "docs/user/walkthroughs/a03-fresh-intent.md": "b8aa267bf1dc6bf3d6c88e885c46b58565496b1d9027e42216adbc13947a1a07",
+    "docs/user/walkthroughs/a04-identity-conflict.md": "f65b3f115320970dca75163c73188b9ee42b1cac6dc30038b642b7b08575da37",
+    "docs/user/walkthroughs/a05-rollback.md": "83ba9f6be92ef3623770f4dc9707e110171739b7c891c8e883f3e581eaedffc9",
+    "docs/user/walkthroughs/a06-operation-race.md": "fa597e0a6282fe1d628978eb331cec6c1e74d196befe9b19b34a07052289d547",
+    "docs/user/walkthroughs/a07-scheduling-replay.md": "55c049526bd8161c6dc067c31141234d1ddc9f96555b00b7f14db579a5b1ad6c",
+    "docs/user/walkthroughs/a08-resource-contention.md": "4af0f3e41464e401fbe5364c34a01e520295fb2a3d79a2e805bc30f2eaf8607b",
+    "docs/user/walkthroughs/a09-changed-slot.md": "6f58a87bc1d75d4ff46ae4aec4402de0bce1638c2b0364ce93d4a5dcf9ef4b46",
+    "docs/user/walkthroughs/a10-clean-checkout-evidence.md": "dbfe707589dcda43a81b78986e8bf437299b8c63a2c931ea4e5b3fb763de786c",
+    "docs/user/walkthroughs/catalog.json": "0aa460a63cd53b9caf722248bc6c6dd297b5f9eb42a67bd2cc4ecc2fcad049a7",
+    "docs/user/walkthroughs/controls.md": "866acc6e93d794cfe596262c6fddb7d5dccce503fe7bf3d7bd72a1693ccd4c7e",
+    "media/architecture.md": "75e90f92cd457674ce0fddfb1ab14fc32daebf011b6e88a3999da9271726202c",
+    "media/architecture.svg": "89044c75cf703f0ab967fe3eb15d24197b6e7f7a6c4049cc6aa8e9557e86f87e",
+    "media/captions.vtt": "6e8926c643b3c88e500143088074c79c31b68d5d5efab469f8740cb962589832",
+    "media/observed-timeline.md": "3a15f24ce03a521e9677393c9ef7ba0155eb132612d84969b71f2beed0b0a67c",
+    "media/scene-evidence.json": "d699c9688ac30aa850304faa344c9b4bc4125586a30f572316428841a6f8724a",
+    "media/script.md": "a96e0321716a40da354048ef63cbbb2c8dfe90124e90dbb26d69c2a0a0a12436",
+    "media/shot-list.md": "0470a1ea09b6462312e0763532a126416ad07c189321a3cd3eb76dfbd6029ce0",
+    "media/stills/inventory-after.png": "0c4a7c65c79ccd8d0bf87d4108a272d80ba59af84cb90c5e27759779c408a28d",
+    "media/stills/inventory-before.png": "40251c8af3cd6912d7da7318165e5bffc50a760940f81ddb0a766877607b4507",
+    "media/stills/scheduling-after.png": "133d2e693310a6c120675d40b5d3447787c47fff56e2d99115c08539af36ed6e",
+    "media/stills/scheduling-before.png": "afebd550cace3d9f3b65b783356e815065ebe7061d20d7f36cba7c9852fa2251"
+  },
+  "source_revision": "15772f7664d7c6c2379a2f0809b01a95932b2aae"
+}

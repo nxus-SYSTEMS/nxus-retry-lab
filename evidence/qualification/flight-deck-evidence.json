@@ -1,0 +1,82 @@
+{
+  "artifacts": [
+    {
+      "path": "evidence/qualification/final-review.json",
+      "sha256": "37edaa73a85611964197e2cac9c06e0ab04be50e79ea460c22e80bf92da3de3c"
+    },
+    {
+      "path": "evidence/qualification/clean-checkout.json",
+      "sha256": "4399bb939f5feec090458ef774d6ea74bdf8f6c89f910843682feeef379f5a0d"
+    },
+    {
+      "path": "evidence/qualification/incomplete/comparison.json",
+      "sha256": "a5403f987b507ad0984a2833e3a2c1b881070724ead8bf4861b51d09c505f773"
+    },
+    {
+      "path": "docs/user/walkthroughs/catalog.json",
+      "sha256": "0aa460a63cd53b9caf722248bc6c6dd297b5f9eb42a67bd2cc4ecc2fcad049a7"
+    }
+  ],
+  "executed_at": "2026-12-10T22:45:24.667873+00:00",
+  "kind": "qualification",
+  "result": "PASS",
+  "schema_version": 1,
+  "scope": [
+    "FR-008",
+    "FR-009",
+    "FR-010"
+  ],
+  "scope_hashes": {
+    "assets/ui/walkthroughs/manifest.json": "6312b295a856e7752563c1ef5a95ae090d5e085df7e3e610f23cd27ba5b164e0",
+    "assets/ui/walkthroughs/record-inspection-annotation.svg": "0fdd5c8d8362c884a0c2e2ab9a01eb661f3f131ee12d1c13964a746b6061b0da",
+    "assets/ui/walkthroughs/record-inspection.png": "8c449ccd6f22d0b2e3524a72a12306a291240ed256d0ff9f55a808dc54b5d72b",
+    "assets/ui/walkthroughs/reset-recovery-annotation.svg": "0a397a39d0b82b4ce8f1dea728298f6afc4e24da04c0a97c17e87c9362f8c139",
+    "assets/ui/walkthroughs/reset-recovery.png": "a3b928c2c634bfe60ecea30b16c701bd630627f1d3d9b954c1037e79b8c96530",
+    "assets/ui/walkthroughs/run-controls-annotation.svg": "7287b56fa98593ffc2849a1ca2484f2bb4b9f14a1fe8f3f23f82b65306105458",
+    "assets/ui/walkthroughs/run-controls.png": "6c78d9dd87d9e9bd572bc4503fc3381b32b71822509bb763ba69c1d3be8165b7",
+    "compose.yaml": "094c9b0e18555abba2b3e844226fad1cc3613691cef02a5b5de01c0247124d28",
+    "docs/demo-runbook.md": "533a2680aa4b37a66f3acb59d42fb1d4917d558995823e581fd2147e89ab0b29",
+    "docs/user/getting-started.md": "5434695bd6d88c8a70219ee13a357875ed23a420fce4590ed02af5d96ff33975",
+    "docs/user/recovery.md": "0a045a3b0de19a071eb53ee4d4e737d37cb5ffa353199dd04667686aa5e279c2",
+    "docs/user/walkthroughs/a01-inventory-negative-control.md": "b69c272f848754e78dd03e528d19c995935d83db930d2c6e42b88ec5c8dda832",
+    "docs/user/walkthroughs/a02-protected-replay.md": "46845706941c320fdd3ceedc668b7789d7b213bbce98b8a0b45ff9339ff4b6d2",
+    "docs/user/walkthroughs/a03-fresh-intent.md": "b8aa267bf1dc6bf3d6c88e885c46b58565496b1d9027e42216adbc13947a1a07",
+    "docs/user/walkthroughs/a04-identity-conflict.md": "f65b3f115320970dca75163c73188b9ee42b1cac6dc30038b642b7b08575da37",
+    "docs/user/walkthroughs/a05-rollback.md": "83ba9f6be92ef3623770f4dc9707e110171739b7c891c8e883f3e581eaedffc9",
+    "docs/user/walkthroughs/a06-operation-race.md": "fa597e0a6282fe1d628978eb331cec6c1e74d196befe9b19b34a07052289d547",
+    "docs/user/walkthroughs/a07-scheduling-replay.md": "55c049526bd8161c6dc067c31141234d1ddc9f96555b00b7f14db579a5b1ad6c",
+    "docs/user/walkthroughs/a08-resource-contention.md": "4af0f3e41464e401fbe5364c34a01e520295fb2a3d79a2e805bc30f2eaf8607b",
+    "docs/user/walkthroughs/a09-changed-slot.md": "6f58a87bc1d75d4ff46ae4aec4402de0bce1638c2b0364ce93d4a5dcf9ef4b46",
+    "docs/user/walkthroughs/a10-clean-checkout-evidence.md": "dbfe707589dcda43a81b78986e8bf437299b8c63a2c931ea4e5b3fb763de786c",
+    "docs/user/walkthroughs/catalog.json": "0aa460a63cd53b9caf722248bc6c6dd297b5f9eb42a67bd2cc4ecc2fcad049a7",
+    "docs/user/walkthroughs/controls.md": "866acc6e93d794cfe596262c6fddb7d5dccce503fe7bf3d7bd72a1693ccd4c7e",
+    "pyproject.toml": "8c5a5c773053f93b46b53d24c4775cf31a59d37e2543d43748c4d2892e01cbd4",
+    "scenarios/inventory.json": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "scenarios/scheduling.json": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "e95df7da142cff037477bf1d84542c177dcaf5dff3c36a8bef7ef7dfe095c2dc",
+    "src/retry_lab/contracts.py": "eb913c3102d65f0d513cc4fa3f0862bcb35d4a9730e3230ac65c86ae6d7ea97e",
+    "src/retry_lab/environment.py": "f4dba9f008bd449256825674b323f41db08b311fb80db7365275e616a995e7a7",
+    "src/retry_lab/report.py": "c35d65cce64efd662e1b37571ca5463f8167884b49048abba4d9ffb494052e36",
+    "src/retry_lab/runner.py": "c3ae047bab455eaee1b2ffd515d39d34118b5ed4a3d7161a22b65002717b6967",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "1954fcc2b4b5c091f9782f18f2e0f7e5bba61c2003154aae386a6afaf6d83185",
+    "src/retry_lab/trace.py": "01d527890ff1912eea2d85a9b906444f28c0b6449b7478b0089587bb118425a1",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/rabbitmq.py": "abee9e28159fe0f9111cddfc050a040a8f1847c8a3c6079fdb65c53cbff83719",
+    "tests/acceptance/conftest.py": "9dc3279d8817433cbc0687fc4b7b09632c2fb09662ddc74918f5f2d8a43ac103",
+    "tests/acceptance/test_rabbitmq_evidence.py": "3fcf6712050c62bde58498ada6e7b77d026d019e5c50a1313a825bb91484c64a",
+    "tests/acceptance/test_rabbitmq_inventory.py": "135d23d72b83990f640bacb84e8767afaa7f1e2aad589d47e3223eb573ecf928",
+    "tests/acceptance/test_rabbitmq_scheduling.py": "a42c77fcc1a54cdb469c0c7f712dbb3101fd50f1ce830f2807a5abaec69e436b",
+    "tests/fixtures/incomplete-run.jsonl": "9f59b6eeac1ae743bd29260ab75479add9d317cd56f609cf58787a93691a337d",
+    "tests/fixtures/supplied_scenarios.json": "d86525e5a3726228456cf96d429c8157c82db522ab464fa0520934d66bc817d2",
+    "tests/test_retry_walkthrough_coverage.py": "0021075b51d672807847a4e562be5a3909b3a85f001ab8d3a14a71ab189b5b3f",
+    "tests/test_trace_report.py": "99439593c7539c33de59ca419962d823a920410e58da4ea1cc4953863ca75fe3",
+    "tools/poc-docs/CONTRACT.md": "eba1b89c371a48aa95b3f0ccf8c052ddfd871f31685c00e4461ae28119530680",
+    "tools/poc-docs/check_walkthroughs.py": "5a1c127e657c6d44176e6aa6d36cca5f7ad4ded58fe106022eeab16624bb5b85",
+    "uv.lock": "85cc2c203e2ce223301436c232bb4828e0b474fb59fac23245a28469deae62ca"
+  },
+  "source_revision": "15772f7664d7c6c2379a2f0809b01a95932b2aae"
+}

@@ -1,0 +1,539 @@
+{
+  "checks": {
+    "actual_incomplete_run": {
+      "exit": 0,
+      "log_sha256": "ebe60c952a7cc852e5c21cad01ef2384e9fcb46c54d51abb2ee1092e4f8e1301",
+      "passed": 1
+    },
+    "incomplete_offline": {
+      "exit": 2,
+      "log_sha256": "79c439ae625cdbc3c396207b6d72d75ae8248b9a9b255127d15b05c8cb574053"
+    },
+    "inventory_offline": {
+      "exit": 0,
+      "log_sha256": "7c6b33db59f819573a278ce33fa1b86abfde6735a09097d01f9609d075639c58"
+    },
+    "live_pytest": {
+      "exit": 0,
+      "log_sha256": "57ebb9327e6a9c62167e40b7aabe5ec00f6aaaa6afbd75b06e4adf4012ce7c29",
+      "passed": 30
+    },
+    "locked_uv": {
+      "exit": 0,
+      "log_sha256": "aec908e2060777e1e54987f6d512be1238d3b4f3a28cbe0ceb490d11c2773208"
+    },
+    "pure_pytest": {
+      "exit": 0,
+      "log_sha256": "708e60463992615050c636eed6e66c66a88ecc0bed4ef020ed9a7ecd8026fec8",
+      "passed": 70,
+      "subtests_passed": 59
+    },
+    "scheduling_offline": {
+      "exit": 0,
+      "log_sha256": "ab639d18a9ba55c5e7800b546c37976e24954a51f525d1638468ff5541fac2d9"
+    },
+    "scoped_reset": {
+      "exit": 0,
+      "log_sha256": "3595b8fc28bd89d17fa90adf673ea88f4a66deedec7d175d678b0f2b9e49d510",
+      "resources": {
+        "containers": 2,
+        "networks": 1,
+        "volumes": 2
+      }
+    },
+    "starter_failure": {
+      "exit": 0,
+      "log_sha256": "a024aef7f5d4c08db947925677d46b1d39217dcb7dc6fb7cc09f58b798e8eeef"
+    },
+    "starter_success": {
+      "exit": 0,
+      "log_sha256": "caf3701e62ffe3b41a1f08dfc0ae3f6d9b2fe3c6a8cc7ad2601735daf1454c93"
+    },
+    "starter_unittest": {
+      "exit": 0,
+      "log_sha256": "0da2c246aa78a51df8a252e72a87812806c1b1d0a9f5a9201dd5db570e942f67",
+      "tests_run": 33
+    },
+    "walkthrough_structure": {
+      "exit": 0,
+      "log_sha256": "57085fdb2d458e5bb4a482df4ed31680836daf611c6cb688bfd849288ac47fea"
+    }
+  },
+  "executed_at": "2026-12-10T22:45:24.667873+00:00",
+  "first_feedback": {
+    "measurements": {
+      "cold_start": {
+        "first_feedback": "Checking local ownership and readiness",
+        "first_useful_stderr_ms": 91.7,
+        "target_ms": 400,
+        "under_target": true
+      },
+      "inventory": {
+        "first_feedback": "Comparing two runs",
+        "first_useful_stderr_ms": 91.2,
+        "target_ms": 400,
+        "under_target": true
+      },
+      "scheduling": {
+        "first_feedback": "Comparing two runs",
+        "first_useful_stderr_ms": 86.4,
+        "target_ms": 400,
+        "under_target": true
+      }
+    },
+    "method": "Monotonic wall time from entering subprocess launch to the first flushed stderr progress line. One local run per command."
+  },
+  "incomplete_offline": {
+    "comparison_id": "21377f04cbcc4bbd95c070a657abb74f",
+    "legs": {
+      "naive": {
+        "readback_refs": [],
+        "run_id": "b62f361622014ef9aaf0f0e6e79f3cc5",
+        "trace": "naive.jsonl"
+      }
+    },
+    "reasons": [
+      "naive Expected 2 worker_ready observation(s).",
+      "protected The comparison leg is missing."
+    ],
+    "scenario": "inventory",
+    "source_scope": "diagnostic",
+    "status": "incomplete",
+    "view": "recorded_replay"
+  },
+  "limitations": [
+    "Local macOS ARM64 experiment on already provisioned images. Hosted CI and other host platforms were not exercised.",
+    "One feedback measurement per command and no simultaneous external load; the measurements do not establish a latency guarantee.",
+    "Production use, external publication, and human acceptance remain outside local verification."
+  ],
+  "live_comparisons": {
+    "inventory": {
+      "comparison_id": "f21b5e04dd5248cda71c7cb06cd117d9",
+      "comparison_sha256": "66b1962cddebe4328fd98b8ecefd02bea482cc52b792f5a90fb40fefb5bbcd4a",
+      "deadline_seconds": {
+        "checkpoint": 15,
+        "publish": 10,
+        "redelivery": 15,
+        "run": 120,
+        "worker_exit": 5,
+        "worker_ready": 15
+      },
+      "legs": {
+        "naive": {
+          "after_readback": {
+            "comparison_id": "f21b5e04dd5248cda71c7cb06cd117d9",
+            "details": {
+              "phase": "after_recovery",
+              "provenance": "independent_postgresql",
+              "state": {
+                "conflicts": [],
+                "receipts": [],
+                "reservations": [
+                  {
+                    "item_id": "stock",
+                    "operation_id": "intent-1",
+                    "quantity": 1,
+                    "reservation_id": "bea297875391415185288fb8f85f15ec"
+                  },
+                  {
+                    "item_id": "stock",
+                    "operation_id": "intent-1",
+                    "quantity": 1,
+                    "reservation_id": "ff6a8b980bdb44c09ade530a72263459"
+                  }
+                ],
+                "results": [],
+                "stock": 8
+              }
+            },
+            "elapsed_ms": 315,
+            "event_type": "readback_observed",
+            "mode": "naive",
+            "observed_at_utc": "2026-12-10T22:45:13.236446+00:00",
+            "run_id": "a7b4dfa897e043428574a7823ff842bc",
+            "scenario": "inventory",
+            "schema_version": 1,
+            "seq": 16
+          },
+          "readback_refs": [
+            9,
+            16
+          ],
+          "run_id": "a7b4dfa897e043428574a7823ff842bc",
+          "trace_sha256": "1ef4793e8dc805e198627925f4b50639b0dbf09f02d79ba403cb1fe755e04bd7"
+        },
+        "protected": {
+          "after_readback": {
+            "comparison_id": "f21b5e04dd5248cda71c7cb06cd117d9",
+            "details": {
+              "phase": "after_recovery",
+              "provenance": "independent_postgresql",
+              "state": {
+                "conflicts": [],
+                "receipts": [
+                  {
+                    "event_id": "event-1",
+                    "logical_consumer_id": "retry-lab",
+                    "operation_id": "intent-1",
+                    "operation_type": "reserve_inventory"
+                  }
+                ],
+                "reservations": [
+                  {
+                    "item_id": "stock",
+                    "operation_id": "intent-1",
+                    "quantity": 1,
+                    "reservation_id": "4547720d61fd44d28641a4357d833c31"
+                  }
+                ],
+                "results": [
+                  {
+                    "operation_id": "intent-1",
+                    "operation_type": "reserve_inventory",
+                    "result": {
+                      "reservation_id": "4547720d61fd44d28641a4357d833c31",
+                      "status": "reserved"
+                    }
+                  }
+                ],
+                "stock": 9
+              }
+            },
+            "elapsed_ms": 306,
+            "event_type": "readback_observed",
+            "mode": "protected",
+            "observed_at_utc": "2026-12-10T22:45:13.553024+00:00",
+            "run_id": "80212092164043128b73229525d98e78",
+            "scenario": "inventory",
+            "schema_version": 1,
+            "seq": 16
+          },
+          "readback_refs": [
+            9,
+            16
+          ],
+          "run_id": "80212092164043128b73229525d98e78",
+          "trace_sha256": "9ec9bebc7fc65d6b7221a512f3f34c7ac0ed95a49d4bc5fb57f9203f4040b741"
+        }
+      },
+      "offline_result": {
+        "comparison_id": "f21b5e04dd5248cda71c7cb06cd117d9",
+        "legs": {
+          "naive": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "a7b4dfa897e043428574a7823ff842bc",
+            "trace": "naive.jsonl"
+          },
+          "protected": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "80212092164043128b73229525d98e78",
+            "trace": "protected.jsonl"
+          }
+        },
+        "reasons": [],
+        "scenario": "inventory",
+        "source_scope": "committed",
+        "status": "verified",
+        "view": "recorded_replay"
+      },
+      "status": "verified"
+    },
+    "scheduling": {
+      "comparison_id": "26e9e3feabf44e9daf38520148faaf09",
+      "comparison_sha256": "af449401e53bd834c17927b2155ab2fdc7cf2d8376e145f7fd6071847a4fb203",
+      "deadline_seconds": {
+        "checkpoint": 15,
+        "publish": 10,
+        "redelivery": 15,
+        "run": 120,
+        "worker_exit": 5,
+        "worker_ready": 15
+      },
+      "legs": {
+        "naive": {
+          "after_readback": {
+            "comparison_id": "26e9e3feabf44e9daf38520148faaf09",
+            "details": {
+              "phase": "after_recovery",
+              "provenance": "independent_postgresql",
+              "state": {
+                "allocations": [
+                  {
+                    "appointment_id": "0db7d4e48dc24b25a9634bbe8918893f",
+                    "resource_id": "equipment-1",
+                    "resource_kind": "equipment",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  },
+                  {
+                    "appointment_id": "0db7d4e48dc24b25a9634bbe8918893f",
+                    "resource_id": "patient-1",
+                    "resource_kind": "patient",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  },
+                  {
+                    "appointment_id": "0db7d4e48dc24b25a9634bbe8918893f",
+                    "resource_id": "provider-1",
+                    "resource_kind": "provider",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  },
+                  {
+                    "appointment_id": "0db7d4e48dc24b25a9634bbe8918893f",
+                    "resource_id": "room-1",
+                    "resource_kind": "room",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  }
+                ],
+                "appointments": [
+                  {
+                    "appointment_id": "0db7d4e48dc24b25a9634bbe8918893f",
+                    "location_id": "location-1",
+                    "operation_id": "booking-intent",
+                    "patient_id": "patient-1",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  }
+                ],
+                "conflicts": [],
+                "receipts": [],
+                "results": []
+              }
+            },
+            "elapsed_ms": 329,
+            "event_type": "readback_observed",
+            "mode": "naive",
+            "observed_at_utc": "2026-12-10T22:45:14.427414+00:00",
+            "run_id": "db17221ecf9647fb8a47a3f89403f95a",
+            "scenario": "scheduling",
+            "schema_version": 1,
+            "seq": 16
+          },
+          "readback_refs": [
+            9,
+            16
+          ],
+          "run_id": "db17221ecf9647fb8a47a3f89403f95a",
+          "trace_sha256": "21ef3eb07ffff538ac118998af6a703e79cfb1b27a9040a0884aa1938a5c9245"
+        },
+        "protected": {
+          "after_readback": {
+            "comparison_id": "26e9e3feabf44e9daf38520148faaf09",
+            "details": {
+              "phase": "after_recovery",
+              "provenance": "independent_postgresql",
+              "state": {
+                "allocations": [
+                  {
+                    "appointment_id": "07d821abb8db418e8410adeee48334b5",
+                    "resource_id": "equipment-1",
+                    "resource_kind": "equipment",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  },
+                  {
+                    "appointment_id": "07d821abb8db418e8410adeee48334b5",
+                    "resource_id": "patient-1",
+                    "resource_kind": "patient",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  },
+                  {
+                    "appointment_id": "07d821abb8db418e8410adeee48334b5",
+                    "resource_id": "provider-1",
+                    "resource_kind": "provider",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  },
+                  {
+                    "appointment_id": "07d821abb8db418e8410adeee48334b5",
+                    "resource_id": "room-1",
+                    "resource_kind": "room",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  }
+                ],
+                "appointments": [
+                  {
+                    "appointment_id": "07d821abb8db418e8410adeee48334b5",
+                    "location_id": "location-1",
+                    "operation_id": "booking-intent",
+                    "patient_id": "patient-1",
+                    "slot_start_utc": "2030-01-15T14:00:00Z"
+                  }
+                ],
+                "conflicts": [],
+                "receipts": [
+                  {
+                    "event_id": "booking-event",
+                    "logical_consumer_id": "retry-lab",
+                    "operation_id": "booking-intent",
+                    "operation_type": "book_appointment"
+                  }
+                ],
+                "results": [
+                  {
+                    "operation_id": "booking-intent",
+                    "operation_type": "book_appointment",
+                    "result": {
+                      "appointment_id": "07d821abb8db418e8410adeee48334b5",
+                      "status": "booked"
+                    }
+                  }
+                ]
+              }
+            },
+            "elapsed_ms": 308,
+            "event_type": "readback_observed",
+            "mode": "protected",
+            "observed_at_utc": "2026-12-10T22:45:14.745727+00:00",
+            "run_id": "8049eadf1bd74752b3aa98f83ae20f66",
+            "scenario": "scheduling",
+            "schema_version": 1,
+            "seq": 16
+          },
+          "readback_refs": [
+            9,
+            16
+          ],
+          "run_id": "8049eadf1bd74752b3aa98f83ae20f66",
+          "trace_sha256": "74cf4f4e649c6a1ba2ed7326212fb08f2daa9dc10ccb440c871aa1f797538b0d"
+        }
+      },
+      "offline_result": {
+        "comparison_id": "26e9e3feabf44e9daf38520148faaf09",
+        "legs": {
+          "naive": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "db17221ecf9647fb8a47a3f89403f95a",
+            "trace": "naive.jsonl"
+          },
+          "protected": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "8049eadf1bd74752b3aa98f83ae20f66",
+            "trace": "protected.jsonl"
+          }
+        },
+        "reasons": [],
+        "scenario": "scheduling",
+        "source_scope": "committed",
+        "status": "verified",
+        "view": "recorded_replay"
+      },
+      "status": "verified"
+    }
+  },
+  "machine": {
+    "architecture": "arm64",
+    "interpreter": "CPython 3.11.13",
+    "system": "Darwin"
+  },
+  "result": "pass",
+  "schema_version": 1,
+  "scope_hashes": {
+    ".github/workflows/ci.yml": "a4cf29ca4bed48ba38bca8dcaaf779e0aef01757d3d463f3154a7a5d323c69d6",
+    "assets/ui/walkthroughs/manifest.json": "6312b295a856e7752563c1ef5a95ae090d5e085df7e3e610f23cd27ba5b164e0",
+    "assets/ui/walkthroughs/record-inspection-annotation.svg": "0fdd5c8d8362c884a0c2e2ab9a01eb661f3f131ee12d1c13964a746b6061b0da",
+    "assets/ui/walkthroughs/record-inspection.png": "8c449ccd6f22d0b2e3524a72a12306a291240ed256d0ff9f55a808dc54b5d72b",
+    "assets/ui/walkthroughs/reset-recovery-annotation.svg": "0a397a39d0b82b4ce8f1dea728298f6afc4e24da04c0a97c17e87c9362f8c139",
+    "assets/ui/walkthroughs/reset-recovery.png": "a3b928c2c634bfe60ecea30b16c701bd630627f1d3d9b954c1037e79b8c96530",
+    "assets/ui/walkthroughs/run-controls-annotation.svg": "7287b56fa98593ffc2849a1ca2484f2bb4b9f14a1fe8f3f23f82b65306105458",
+    "assets/ui/walkthroughs/run-controls.png": "6c78d9dd87d9e9bd572bc4503fc3381b32b71822509bb763ba69c1d3be8165b7",
+    "compose.yaml": "094c9b0e18555abba2b3e844226fad1cc3613691cef02a5b5de01c0247124d28",
+    "docs/demo-runbook.md": "533a2680aa4b37a66f3acb59d42fb1d4917d558995823e581fd2147e89ab0b29",
+    "docs/internal/as-built/architecture.md": "b48de27d83ba86a4c02c94c7e8f5ca32553b27bf765755332a69bc85aa9924e2",
+    "docs/internal/as-built/code-walkthrough.md": "3c02cf07a64cf4510b129e7aa456f69b8ee4acadacfe4450603cbd9a821dee3d",
+    "docs/internal/ui-assets.md": "69c3f713b5bde91661884ce452601e9fde03e5d66c5261246475cd81da280d48",
+    "docs/user/getting-started.md": "5434695bd6d88c8a70219ee13a357875ed23a420fce4590ed02af5d96ff33975",
+    "docs/user/recovery.md": "0a045a3b0de19a071eb53ee4d4e737d37cb5ffa353199dd04667686aa5e279c2",
+    "docs/user/walkthroughs/a01-inventory-negative-control.md": "b69c272f848754e78dd03e528d19c995935d83db930d2c6e42b88ec5c8dda832",
+    "docs/user/walkthroughs/a02-protected-replay.md": "46845706941c320fdd3ceedc668b7789d7b213bbce98b8a0b45ff9339ff4b6d2",
+    "docs/user/walkthroughs/a03-fresh-intent.md": "b8aa267bf1dc6bf3d6c88e885c46b58565496b1d9027e42216adbc13947a1a07",
+    "docs/user/walkthroughs/a04-identity-conflict.md": "f65b3f115320970dca75163c73188b9ee42b1cac6dc30038b642b7b08575da37",
+    "docs/user/walkthroughs/a05-rollback.md": "83ba9f6be92ef3623770f4dc9707e110171739b7c891c8e883f3e581eaedffc9",
+    "docs/user/walkthroughs/a06-operation-race.md": "fa597e0a6282fe1d628978eb331cec6c1e74d196befe9b19b34a07052289d547",
+    "docs/user/walkthroughs/a07-scheduling-replay.md": "55c049526bd8161c6dc067c31141234d1ddc9f96555b00b7f14db579a5b1ad6c",
+    "docs/user/walkthroughs/a08-resource-contention.md": "4af0f3e41464e401fbe5364c34a01e520295fb2a3d79a2e805bc30f2eaf8607b",
+    "docs/user/walkthroughs/a09-changed-slot.md": "6f58a87bc1d75d4ff46ae4aec4402de0bce1638c2b0364ce93d4a5dcf9ef4b46",
+    "docs/user/walkthroughs/a10-clean-checkout-evidence.md": "dbfe707589dcda43a81b78986e8bf437299b8c63a2c931ea4e5b3fb763de786c",
+    "docs/user/walkthroughs/catalog.json": "0aa460a63cd53b9caf722248bc6c6dd297b5f9eb42a67bd2cc4ecc2fcad049a7",
+    "docs/user/walkthroughs/controls.md": "866acc6e93d794cfe596262c6fddb7d5dccce503fe7bf3d7bd72a1693ccd4c7e",
+    "media/architecture.md": "75e90f92cd457674ce0fddfb1ab14fc32daebf011b6e88a3999da9271726202c",
+    "media/architecture.svg": "89044c75cf703f0ab967fe3eb15d24197b6e7f7a6c4049cc6aa8e9557e86f87e",
+    "media/captions.vtt": "6e8926c643b3c88e500143088074c79c31b68d5d5efab469f8740cb962589832",
+    "media/observed-timeline.md": "3a15f24ce03a521e9677393c9ef7ba0155eb132612d84969b71f2beed0b0a67c",
+    "media/scene-evidence.json": "d699c9688ac30aa850304faa344c9b4bc4125586a30f572316428841a6f8724a",
+    "media/script.md": "a96e0321716a40da354048ef63cbbb2c8dfe90124e90dbb26d69c2a0a0a12436",
+    "media/shot-list.md": "0470a1ea09b6462312e0763532a126416ad07c189321a3cd3eb76dfbd6029ce0",
+    "media/stills/inventory-after.png": "0c4a7c65c79ccd8d0bf87d4108a272d80ba59af84cb90c5e27759779c408a28d",
+    "media/stills/inventory-before.png": "40251c8af3cd6912d7da7318165e5bffc50a760940f81ddb0a766877607b4507",
+    "media/stills/scheduling-after.png": "133d2e693310a6c120675d40b5d3447787c47fff56e2d99115c08539af36ed6e",
+    "media/stills/scheduling-before.png": "afebd550cace3d9f3b65b783356e815065ebe7061d20d7f36cba7c9852fa2251",
+    "pyproject.toml": "8c5a5c773053f93b46b53d24c4775cf31a59d37e2543d43748c4d2892e01cbd4",
+    "scenarios/inventory.json": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "scenarios/scheduling.json": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "src/poc_demo/__init__.py": "d41d2fd4a070ed34743b3a67a7f8d326f6fa4c8e9b087848042b2bf06f1b14cc",
+    "src/poc_demo/__main__.py": "d1580f1059d69f4f45fa99de909b8736a5f519e1443008c3fe819d4e54962077",
+    "src/poc_demo/adapters.py": "e9495dd732d089d7a1009edd6bbc4b580a7bd49b7f732ead6d51486e6c972169",
+    "src/poc_demo/core.py": "fada68b9bffce94ecca2913e02429561cc48da73d9be6ddaa3ceea7f4e3d273e",
+    "src/poc_template/__init__.py": "8fdaca23e0a87c1802bb61dab70459ad93c4e5eb989323f46a13bdc7ac279351",
+    "src/poc_template/__main__.py": "5578f03fd5f40d5847038386c95cea93047158e68e44154ba8ca20e3d92c0e3b",
+    "src/poc_template/bootstrap.py": "51d6a0a9e892ccc484e74eeac6653c8037810303a2f1736e8f490a4f05f578cb",
+    "src/poc_template/bootstrap_workflow.py": "cc6dd31791cc78a79111c0ef3755aa8fae1492a3ef0ad387f68fb553c1b54e21",
+    "src/poc_template/doctor.py": "05690a657feb58004ad59f349441ef96ed58bd30ec763c1bf0e4515d9d8cc6e8",
+    "src/poc_template/launch_spec.py": "2ebff0735e7c84d025bd8e969fa31ecf04bcafca745b3ac038226d5021a7e65f",
+    "src/poc_template/persona_catalog.py": "586edf509b350a9f0fd027642fc05e2f8d3f8f65dccc5e18820322b343e02108",
+    "src/poc_template/persona_compose.py": "ecbe71611b466a32e2eda924f48ea7f51bbe87b8a3f75f72c60cbcf174caaec8",
+    "src/poc_template/persona_render.py": "47268a7d753571c639ef8cc3fbb918a3437294e95fb1d8a4a44d2da2194a58e3",
+    "src/poc_template/project_git.py": "2b1b734b2eb3bc6d2fe4bac294f2c2875f7c11e25686ddb929601cb3fe9e072d",
+    "src/poc_template/qualification.py": "d5e5ccaaaac3b09053eb67c73c0a6c0377cd9d6eab29b969703fbf99c6848478",
+    "src/poc_template/rfp_intake.py": "9ab53b513f547edd121768783b2c2dead7b2cf9cbc3470b79254c1a7e7d916a7",
+    "src/poc_template/runtime_selection.py": "0b2ab0ca1b2ce552c87e922b63f795ded841ca05caa04f6d54f7b2cac8878716",
+    "src/poc_template/secret_scan.py": "fa737e5d8f53e250317a98c0236aa8d6a36ef56c3538f5dfcca9c182c6bdda79",
+    "src/poc_template/spec_kit_assets.py": "2249be7bfb1556d141ff7a092f94875e40c15951b9ef12a84aadaa603a794a4a",
+    "src/poc_template/speckit_adapter.py": "129cf8d77986b498585ad9b59691b97739ca5fe18d13b07c00de649e408a0dc5",
+    "src/poc_template/stage_guidance.py": "576260a7d0033df36d06d98585688f6e87a58909235e972e347c538b045b4d1f",
+    "src/poc_template/stage_handoff.py": "1d1f54d8ae3050e30fdc1af8db8d8be19ca20989347020263a6cc1a203d8a566",
+    "src/poc_template/tool_exports.py": "03e28a537660a9082b4d33683b3544c4caae316058b52decc338d114dd6ca23c",
+    "src/poc_template/user_stories.py": "5f5de5bd6e306573d48e69e8f333a55318e0cec74df7be738453f8c6ed0683a3",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "e95df7da142cff037477bf1d84542c177dcaf5dff3c36a8bef7ef7dfe095c2dc",
+    "src/retry_lab/contracts.py": "eb913c3102d65f0d513cc4fa3f0862bcb35d4a9730e3230ac65c86ae6d7ea97e",
+    "src/retry_lab/environment.py": "f4dba9f008bd449256825674b323f41db08b311fb80db7365275e616a995e7a7",
+    "src/retry_lab/report.py": "c35d65cce64efd662e1b37571ca5463f8167884b49048abba4d9ffb494052e36",
+    "src/retry_lab/runner.py": "c3ae047bab455eaee1b2ffd515d39d34118b5ed4a3d7161a22b65002717b6967",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "1954fcc2b4b5c091f9782f18f2e0f7e5bba61c2003154aae386a6afaf6d83185",
+    "src/retry_lab/trace.py": "01d527890ff1912eea2d85a9b906444f28c0b6449b7478b0089587bb118425a1",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/rabbitmq.py": "abee9e28159fe0f9111cddfc050a040a8f1847c8a3c6079fdb65c53cbff83719",
+    "tests/acceptance/conftest.py": "9dc3279d8817433cbc0687fc4b7b09632c2fb09662ddc74918f5f2d8a43ac103",
+    "tests/acceptance/test_rabbitmq_evidence.py": "3fcf6712050c62bde58498ada6e7b77d026d019e5c50a1313a825bb91484c64a",
+    "tests/acceptance/test_rabbitmq_inventory.py": "135d23d72b83990f640bacb84e8767afaa7f1e2aad589d47e3223eb573ecf928",
+    "tests/acceptance/test_rabbitmq_scheduling.py": "a42c77fcc1a54cdb469c0c7f712dbb3101fd50f1ce830f2807a5abaec69e436b",
+    "tests/fixtures/incomplete-run.jsonl": "9f59b6eeac1ae743bd29260ab75479add9d317cd56f609cf58787a93691a337d",
+    "tests/fixtures/supplied_scenarios.json": "d86525e5a3726228456cf96d429c8157c82db522ab464fa0520934d66bc817d2",
+    "tests/test_demo.py": "9a929b8dbeab3713f3d0b7840f9786ecc877e0aa6c4935a74a6f211654d6ca5e",
+    "tests/test_retry_cli.py": "fa040f980cb19f52a09f0f8828ad7d38f40f904381ec86b4969652e414acc9df",
+    "tests/test_retry_contracts.py": "5e34ab4e1429d76862f82c20b2a3a23144534bd0580f89becd2d4a6f21b34fc5",
+    "tests/test_retry_environment.py": "67fa88b5b4a3590f0e21a8ac1e8a59c2a3e250bc7033e0296e8e5bcd8ddb5adc",
+    "tests/test_retry_identity.py": "b44fbd361bb74a64fea85f4fa91669240866ac779e3c3be2a15ee8d6e44d8d5b",
+    "tests/test_retry_rabbitmq.py": "27317dfe09d2246371685f2232735be1ea3cc052d2a1e90c061cafed5f984ca4",
+    "tests/test_retry_trace_capture.py": "f0b47b82196d6c34ca5801e59937c12b576fa110350f078f46d3bbc4ee463ed5",
+    "tests/test_retry_walkthrough_coverage.py": "0021075b51d672807847a4e562be5a3909b3a85f001ab8d3a14a71ab189b5b3f",
+    "tests/test_trace_report.py": "99439593c7539c33de59ca419962d823a920410e58da4ea1cc4953863ca75fe3",
+    "tools/poc-docs/CONTRACT.md": "eba1b89c371a48aa95b3f0ccf8c052ddfd871f31685c00e4461ae28119530680",
+    "tools/poc-docs/check_walkthroughs.py": "5a1c127e657c6d44176e6aa6d36cca5f7ad4ded58fe106022eeab16624bb5b85",
+    "uv.lock": "85cc2c203e2ce223301436c232bb4828e0b474fb59fac23245a28469deae62ca"
+  },
+  "source_revision": "15772f7664d7c6c2379a2f0809b01a95932b2aae",
+  "source_working_tree": "clean",
+  "started_at": "2026-12-10T22:44:47.129447+00:00"
+}

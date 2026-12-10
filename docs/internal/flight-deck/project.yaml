@@ -99,7 +99,9 @@
         "scheduling-proof",
         "owned-lab"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck.json"
+      ]
     },
     {
       "id": "FR-002",
@@ -120,7 +122,9 @@
         "operation-recovery",
         "scheduling-proof"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck.json"
+      ]
     },
     {
       "id": "FR-003",
@@ -140,7 +144,9 @@
         "operation-recovery",
         "scheduling-proof"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck.json"
+      ]
     },
     {
       "id": "FR-004",
@@ -161,7 +167,9 @@
         "operation-recovery",
         "scheduling-proof"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck.json"
+      ]
     },
     {
       "id": "FR-005",
@@ -188,7 +196,9 @@
         "scheduling-proof",
         "owned-lab"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck.json"
+      ]
     },
     {
       "id": "FR-006",
@@ -202,7 +212,9 @@
       "capability_ids": [
         "inventory-proof"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck.json"
+      ]
     },
     {
       "id": "FR-007",
@@ -217,7 +229,9 @@
       "capability_ids": [
         "scheduling-proof"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck.json"
+      ]
     },
     {
       "id": "FR-008",
@@ -245,7 +259,9 @@
         "offline-evidence",
         "producer-handoff"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck-evidence.json"
+      ]
     },
     {
       "id": "FR-009",
@@ -272,7 +288,9 @@
         "scheduling-proof",
         "offline-evidence"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck-evidence.json"
+      ]
     },
     {
       "id": "FR-010",
@@ -303,7 +321,9 @@
         "owned-lab",
         "producer-handoff"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck-evidence.json"
+      ]
     },
     {
       "id": "FR-011",
@@ -320,7 +340,9 @@
       "capability_ids": [
         "producer-handoff"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/qualification/flight-deck-producer.json"
+      ]
     }
   ],
   "capabilities": [
@@ -395,6 +417,29 @@
         "FR-010",
         "FR-011"
       ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "persona-acceptance",
+      "title": "Named Persona and Support/Admin acceptance remain pending",
+      "state": "DEFERRED",
+      "requirement_ids": [
+        "FR-008",
+        "FR-010",
+        "FR-011"
+      ],
+      "reference": "docs/internal/persona-story-test-index.md"
+    },
+    {
+      "id": "other-hosts",
+      "title": "Other host and architecture combinations are unqualified",
+      "state": "DEFERRED",
+      "requirement_ids": [
+        "FR-001",
+        "FR-010"
+      ],
+      "reference": "evidence/qualification/final-review.json"
     }
   ]
 }
