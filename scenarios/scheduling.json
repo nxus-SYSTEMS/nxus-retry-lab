@@ -1,0 +1,29 @@
+{
+  "scenario": "scheduling",
+  "seed": {},
+  "requests": [
+    {
+      "event_id": "booking-event",
+      "operation_id": "booking-intent",
+      "operation_type": "book_appointment",
+      "payload": {
+        "patient_id": "patient-1",
+        "provider_id": "provider-1",
+        "location_id": "location-1",
+        "room_id": "room-1",
+        "equipment_id": "equipment-1",
+        "slot_start_utc": "2030-01-15T14:00:00Z"
+      }
+    }
+  ],
+  "cases": {
+    "shared_resources": [
+      "patient_id",
+      "provider_id",
+      "room_id",
+      "equipment_id"
+    ],
+    "alternate_location": "location-2",
+    "adjacent_start_utc": "2030-01-15T14:30:00Z"
+  }
+}

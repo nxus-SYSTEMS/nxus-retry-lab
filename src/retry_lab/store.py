@@ -3,9 +3,11 @@
 from collections.abc import Callable, Mapping
 from hashlib import sha256
 import json
+from typing import cast
 from uuid import uuid4
 
 import psycopg
+from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
@@ -14,6 +16,7 @@ from .scenarios import inventory
 
 
 _CONSUMER_ID = "retry-lab"
+_BOOKING_RESOURCES = ("equipment", "patient", "provider", "room")
 _SCHEMA = """
 CREATE SCHEMA IF NOT EXISTS retry_lab;
 CREATE TABLE IF NOT EXISTS retry_lab.runs (
@@ -54,6 +57,24 @@ CREATE TABLE IF NOT EXISTS retry_lab.event_receipts (
     FOREIGN KEY (run_id, operation_type, operation_id)
         REFERENCES retry_lab.operation_results DEFERRABLE INITIALLY DEFERRED
 );
+CREATE TABLE IF NOT EXISTS retry_lab.appointments (
+    run_id text REFERENCES retry_lab.runs,
+    appointment_id text,
+    patient_id text NOT NULL,
+    location_id text NOT NULL,
+    slot_start_utc timestamptz NOT NULL,
+    operation_id text NOT NULL,
+    PRIMARY KEY (run_id, appointment_id)
+);
+CREATE TABLE IF NOT EXISTS retry_lab.allocations (
+    run_id text,
+    resource_kind text CHECK (resource_kind IN ('equipment', 'patient', 'provider', 'room')),
+    resource_id text,
+    slot_start_utc timestamptz,
+    appointment_id text NOT NULL,
+    CONSTRAINT allocation_capacity PRIMARY KEY (run_id, resource_kind, resource_id, slot_start_utc),
+    FOREIGN KEY (run_id, appointment_id) REFERENCES retry_lab.appointments
+);
 """
 
 
@@ -92,22 +113,29 @@ class Store:
         )
 
     def initialize(self, run_id: str, scenario: str, seed: Mapping[str, JSONValue]) -> None:
-        if scenario != "inventory":
+        if not isinstance(seed, Mapping):
+            raise ContractError("store seed must be an object")
+        if scenario == "inventory":
+            item_id = seed.get("item_id")
+            stock = seed.get("stock")
+            if seed.keys() != {"item_id", "stock"} or not isinstance(item_id, str) or not item_id:
+                raise ContractError("inventory seed requires an item_id and stock")
+            if type(stock) is not int or not 0 <= stock < 2**63:
+                raise ContractError("seed stock must be a nonnegative bigint")
+        elif scenario == "scheduling":
+            if seed:
+                raise ContractError("scheduling starts with an empty seed")
+        else:
             raise ContractError("unsupported store scenario")
-        item_id = seed.get("item_id")
-        stock = seed.get("stock")
-        if seed.keys() != {"item_id", "stock"} or not isinstance(item_id, str) or not item_id:
-            raise ContractError("inventory seed requires an item_id and stock")
-        if type(stock) is not int or not 0 <= stock < 2**63:
-            raise ContractError("seed stock must be a nonnegative bigint")
         with self._connect() as connection, connection.transaction():
             # IF NOT EXISTS alone does not arbitrate concurrent first-time schema creation.
             connection.execute("SELECT pg_advisory_xact_lock(hashtext('retry_lab.schema'))")
             connection.execute(_SCHEMA + _CONFLICT_SCHEMA)
             connection.execute("INSERT INTO retry_lab.runs VALUES (%s, %s)", (run_id, scenario))
-            connection.execute(
-                "INSERT INTO retry_lab.stock VALUES (%s, %s, %s)", (run_id, item_id, stock)
-            )
+            if scenario == "inventory":
+                connection.execute(
+                    "INSERT INTO retry_lab.stock VALUES (%s, %s, %s)", (run_id, item_id, stock)
+                )
 
     def apply_delivery(
         self,
@@ -116,7 +144,10 @@ class Store:
         *,
         before_commit: Callable[[], None] | None = None,
     ) -> Outcome:
-        inventory.validate(envelope)
+        if envelope.scenario == "inventory":
+            inventory.validate(envelope)
+        # Scheduling validation also normalizes the UTC slot in the operation projection.
+        semantics = envelope.operation_semantics()
         mode = ProtectionMode(mode)
         with self._connect() as connection:
             try:
@@ -124,9 +155,10 @@ class Store:
                     connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
                     self._require_run(connection, envelope.run_id, envelope.scenario)
                     if mode == ProtectionMode.PROTECTED:
-                        outcome = self._apply_protected(connection, envelope)
+                        outcome = self._apply_protected(connection, envelope, semantics)
                     else:
-                        outcome = Outcome(self._reserve(connection, envelope), Disposition.APPLIED)
+                        result = self._apply_business(connection, envelope, semantics)
+                        outcome = Outcome(result, Disposition.APPLIED)
                     if before_commit is not None:
                         before_commit()
             except _IdentityConflict as conflict:
@@ -140,6 +172,14 @@ class Store:
             "SELECT 1 FROM retry_lab.runs WHERE run_id = %s AND scenario = %s", (run_id, scenario)
         ).fetchone() is None:
             raise ContractError("store run does not belong to the scenario")
+
+    def _apply_business(
+        self, connection: psycopg.Connection, envelope: Envelope, semantics: Mapping[str, JSONValue]
+    ) -> dict[str, str]:
+        if envelope.scenario == "inventory":
+            return self._reserve(connection, envelope)
+        payload = cast(Mapping[str, JSONValue], semantics["payload"])
+        return self._book(connection, envelope, payload)
 
     @staticmethod
     def _reserve(connection: psycopg.Connection, envelope: Envelope) -> dict[str, str]:
@@ -161,10 +201,43 @@ class Store:
         )
         return {"status": "reserved", "reservation_id": reservation_id}
 
-    def _apply_protected(self, connection: psycopg.Connection, envelope: Envelope) -> Outcome:
+    @staticmethod
+    def _book(
+        connection: psycopg.Connection, envelope: Envelope, payload: Mapping[str, JSONValue]
+    ) -> dict[str, str]:
+        appointment_id = uuid4().hex
+        slot = payload["slot_start_utc"]
+        try:
+            # This savepoint clears a losing attempt without discarding its protected receipt.
+            with connection.transaction():
+                connection.execute(
+                    """INSERT INTO retry_lab.appointments
+                        (run_id, appointment_id, patient_id, location_id, slot_start_utc, operation_id)
+                        VALUES (%s, %s, %s, %s, %s::timestamptz, %s)""",
+                    (envelope.run_id, appointment_id, payload["patient_id"], payload["location_id"],
+                     slot, envelope.operation_id),
+                )
+                # All bookings acquire their resource keys in the same order.
+                for kind in _BOOKING_RESOURCES:
+                    connection.execute(
+                        """INSERT INTO retry_lab.allocations
+                            (run_id, resource_kind, resource_id, slot_start_utc, appointment_id)
+                            VALUES (%s, %s, %s, %s::timestamptz, %s)""",
+                        (envelope.run_id, kind, payload[f"{kind}_id"], slot, appointment_id),
+                    )
+        except UniqueViolation as error:
+            if (error.diag.schema_name, error.diag.table_name, error.diag.constraint_name) != (
+                "retry_lab", "allocations", "allocation_capacity",
+            ):
+                raise
+            return {"status": "resource_conflict"}
+        return {"status": "booked", "appointment_id": appointment_id}
+
+    def _apply_protected(
+        self, connection: psycopg.Connection, envelope: Envelope, semantics: dict[str, JSONValue]
+    ) -> Outcome:
         receipt_key = (envelope.run_id, _CONSUMER_ID, envelope.event_id)
         operation_key = (envelope.run_id, envelope.operation_type, envelope.operation_id)
-        semantics = envelope.operation_semantics()
         payload = Jsonb(semantics["payload"])
         claimed = connection.execute(
             """INSERT INTO retry_lab.event_receipts
@@ -202,7 +275,7 @@ class Store:
             ).fetchone()
             return self._replay(prior, semantics, "operation")
 
-        result = self._reserve(connection, envelope)
+        result = self._apply_business(connection, envelope, semantics)
         finalized = connection.execute(
             """UPDATE retry_lab.operation_results SET result = %s
                 WHERE run_id = %s AND operation_type = %s AND operation_id = %s AND result = 'null'::jsonb
@@ -255,20 +328,16 @@ class Store:
         )
 
     def readback(self, run_id: str, scenario: str) -> dict[str, JSONValue]:
-        if scenario != "inventory":
+        if scenario not in {"inventory", "scheduling"}:
             raise ContractError("unsupported store scenario")
         # One independent, read-only snapshot keeps counts and records in the same committed view.
         with self._connect() as connection, connection.transaction():
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             self._require_run(connection, run_id, scenario)
-            [item] = connection.execute(
-                "SELECT stock FROM retry_lab.stock WHERE run_id = %s", (run_id,)
-            ).fetchall()
-            reservations = connection.execute(
-                """SELECT reservation_id, item_id, quantity, operation_id FROM retry_lab.reservations
-                    WHERE run_id = %s ORDER BY reservation_id""",
-                (run_id,),
-            ).fetchall()
+            if scenario == "inventory":
+                state = self._read_inventory(connection, run_id)
+            else:
+                state = self._read_scheduling(connection, run_id)
             receipts = connection.execute(
                 """SELECT logical_consumer_id, event_id, operation_type, operation_id FROM retry_lab.event_receipts
                     WHERE run_id = %s ORDER BY logical_consumer_id, event_id""",
@@ -287,7 +356,33 @@ class Store:
                         WHERE run_id = %s ORDER BY diagnostic_id""",
                     (run_id,),
                 ).fetchall()
-            return {
-                "stock": item["stock"], "reservations": reservations, "receipts": receipts,
-                "results": results, "conflicts": conflicts,
-            }
+            return {**state, "receipts": receipts, "results": results, "conflicts": conflicts}
+
+    @staticmethod
+    def _read_inventory(connection: psycopg.Connection, run_id: str) -> dict[str, JSONValue]:
+        [item] = connection.execute(
+            "SELECT stock FROM retry_lab.stock WHERE run_id = %s", (run_id,)
+        ).fetchall()
+        reservations = connection.execute(
+            """SELECT reservation_id, item_id, quantity, operation_id FROM retry_lab.reservations
+                WHERE run_id = %s ORDER BY reservation_id""",
+            (run_id,),
+        ).fetchall()
+        return {"stock": item["stock"], "reservations": reservations}
+
+    @staticmethod
+    def _read_scheduling(connection: psycopg.Connection, run_id: str) -> dict[str, JSONValue]:
+        appointments = connection.execute(
+            '''SELECT appointment_id, patient_id, location_id, operation_id,
+                      to_char(slot_start_utc AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS slot_start_utc
+                 FROM retry_lab.appointments WHERE run_id = %s ORDER BY appointment_id''',
+            (run_id,),
+        ).fetchall()
+        allocations = connection.execute(
+            '''SELECT appointment_id, resource_kind, resource_id,
+                      to_char(slot_start_utc AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS slot_start_utc
+                 FROM retry_lab.allocations WHERE run_id = %s
+                 ORDER BY resource_kind, resource_id, slot_start_utc''',
+            (run_id,),
+        ).fetchall()
+        return {"appointments": appointments, "allocations": allocations}

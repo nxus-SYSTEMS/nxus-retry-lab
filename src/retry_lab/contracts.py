@@ -157,10 +157,16 @@ class Envelope:
 
     def operation_semantics(self) -> dict[str, JSONValue]:
         """Project a validated request onto its operation intent within the run."""
+        if self.scenario == "scheduling":
+            from .scenarios import scheduling
+
+            payload = scheduling.validate(self)
+        else:
+            payload = _wire_value(self.payload)
         return {
             "operation_type": self.operation_type,
             "operation_id": self.operation_id,
-            "payload": _wire_value(self.payload),
+            "payload": payload,
         }
 
     def to_bytes(self) -> bytes:

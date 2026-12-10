@@ -49,3 +49,20 @@ def test_absent_leg_is_incomplete_even_if_retained_leg_failed(tmp_path):
                               [make_report(ProtectionMode.NAIVE, status=RunStatus.FAILED)])
     assert result["status"] == "incomplete"
     assert any("protected" in reason for reason in result["reasons"])
+
+def test_worker_exit_record_does_not_claim_kill_if_already_exited():
+    from unittest.mock import Mock
+    from retry_lab.contracts import ProtectionMode, RunSpec
+    from retry_lab.runner import Worker
+    from retry_lab.trace import Trace
+
+    worker = Worker.__new__(Worker)
+    worker.worker_id = "exited-worker"
+    worker.closed = False
+    worker._process = Mock(exitcode=0)
+    worker._process.is_alive.return_value = False
+    worker._reader = Mock()
+    trace = Trace(RunSpec("test", "proof", "inventory", ProtectionMode.NAIVE))
+    worker.finish(trace, force=True, wait=1)
+    worker._process.kill.assert_not_called()
+    assert trace.events[0]["details"]["forced"] is False

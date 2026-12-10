@@ -156,6 +156,10 @@ def write_comparison(
     if scenario == "inventory":
         lines.extend(("Expected from fixture: stock 8 and two naïve reservations, "
                       "stock 9 and one protected reservation with the original ID.", ""))
+    if scenario == "scheduling":
+        lines.extend(("Expected from fixture: one appointment and four allocations in each mode. "
+                      "The naive replay reports resource_conflict. The protected replay returns "
+                      "the original appointment.", ""))
     if diagnostic:
         lines.extend(("Source attribution is diagnostic because a run used an unclean or unknown checkout.", ""))
     lines.extend(reason + "\n" for reason in reasons)
@@ -171,7 +175,7 @@ def write_comparison(
             if "stock" in state:
                 summary = f"stock {state['stock']}, {len(state['reservations'])} reservations"
             else:
-                summary = f"{len(state.get('appointments', []))} appointments"
+                summary = f"{len(state['appointments'])} appointments, {len(state['allocations'])} allocations"
             lines.append(f"- Independent {details['phase']} readback (observation {row['seq']}): {summary}.")
         lines.append("")
     report_ref = _artifact(root, "report.md", ("\n".join(lines) + "\n").encode("utf-8"))

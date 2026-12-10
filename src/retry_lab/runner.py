@@ -6,6 +6,7 @@ import asyncio
 from hashlib import sha256
 import json
 import multiprocessing
+import signal
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
@@ -118,27 +119,32 @@ class Worker:
     def release(self) -> None:
         self._reader.send("release")
 
-    def finish(self, trace: Trace, *, force: bool, wait: float) -> None:
+    def finish(self, trace: Trace, *, force: bool, wait: float) -> bool:
         if self.closed:
-            return
-        if force and self._process.is_alive():
+            return False
+        requested = force and self._process.is_alive()
+        if requested:
             self._process.kill()
         self._process.join(wait)
         if self._process.exitcode is None:
             raise IncompleteRun("Worker exit could not be confirmed before the deadline.")
         code = self._process.exitcode
+        forced = requested and code == -signal.SIGKILL
         trace.append("worker_exited", {"worker_id": self.worker_id,
-                                      "exit_code": code, "forced": force})
+                                      "exit_code": code, "forced": forced})
         self._reader.close()
         self._process.close()
         self.closed = True
+        return forced
 
 
 def _load_fixture(root: Path, spec: RunSpec) -> tuple[bytes, dict, Envelope]:
-    faults = {_POSTCOMMIT, _PRECOMMIT} if spec.mode == ProtectionMode.PROTECTED else {_POSTCOMMIT}
-    if spec.transport != "rabbitmq" or spec.scenario != "inventory" or spec.fault not in faults:
-        raise ContractError("unsupported scenario, fault or transport for this slice")
-    fixture = spec.fixture or (root / "scenarios" / "inventory.json")
+    faults = {_POSTCOMMIT}
+    if spec.scenario == "inventory" and spec.mode == ProtectionMode.PROTECTED:
+        faults.add(_PRECOMMIT)
+    if spec.transport != "rabbitmq" or spec.scenario not in {"inventory", "scheduling"} or spec.fault not in faults:
+        raise ContractError("unsupported scenario, fault or transport")
+    fixture = spec.fixture or (root / "scenarios" / f"{spec.scenario}.json")
     try:
         data = fixture.read_bytes()
         parsed = json.loads(data)
@@ -148,7 +154,7 @@ def _load_fixture(root: Path, spec: RunSpec) -> tuple[bytes, dict, Envelope]:
         seed = parsed["seed"]
         envelope = Envelope(run_id=spec.run_id, scenario=spec.scenario, **request)
     except (OSError, ValueError, KeyError, TypeError):
-        raise ContractError("inventory fixture is missing or invalid") from None
+        raise ContractError("scenario fixture is missing or invalid") from None
     return data, seed, envelope
 
 
@@ -159,11 +165,26 @@ async def _publish(lab: LabEndpoints, queue: str, envelope: Envelope,
             return await broker.publish(envelope, attempt_id=attempt, timeout=wait)
 
 
-def _matches_expected(mode: ProtectionMode, original: dict, final: dict,
+def _matches_expected(spec: RunSpec, original: dict, final: dict,
                       first_result: dict, next_result: dict) -> bool:
+    if spec.scenario == "scheduling":
+        same_booking = (
+            len(original["appointments"]) == len(final["appointments"]) == 1
+            and original["appointments"] == final["appointments"]
+            and len(original["allocations"]) == len(final["allocations"]) == 4
+            and original["allocations"] == final["allocations"]
+        )
+        if spec.mode == ProtectionMode.NAIVE:
+            return same_booking and next_result["result"]["status"] == "resource_conflict"
+        return (
+            same_booking and len(final["receipts"]) == len(final["results"]) == 1
+            and first_result["result"] == next_result["result"] == final["results"][0]["result"]
+            and next_result["result"]["appointment_id"] == final["appointments"][0]["appointment_id"]
+            and next_result["disposition"] == "replayed"
+        )
     if original["stock"] != 9 or len(original["reservations"]) != 1:
         return False
-    if mode == ProtectionMode.NAIVE:
+    if spec.mode == ProtectionMode.NAIVE:
         return (final["stock"] == 8
                 and len({row["reservation_id"] for row in final["reservations"]}) == 2)
     return (
@@ -244,7 +265,8 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints) -> RunReport:
             checkpoint = first.expect(trace, "checkpoint_observed", budget(15))
             if checkpoint["name"] != _PRECOMMIT or checkpoint["preceding"] != "writes_staged":
                 raise IncompleteRun("The precommit barrier did not witness staged writes.")
-            first.finish(trace, force=True, wait=budget(5))
+            if not first.finish(trace, force=True, wait=budget(5)):
+                raise IncompleteRun("The supervisor did not observe the intended forced worker exit.")
             original = readback("after_exit_before_restart")
         else:
             first.expect(trace, "commit_observed", budget(15))
@@ -253,7 +275,8 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints) -> RunReport:
             if checkpoint["name"] != _POSTCOMMIT or checkpoint["preceding"] != "outer_commit":
                 raise IncompleteRun("The postcommit barrier did not witness the outer commit.")
             original = readback("at_checkpoint")
-            first.finish(trace, force=True, wait=budget(5))
+            if not first.finish(trace, force=True, wait=budget(5)):
+                raise IncompleteRun("The supervisor did not observe the intended forced worker exit.")
 
         replacement = start_worker("worker-2")
         replay = replacement.expect(trace, "delivery_received", budget(15))
@@ -276,10 +299,10 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints) -> RunReport:
                 and next_result["result"] == final["results"][0]["result"]
             )
         else:
-            valid = _matches_expected(spec.mode, original, final, first_result, next_result)
+            valid = _matches_expected(spec, original, final, first_result, next_result)
         status = RunStatus.VERIFIED if valid else RunStatus.FAILED
         if status == RunStatus.FAILED:
-            reason = "Independent committed results differ from the inventory fixture expectations."
+            reason = "Independent committed results differ from the scenario fixture expectations."
     except IncompleteRun as error:
         reason = str(error)
     except Exception as error:
