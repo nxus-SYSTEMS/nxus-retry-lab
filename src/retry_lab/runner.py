@@ -19,6 +19,7 @@ from .transports.rabbitmq import RabbitTransport
 
 _RUN_LIMIT = 120.0
 _POSTCOMMIT = "postcommit-preack"
+_PRECOMMIT = "precommit"
 
 
 class IncompleteRun(RuntimeError):
@@ -26,7 +27,7 @@ class IncompleteRun(RuntimeError):
 
 
 def _worker_events(ipc, amqp_url: str, dsn: str, queue: str, run_id: str, scenario: str,
-                   mode: str, worker_id: str, fault: str | None) -> None:
+                   mode: str, worker_id: str, fault: str | None, deliveries: int) -> None:
     def send(kind: str, **row) -> None:
         ipc.send((kind, {"worker_id": worker_id, **row}))
 
@@ -34,26 +35,41 @@ def _worker_events(ipc, amqp_url: str, dsn: str, queue: str, run_id: str, scenar
         async with RabbitTransport(amqp_url, queue) as transport:
             await transport.start_consumer()
             send("worker_ready")
-            delivery = await transport.receive()
-            envelope = Envelope.from_bytes(delivery.body, run_id, expected_scenario=scenario)
-            sent = {"event_id": envelope.event_id, "operation_id": envelope.operation_id}
-            send("delivery_received", **sent, redelivered=delivery.metadata.redelivered,
-                 channel_tag=delivery.metadata.delivery_tag,
-                 body_sha256=sha256(delivery.body).hexdigest())
-            outcome = Store(dsn).apply_delivery(envelope, ProtectionMode(mode))
-            send("commit_observed", **sent, boundary="outer_transaction")
-            send("delivery_result", **sent, result=dict(outcome.result),
-                 disposition=outcome.disposition.value)
-            if fault == _POSTCOMMIT:
-                send("checkpoint_observed", **sent, name=fault, preceding="outer_commit")
-                ipc.recv()
-                return
-            if outcome.disposition.value == "terminal_reject":
-                await transport.reject(delivery)
-                send("terminal_reject_attempted", **sent)
-            else:
-                await transport.ack(delivery)
-                send("ack_attempted", **sent, broker_receipt="unknown")
+            for _ in range(deliveries):
+                delivery = await transport.receive()
+                envelope = Envelope.from_bytes(delivery.body, run_id, expected_scenario=scenario)
+                sent = {"event_id": envelope.event_id, "operation_id": envelope.operation_id}
+                send("delivery_received", **sent, redelivered=delivery.metadata.redelivered,
+                     channel_tag=delivery.metadata.delivery_tag,
+                     body_sha256=sha256(delivery.body).hexdigest())
+                if fault == "race":
+                    send("race_ready", **sent)
+                    if ipc.recv() != "release":
+                        return
+
+                def precommit() -> None:
+                    send("checkpoint_observed", **sent, name=_PRECOMMIT, preceding="writes_staged")
+                    ipc.recv()
+                    raise IncompleteRun("Precommit worker must stop at the staged-write checkpoint.")
+
+                outcome = Store(dsn).apply_delivery(
+                    envelope, ProtectionMode(mode), before_commit=precommit if fault == _PRECOMMIT else None,
+                )
+                terminal = outcome.disposition.value == "terminal_reject"
+                boundary = "conflict_diagnostic" if terminal else "outer_transaction"
+                send("commit_observed", **sent, boundary=boundary)
+                send("delivery_result", **sent, result=dict(outcome.result),
+                     disposition=outcome.disposition.value)
+                if fault == _POSTCOMMIT:
+                    send("checkpoint_observed", **sent, name=fault, preceding="outer_commit")
+                    ipc.recv()
+                    return
+                if terminal:
+                    await transport.reject(delivery)
+                    send("terminal_reject_attempted", **sent)
+                else:
+                    await transport.ack(delivery)
+                    send("ack_attempted", **sent, broker_receipt="unknown")
 
     try:
         asyncio.run(execute())
@@ -70,14 +86,14 @@ class Worker:
     """A single owned process and a private observation pipe."""
 
     def __init__(self, lab: LabEndpoints, spec: RunSpec, queue: str, worker_id: str,
-                 *, fault: str | None = None) -> None:
+                 *, fault: str | None = None, deliveries: int = 1) -> None:
         context = multiprocessing.get_context("spawn")
         self._reader, sender = context.Pipe()
         self.worker_id = worker_id
         self._process = context.Process(
             target=_worker_events,
             args=(sender, lab.amqp_url, lab.db_dsn, queue, spec.run_id, spec.scenario,
-                  spec.mode.value, worker_id, fault),
+                  spec.mode.value, worker_id, fault, deliveries),
             daemon=True,
         )
         self.closed = False
@@ -99,6 +115,9 @@ class Worker:
             raise IncompleteRun(f"Expected {kind}, observed {description}.")
         return details
 
+    def release(self) -> None:
+        self._reader.send("release")
+
     def finish(self, trace: Trace, *, force: bool, wait: float) -> None:
         if self.closed:
             return
@@ -116,7 +135,8 @@ class Worker:
 
 
 def _load_fixture(root: Path, spec: RunSpec) -> tuple[bytes, dict, Envelope]:
-    if spec.transport != "rabbitmq" or spec.scenario != "inventory" or spec.fault != _POSTCOMMIT:
+    faults = {_POSTCOMMIT, _PRECOMMIT} if spec.mode == ProtectionMode.PROTECTED else {_POSTCOMMIT}
+    if spec.transport != "rabbitmq" or spec.scenario != "inventory" or spec.fault not in faults:
         raise ContractError("unsupported scenario, fault or transport for this slice")
     fixture = spec.fixture or (root / "scenarios" / "inventory.json")
     try:
@@ -219,11 +239,21 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints) -> RunReport:
         delivery = first.expect(trace, "delivery_received", budget(15))
         if delivery["redelivered"] or delivery["body_sha256"] != sha256(envelope.to_bytes()).hexdigest():
             raise IncompleteRun("First broker delivery does not match the confirmed publish.")
-        first.expect(trace, "commit_observed", budget(15))
-        first_result = first.expect(trace, "delivery_result", budget(15))
-        first.expect(trace, "checkpoint_observed", budget(15))
-        original = readback("at_checkpoint")
-        first.finish(trace, force=True, wait=budget(5))
+        first_result = None
+        if spec.fault == _PRECOMMIT:
+            checkpoint = first.expect(trace, "checkpoint_observed", budget(15))
+            if checkpoint["name"] != _PRECOMMIT or checkpoint["preceding"] != "writes_staged":
+                raise IncompleteRun("The precommit barrier did not witness staged writes.")
+            first.finish(trace, force=True, wait=budget(5))
+            original = readback("after_exit_before_restart")
+        else:
+            first.expect(trace, "commit_observed", budget(15))
+            first_result = first.expect(trace, "delivery_result", budget(15))
+            checkpoint = first.expect(trace, "checkpoint_observed", budget(15))
+            if checkpoint["name"] != _POSTCOMMIT or checkpoint["preceding"] != "outer_commit":
+                raise IncompleteRun("The postcommit barrier did not witness the outer commit.")
+            original = readback("at_checkpoint")
+            first.finish(trace, force=True, wait=budget(5))
 
         replacement = start_worker("worker-2")
         replay = replacement.expect(trace, "delivery_received", budget(15))
@@ -236,9 +266,18 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints) -> RunReport:
         replacement.expect(trace, "ack_attempted", budget(15))
         final = readback("after_recovery")
         replacement.finish(trace, force=False, wait=budget(5))
-        status = RunStatus.VERIFIED if _matches_expected(
-            spec.mode, original, final, first_result, next_result,
-        ) else RunStatus.FAILED
+        if spec.fault == _PRECOMMIT:
+            valid = (
+                original["stock"] == 10
+                and not any(original[key] for key in ("reservations", "receipts", "results"))
+                and final["stock"] == 9
+                and all(len(final[key]) == 1 for key in ("reservations", "receipts", "results"))
+                and next_result["disposition"] == "applied"
+                and next_result["result"] == final["results"][0]["result"]
+            )
+        else:
+            valid = _matches_expected(spec.mode, original, final, first_result, next_result)
+        status = RunStatus.VERIFIED if valid else RunStatus.FAILED
         if status == RunStatus.FAILED:
             reason = "Independent committed results differ from the inventory fixture expectations."
     except IncompleteRun as error:

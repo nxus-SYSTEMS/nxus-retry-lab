@@ -1,6 +1,8 @@
 """PostgreSQL delivery transactions and independent committed readbacks."""
 
 from collections.abc import Callable, Mapping
+from hashlib import sha256
+import json
 from uuid import uuid4
 
 import psycopg
@@ -55,6 +57,27 @@ CREATE TABLE IF NOT EXISTS retry_lab.event_receipts (
 """
 
 
+_CONFLICT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS retry_lab.delivery_conflicts (
+    diagnostic_id text PRIMARY KEY,
+    run_id text NOT NULL REFERENCES retry_lab.runs,
+    logical_consumer_id text NOT NULL,
+    event_id text NOT NULL,
+    operation_type text NOT NULL,
+    operation_id text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('event', 'operation')),
+    comparison_sha256 text NOT NULL
+);
+"""
+
+
+class _IdentityConflict(Exception):
+    def __init__(self, kind: str, accepted_operation: tuple[str, str]):
+        super().__init__(kind)
+        self.kind = kind
+        self.accepted_operation = accepted_operation
+
+
 class Store:
     """Scope each run to its own rows in the owned database."""
 
@@ -63,7 +86,10 @@ class Store:
 
     def _connect(self) -> psycopg.Connection:
         # An implicit transaction would turn an explicit transaction block into a savepoint.
-        return psycopg.connect(self._dsn, autocommit=True, row_factory=dict_row, connect_timeout=5)
+        return psycopg.connect(
+            self._dsn, autocommit=True, row_factory=dict_row, connect_timeout=5,
+            options="-c lock_timeout=5000 -c statement_timeout=10000",
+        )
 
     def initialize(self, run_id: str, scenario: str, seed: Mapping[str, JSONValue]) -> None:
         if scenario != "inventory":
@@ -77,7 +103,7 @@ class Store:
         with self._connect() as connection, connection.transaction():
             # IF NOT EXISTS alone does not arbitrate concurrent first-time schema creation.
             connection.execute("SELECT pg_advisory_xact_lock(hashtext('retry_lab.schema'))")
-            connection.execute(_SCHEMA)
+            connection.execute(_SCHEMA + _CONFLICT_SCHEMA)
             connection.execute("INSERT INTO retry_lab.runs VALUES (%s, %s)", (run_id, scenario))
             connection.execute(
                 "INSERT INTO retry_lab.stock VALUES (%s, %s, %s)", (run_id, item_id, stock)
@@ -92,15 +118,20 @@ class Store:
     ) -> Outcome:
         inventory.validate(envelope)
         mode = ProtectionMode(mode)
-        with self._connect() as connection, connection.transaction():
-            connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
-            self._require_run(connection, envelope.run_id, envelope.scenario)
-            if mode == ProtectionMode.PROTECTED:
-                outcome = self._apply_protected(connection, envelope)
-            else:
-                outcome = Outcome(self._reserve(connection, envelope), Disposition.APPLIED)
-            if before_commit is not None:
-                before_commit()
+        with self._connect() as connection:
+            try:
+                with connection.transaction():
+                    connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                    self._require_run(connection, envelope.run_id, envelope.scenario)
+                    if mode == ProtectionMode.PROTECTED:
+                        outcome = self._apply_protected(connection, envelope)
+                    else:
+                        outcome = Outcome(self._reserve(connection, envelope), Disposition.APPLIED)
+                    if before_commit is not None:
+                        before_commit()
+            except _IdentityConflict as conflict:
+                # The delivery block has rolled back before recording the terminal diagnostic.
+                return self._record_conflict(connection, envelope, conflict)
         return outcome
 
     @staticmethod
@@ -133,17 +164,18 @@ class Store:
     def _apply_protected(self, connection: psycopg.Connection, envelope: Envelope) -> Outcome:
         receipt_key = (envelope.run_id, _CONSUMER_ID, envelope.event_id)
         operation_key = (envelope.run_id, envelope.operation_type, envelope.operation_id)
-        payload = dict(envelope.payload)
+        semantics = envelope.operation_semantics()
+        payload = Jsonb(semantics["payload"])
         claimed = connection.execute(
             """INSERT INTO retry_lab.event_receipts
                 (run_id, logical_consumer_id, event_id, operation_type, operation_id, payload)
                 VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (run_id, logical_consumer_id, event_id) DO NOTHING
                 RETURNING event_id""",
-            (*receipt_key, envelope.operation_type, envelope.operation_id, Jsonb(payload)),
+            (*receipt_key, envelope.operation_type, envelope.operation_id, payload),
         ).fetchone()
         if claimed is None:
-            # A competing receipt becomes visible to this new Read Committed statement.
+            # Read Committed exposes the winning receipt in this new statement.
             prior = connection.execute(
                 """SELECT receipt.operation_type, receipt.operation_id, receipt.payload, results.result
                     FROM retry_lab.event_receipts AS receipt
@@ -151,19 +183,76 @@ class Store:
                     WHERE receipt.run_id = %s AND receipt.logical_consumer_id = %s AND receipt.event_id = %s""",
                 receipt_key,
             ).fetchone()
-            if prior is None:
-                raise RuntimeError("committed receipt is missing its operation result")
-            if (prior["operation_type"], prior["operation_id"], prior["payload"]) != (*operation_key[1:], payload):
-                raise ContractError("event identity differs from its accepted receipt")
-            return Outcome(prior["result"], Disposition.REPLAYED)
+            return self._replay(prior, semantics, "event")
+
+        # JSON null marks an unfinished claim inside this transaction only. The public
+        # result is written before the precommit hook or the transaction can return.
+        claimed = connection.execute(
+            """INSERT INTO retry_lab.operation_results (run_id, operation_type, operation_id, payload, result)
+                VALUES (%s, %s, %s, %s, 'null'::jsonb)
+                ON CONFLICT (run_id, operation_type, operation_id) DO NOTHING
+                RETURNING operation_id""",
+            (*operation_key, payload),
+        ).fetchone()
+        if claimed is None:
+            prior = connection.execute(
+                """SELECT operation_type, operation_id, payload, result FROM retry_lab.operation_results
+                    WHERE run_id = %s AND operation_type = %s AND operation_id = %s""",
+                operation_key,
+            ).fetchone()
+            return self._replay(prior, semantics, "operation")
 
         result = self._reserve(connection, envelope)
-        connection.execute(
-            """INSERT INTO retry_lab.operation_results (run_id, operation_type, operation_id, payload, result)
-                VALUES (%s, %s, %s, %s, %s)""",
-            (*operation_key, Jsonb(payload), Jsonb(result)),
-        )
+        finalized = connection.execute(
+            """UPDATE retry_lab.operation_results SET result = %s
+                WHERE run_id = %s AND operation_type = %s AND operation_id = %s AND result = 'null'::jsonb
+                RETURNING operation_id""",
+            (Jsonb(result), *operation_key),
+        ).fetchone()
+        if finalized is None:
+            raise RuntimeError("operation result could not be finalized")
         return Outcome(result, Disposition.APPLIED)
+
+    @staticmethod
+    def _replay(prior: dict | None, semantics: dict[str, JSONValue], kind: str) -> Outcome:
+        if prior is None or prior["result"] is None:
+            raise RuntimeError("committed binding is missing its final operation result")
+        if any(prior[field] != expected for field, expected in semantics.items()):
+            raise _IdentityConflict(kind, (prior["operation_type"], prior["operation_id"]))
+        return Outcome(prior["result"], Disposition.REPLAYED)
+
+    @staticmethod
+    def _has_conflict_table(connection: psycopg.Connection) -> bool:
+        row = connection.execute(
+            "SELECT to_regclass('retry_lab.delivery_conflicts') IS NOT NULL AS exists"
+        ).fetchone()
+        return row["exists"]
+
+    def _record_conflict(
+        self, connection: psycopg.Connection, envelope: Envelope, conflict: _IdentityConflict
+    ) -> Outcome:
+        diagnostic_id = uuid4().hex
+        presented = (
+            envelope.run_id, _CONSUMER_ID, envelope.event_id, envelope.operation_type, envelope.operation_id,
+        )
+        reference = json.dumps((conflict.kind, presented, conflict.accepted_operation), separators=(",", ":"))
+        comparison_sha256 = sha256(reference.encode()).hexdigest()
+        with connection.transaction():
+            # Existing lab projects can contain runs initialized before diagnostics were added.
+            if not self._has_conflict_table(connection):
+                connection.execute("SELECT pg_advisory_xact_lock(hashtext('retry_lab.schema'))")
+                connection.execute(_CONFLICT_SCHEMA)
+            connection.execute(
+                """INSERT INTO retry_lab.delivery_conflicts
+                    (diagnostic_id, run_id, logical_consumer_id, event_id, operation_type, operation_id,
+                     kind, comparison_sha256)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                (diagnostic_id, *presented, conflict.kind, comparison_sha256),
+            )
+        return Outcome(
+            {"status": "identity_conflict", "kind": conflict.kind, "diagnostic_id": diagnostic_id},
+            Disposition.TERMINAL_REJECT,
+        )
 
     def readback(self, run_id: str, scenario: str) -> dict[str, JSONValue]:
         if scenario != "inventory":
@@ -190,4 +279,15 @@ class Store:
                     WHERE run_id = %s ORDER BY operation_type, operation_id""",
                 (run_id,),
             ).fetchall()
-            return {"stock": item["stock"], "reservations": reservations, "receipts": receipts, "results": results}
+            conflicts = []
+            if self._has_conflict_table(connection):
+                conflicts = connection.execute(
+                    """SELECT diagnostic_id, run_id, logical_consumer_id, event_id, operation_type, operation_id,
+                              kind, comparison_sha256 FROM retry_lab.delivery_conflicts
+                        WHERE run_id = %s ORDER BY diagnostic_id""",
+                    (run_id,),
+                ).fetchall()
+            return {
+                "stock": item["stock"], "reservations": reservations, "receipts": receipts,
+                "results": results, "conflicts": conflicts,
+            }

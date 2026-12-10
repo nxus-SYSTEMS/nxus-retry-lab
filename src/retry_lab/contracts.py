@@ -155,6 +155,14 @@ class Envelope:
             raise ContractError("envelope does not belong to the scenario")
         return envelope
 
+    def operation_semantics(self) -> dict[str, JSONValue]:
+        """Project a validated request onto its operation intent within the run."""
+        return {
+            "operation_type": self.operation_type,
+            "operation_id": self.operation_id,
+            "payload": _wire_value(self.payload),
+        }
+
     def to_bytes(self) -> bytes:
         fields = {name: _wire_value(getattr(self, name)) for name in _ENVELOPE_FIELDS}
         return json.dumps(fields, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
