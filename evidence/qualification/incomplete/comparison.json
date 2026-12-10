@@ -1,0 +1,29 @@
+{
+  "comparison_id": "1991fefbb8f442ada5003a7e007b39d1",
+  "legs": {
+    "naive": {
+      "manifest": {
+        "path": "naive.manifest.json",
+        "sha256": "101c1bd3b2be14dbc984a9064ef9f93095fe5dbff7fc5d470b79e00b2fbafa10"
+      },
+      "reason": "Timed out awaiting checkpoint_observed.",
+      "status": "incomplete",
+      "trace": {
+        "path": "naive.jsonl",
+        "sha256": "ccb94ff311dab8ce44562cd81b83f045da98d6e265437a65da8bac8b802a85c1"
+      }
+    }
+  },
+  "reasons": [
+    "Timed out awaiting checkpoint_observed.",
+    "Absent comparison legs: protected."
+  ],
+  "report": {
+    "path": "report.md",
+    "sha256": "304867f5a62c271de09742fb332db5b44a15afce261222a5339d30150d373a3e"
+  },
+  "scenario": "inventory",
+  "schema_version": 1,
+  "source_scope": "committed",
+  "status": "incomplete"
+}

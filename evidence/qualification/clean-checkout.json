@@ -1,0 +1,94 @@
+{
+  "case": "A10",
+  "clean_checkout": true,
+  "comparisons": {
+    "incomplete": {
+      "comparison_sha256": "a5403f987b507ad0984a2833e3a2c1b881070724ead8bf4861b51d09c505f773",
+      "offline_report": {
+        "comparison_id": "1991fefbb8f442ada5003a7e007b39d1",
+        "legs": {
+          "naive": {
+            "readback_refs": [],
+            "run_id": "f5f6177dc7fc4cfab9982be6246a939d",
+            "trace": "naive.jsonl"
+          }
+        },
+        "reasons": [
+          "naive Expected 2 worker_ready observation(s).",
+          "protected The comparison leg is missing."
+        ],
+        "scenario": "inventory",
+        "source_scope": "diagnostic",
+        "status": "incomplete",
+        "view": "recorded_replay"
+      },
+      "status": "incomplete"
+    },
+    "inventory": {
+      "comparison_sha256": "0cb0ac4d74c41df142ed7df6402cc2eb6df92bd3506c1882a7f65be675265462",
+      "offline_report": {
+        "comparison_id": "bfca3cf87f094b09a73ae25e374b983c",
+        "legs": {
+          "naive": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "862871189e3248e3b15f976f81a14368",
+            "trace": "naive.jsonl"
+          },
+          "protected": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "f0941a03be104bda9491925c251faa0c",
+            "trace": "protected.jsonl"
+          }
+        },
+        "reasons": [],
+        "scenario": "inventory",
+        "source_scope": "committed",
+        "status": "verified",
+        "view": "recorded_replay"
+      },
+      "status": "verified"
+    },
+    "scheduling": {
+      "comparison_sha256": "5ccf958b3b7798d021e3907da4606f4c5f871c2cb28e2f3959181a2abcbb9f83",
+      "offline_report": {
+        "comparison_id": "05bab5253f5e46dcae530991a8d09e57",
+        "legs": {
+          "naive": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "27a19c55ac3b405798579d37ea348042",
+            "trace": "naive.jsonl"
+          },
+          "protected": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "21b128eae3d243229f6805a88efe2c3a",
+            "trace": "protected.jsonl"
+          }
+        },
+        "reasons": [],
+        "scenario": "scheduling",
+        "source_scope": "committed",
+        "status": "verified",
+        "view": "recorded_replay"
+      },
+      "status": "verified"
+    }
+  },
+  "executed_at": "2026-12-10T22:33:43.721425+00:00",
+  "offline_after_scoped_reset": true,
+  "report_exit_for_incomplete": 2,
+  "result": "pass",
+  "schema_version": 1,
+  "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f"
+}
