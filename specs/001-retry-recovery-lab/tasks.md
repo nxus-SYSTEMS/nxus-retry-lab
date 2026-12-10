@@ -14,8 +14,8 @@ description: "Dependency-ordered tasks for nxus-retry-lab Alpha"
 
 **Purpose** · Establish the toolchain and disposable local services independently.
 
-- [ ] T001 [P] Set CPython 3.11 for development and CI in `.python-version`, preserve `requires-python = ">=3.11"` and starter entry points in `pyproject.toml`, configure a CPython 3.11 job in `.github/workflows/ci.yml` using `uv sync --locked --python 3.11` and the starter unittest checks, and resolve `aio-pika`, Psycopg 3, and pytest in `uv.lock` under 3.11.
-- [ ] T002 [P] Define the local `lab` profile in `compose.yaml` with pinned RabbitMQ and PostgreSQL image digests, health checks, loopback host endpoints, and Compose-project-scoped networks and volumes.
+- [X] T001 [P] Set CPython 3.11 for development and CI in `.python-version`, preserve `requires-python = ">=3.11"` and starter entry points in `pyproject.toml`, configure a CPython 3.11 job in `.github/workflows/ci.yml` using `uv sync --locked --python 3.11` and the starter unittest checks, and resolve `aio-pika`, Psycopg 3, and pytest in `uv.lock` under 3.11.
+- [X] T002 [P] Define the local `lab` profile in `compose.yaml` with pinned RabbitMQ and PostgreSQL image digests, health checks, loopback host endpoints, and Compose-project-scoped networks and volumes.
 
 ## Phase 2 — Foundational
 

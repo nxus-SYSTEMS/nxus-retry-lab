@@ -7,7 +7,10 @@ name = "poc-template"
 version = "0.1.0"
 description = "Small, deterministic helpers for human-centered proof-of-concept projects"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "aio-pika>=9.6,<11",
+    "psycopg[binary]>=3.3,<4",
+]
 
 [project.optional-dependencies]
 bootstrap = ["specify-cli @ git+https://github.com/github/spec-kit.git@f1d3a4f8337ebbd3ae22760a9c12e3352b93a175"]
@@ -18,3 +21,6 @@ poc-demo = "poc_demo.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[dependency-groups]
+dev = ["pytest>=9,<10"]

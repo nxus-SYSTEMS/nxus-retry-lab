@@ -1,0 +1,56 @@
+# The runner passes an explicit project name and a private per-project env file.
+x-lab-owner: &lab-owner
+  systems.nxus.retry-lab.owner: ${RETRY_LAB_OWNER_TOKEN:?Project owner token is required}
+
+services:
+  rabbitmq:
+    profiles: [lab]
+    image: docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a
+    # The persisted broker data is keyed by its node name.
+    hostname: rabbitmq
+    labels: *lab-owner
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Project RabbitMQ user is required}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Project RabbitMQ password is required}
+    ports:
+      - "127.0.0.1::5672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks: [lab]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "5672"]
+      interval: 3s
+      timeout: 3s
+      retries: 8
+      start_period: 5s
+
+  postgres:
+    profiles: [lab]
+    image: docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    labels: *lab-owner
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Project PostgreSQL user is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Project PostgreSQL password is required}
+      POSTGRES_DB: retry_lab
+    ports:
+      - "127.0.0.1::5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [lab]
+    healthcheck:
+      # TCP avoids reporting the temporary initialization server as ready.
+      test: ["CMD-SHELL", 'pg_isready -q -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 8
+      start_period: 5s
+
+networks:
+  lab:
+    labels: *lab-owner
+
+volumes:
+  rabbitmq-data:
+    labels: *lab-owner
+  postgres-data:
+    labels: *lab-owner

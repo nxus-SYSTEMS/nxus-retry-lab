@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  starter:
+    name: CPython 3.11 starter checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@803947b9bd8e9f986429fa0c5a41c367cd732b41 # v7.2.1
+        with:
+          version: "0.9.20"
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.11
+      - name: Run starter unittest checks
+        env:
+          PYTHONPATH: src
+        run: .venv/bin/python -m unittest discover -s tests -v
