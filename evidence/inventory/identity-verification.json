@@ -1,0 +1,764 @@
+{
+  "cases": {
+    "a03": {
+      "after": {
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory"
+          },
+          {
+            "event_id": "fresh-event",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "fresh-intent",
+            "operation_type": "reserve_inventory"
+          }
+        ],
+        "reservations": [
+          {
+            "item_id": "stock",
+            "operation_id": "intent-1",
+            "quantity": 1,
+            "reservation_id": "2763ec58119c439fbd065372431ca89c"
+          },
+          {
+            "item_id": "stock",
+            "operation_id": "fresh-intent",
+            "quantity": 1,
+            "reservation_id": "c32a7074d84a47f189cd2086000a4948"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "fresh-intent",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "c32a7074d84a47f189cd2086000a4948",
+              "status": "reserved"
+            }
+          },
+          {
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "2763ec58119c439fbd065372431ca89c",
+              "status": "reserved"
+            }
+          }
+        ],
+        "stock": 8
+      },
+      "before": {
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory"
+          }
+        ],
+        "reservations": [
+          {
+            "item_id": "stock",
+            "operation_id": "intent-1",
+            "quantity": 1,
+            "reservation_id": "2763ec58119c439fbd065372431ca89c"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "2763ec58119c439fbd065372431ca89c",
+              "status": "reserved"
+            }
+          }
+        ],
+        "stock": 9
+      }
+    },
+    "a04-event": {
+      "after_conflict": {
+        "conflicts": [
+          {
+            "comparison_sha256": "768794408af983509f0231fdbabdc4bee630e7758a3ec011fbc339059582b9b0",
+            "diagnostic_id": "cd24ce79aff948929242a54fc01c4093",
+            "event_id": "event-1",
+            "kind": "event",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "fresh-intent",
+            "operation_type": "reserve_inventory",
+            "run_id": "c3f6ce4d45b94e86ad372983de6be2c6"
+          }
+        ],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory"
+          }
+        ],
+        "reservations": [
+          {
+            "item_id": "stock",
+            "operation_id": "intent-1",
+            "quantity": 1,
+            "reservation_id": "664881bf98194098b0d9e0da9d812489"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "664881bf98194098b0d9e0da9d812489",
+              "status": "reserved"
+            }
+          }
+        ],
+        "stock": 9
+      },
+      "after_followup": {
+        "conflicts": [
+          {
+            "comparison_sha256": "768794408af983509f0231fdbabdc4bee630e7758a3ec011fbc339059582b9b0",
+            "diagnostic_id": "cd24ce79aff948929242a54fc01c4093",
+            "event_id": "event-1",
+            "kind": "event",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "fresh-intent",
+            "operation_type": "reserve_inventory",
+            "run_id": "c3f6ce4d45b94e86ad372983de6be2c6"
+          }
+        ],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory"
+          },
+          {
+            "event_id": "valid-follow-up",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "valid-follow-up",
+            "operation_type": "reserve_inventory"
+          }
+        ],
+        "reservations": [
+          {
+            "item_id": "stock",
+            "operation_id": "intent-1",
+            "quantity": 1,
+            "reservation_id": "664881bf98194098b0d9e0da9d812489"
+          },
+          {
+            "item_id": "stock",
+            "operation_id": "valid-follow-up",
+            "quantity": 1,
+            "reservation_id": "bc7bdd95c8c1405f8828aa9ac0528c84"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "664881bf98194098b0d9e0da9d812489",
+              "status": "reserved"
+            }
+          },
+          {
+            "operation_id": "valid-follow-up",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "bc7bdd95c8c1405f8828aa9ac0528c84",
+              "status": "reserved"
+            }
+          }
+        ],
+        "stock": 8
+      },
+      "rejected": {
+        "disposition": "terminal_reject",
+        "event_id": "event-1",
+        "operation_id": "fresh-intent",
+        "result": {
+          "diagnostic_id": "cd24ce79aff948929242a54fc01c4093",
+          "kind": "event",
+          "status": "identity_conflict"
+        },
+        "worker_id": "continuing"
+      }
+    },
+    "a04-operation": {
+      "after_conflict": {
+        "conflicts": [
+          {
+            "comparison_sha256": "286576a6302543a45651c25d224dd7abaf5b198fa5c50d98d133fb31dcf85655",
+            "diagnostic_id": "7fe55381e55f41e6a3235715542e28f8",
+            "event_id": "fresh-event",
+            "kind": "operation",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "run_id": "67f2884b0e3f4bb2b7abf0ef1b207b59"
+          }
+        ],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory"
+          }
+        ],
+        "reservations": [
+          {
+            "item_id": "stock",
+            "operation_id": "intent-1",
+            "quantity": 1,
+            "reservation_id": "7727c8c80a42441c9267f98ac2fc14d3"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "7727c8c80a42441c9267f98ac2fc14d3",
+              "status": "reserved"
+            }
+          }
+        ],
+        "stock": 9
+      },
+      "after_followup": {
+        "conflicts": [
+          {
+            "comparison_sha256": "286576a6302543a45651c25d224dd7abaf5b198fa5c50d98d133fb31dcf85655",
+            "diagnostic_id": "7fe55381e55f41e6a3235715542e28f8",
+            "event_id": "fresh-event",
+            "kind": "operation",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "run_id": "67f2884b0e3f4bb2b7abf0ef1b207b59"
+          }
+        ],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory"
+          },
+          {
+            "event_id": "valid-follow-up",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "valid-follow-up",
+            "operation_type": "reserve_inventory"
+          }
+        ],
+        "reservations": [
+          {
+            "item_id": "stock",
+            "operation_id": "valid-follow-up",
+            "quantity": 1,
+            "reservation_id": "234dbc00d9754d209dfd90a1fc975888"
+          },
+          {
+            "item_id": "stock",
+            "operation_id": "intent-1",
+            "quantity": 1,
+            "reservation_id": "7727c8c80a42441c9267f98ac2fc14d3"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "intent-1",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "7727c8c80a42441c9267f98ac2fc14d3",
+              "status": "reserved"
+            }
+          },
+          {
+            "operation_id": "valid-follow-up",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "234dbc00d9754d209dfd90a1fc975888",
+              "status": "reserved"
+            }
+          }
+        ],
+        "stock": 8
+      },
+      "rejected": {
+        "disposition": "terminal_reject",
+        "event_id": "fresh-event",
+        "operation_id": "intent-1",
+        "result": {
+          "diagnostic_id": "7fe55381e55f41e6a3235715542e28f8",
+          "kind": "operation",
+          "status": "identity_conflict"
+        },
+        "worker_id": "continuing"
+      }
+    },
+    "a05": {
+      "observations": [
+        {
+          "comparison_id": null,
+          "details": {
+            "deadlines_seconds": {
+              "checkpoint": 15,
+              "publish": 10,
+              "redelivery": 15,
+              "run": 120,
+              "worker_exit": 5,
+              "worker_ready": 15
+            },
+            "dependencies": {
+              "architecture": "arm64",
+              "interpreter": "CPython",
+              "packages": {
+                "aio-pika": "10.2.3",
+                "aiormq": "7.2.6",
+                "psycopg": "3.3.10"
+              },
+              "platform": "Darwin",
+              "python": "3.11.13",
+              "uv_lock_sha256": "85cc2c203e2ce223301436c232bb4828e0b474fb59fac23245a28469deae62ca"
+            },
+            "fault": "precommit",
+            "fixture_sha256": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+            "images": {
+              "postgres": {
+                "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+                "platform": "linux/arm64",
+                "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+              },
+              "rabbitmq": {
+                "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+                "platform": "linux/arm64",
+                "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+              }
+            },
+            "invocation": {
+              "arguments": {
+                "mode": "protected",
+                "output": "<fresh-output>",
+                "project": "retry-test-ee289150f919",
+                "scenario": "inventory"
+              },
+              "command": "retry-lab run"
+            },
+            "namespace": "74174e1a73c3422f935deb3e87aa1c7d",
+            "source": {
+              "revision": "8017e3efe65d74c8850d0d70be5aabfc6773d1b0",
+              "working_tree": "clean"
+            }
+          },
+          "elapsed_ms": 53,
+          "event_type": "run_started",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.613937+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 1
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "attempt_id": "0cee0ae0a8674c2b8f23e1a0ecbda392",
+            "destination": "retry-lab-74174e1a73c3422f935deb3e87aa1c7d",
+            "event_id": "event-1",
+            "operation_id": "intent-1"
+          },
+          "elapsed_ms": 62,
+          "event_type": "publish_attempted",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.623507+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 2
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "attempt_id": "0cee0ae0a8674c2b8f23e1a0ecbda392",
+            "destination": "retry-lab-74174e1a73c3422f935deb3e87aa1c7d",
+            "event_id": "event-1",
+            "operation_id": "intent-1",
+            "status": "confirmed"
+          },
+          "elapsed_ms": 74,
+          "event_type": "publish_confirmed",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.634849+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 3
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "worker_id": "worker-1"
+          },
+          "elapsed_ms": 272,
+          "event_type": "worker_ready",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.833468+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 4
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "body_sha256": "d001d89f20958b731e692a2fba21ceca1debdf4ab6ce4b364a6b7e107de98c30",
+            "channel_tag": 1,
+            "event_id": "event-1",
+            "operation_id": "intent-1",
+            "redelivered": false,
+            "worker_id": "worker-1"
+          },
+          "elapsed_ms": 273,
+          "event_type": "delivery_received",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.833655+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 5
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "event_id": "event-1",
+            "name": "precommit",
+            "operation_id": "intent-1",
+            "preceding": "writes_staged",
+            "worker_id": "worker-1"
+          },
+          "elapsed_ms": 284,
+          "event_type": "checkpoint_observed",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.845010+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 6
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "exit_code": -9,
+            "forced": true,
+            "worker_id": "worker-1"
+          },
+          "elapsed_ms": 285,
+          "event_type": "worker_exited",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.846498+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 7
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "phase": "after_exit_before_restart",
+            "provenance": "independent_postgresql",
+            "state": {
+              "conflicts": [],
+              "receipts": [],
+              "reservations": [],
+              "results": [],
+              "stock": 10
+            }
+          },
+          "elapsed_ms": 294,
+          "event_type": "readback_observed",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:22.855497+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 8
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "worker_id": "worker-2"
+          },
+          "elapsed_ms": 483,
+          "event_type": "worker_ready",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.044558+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 9
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "body_sha256": "d001d89f20958b731e692a2fba21ceca1debdf4ab6ce4b364a6b7e107de98c30",
+            "channel_tag": 1,
+            "event_id": "event-1",
+            "operation_id": "intent-1",
+            "redelivered": true,
+            "worker_id": "worker-2"
+          },
+          "elapsed_ms": 484,
+          "event_type": "delivery_received",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.044734+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 10
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "boundary": "outer_transaction",
+            "event_id": "event-1",
+            "operation_id": "intent-1",
+            "worker_id": "worker-2"
+          },
+          "elapsed_ms": 499,
+          "event_type": "commit_observed",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.059940+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 11
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "disposition": "applied",
+            "event_id": "event-1",
+            "operation_id": "intent-1",
+            "result": {
+              "reservation_id": "34129f3629ed429b8f5f66064e1b612d",
+              "status": "reserved"
+            },
+            "worker_id": "worker-2"
+          },
+          "elapsed_ms": 499,
+          "event_type": "delivery_result",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.059984+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 12
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "broker_receipt": "unknown",
+            "event_id": "event-1",
+            "operation_id": "intent-1",
+            "worker_id": "worker-2"
+          },
+          "elapsed_ms": 499,
+          "event_type": "ack_attempted",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.060077+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 13
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "phase": "after_recovery",
+            "provenance": "independent_postgresql",
+            "state": {
+              "conflicts": [],
+              "receipts": [
+                {
+                  "event_id": "event-1",
+                  "logical_consumer_id": "retry-lab",
+                  "operation_id": "intent-1",
+                  "operation_type": "reserve_inventory"
+                }
+              ],
+              "reservations": [
+                {
+                  "item_id": "stock",
+                  "operation_id": "intent-1",
+                  "quantity": 1,
+                  "reservation_id": "34129f3629ed429b8f5f66064e1b612d"
+                }
+              ],
+              "results": [
+                {
+                  "operation_id": "intent-1",
+                  "operation_type": "reserve_inventory",
+                  "result": {
+                    "reservation_id": "34129f3629ed429b8f5f66064e1b612d",
+                    "status": "reserved"
+                  }
+                }
+              ],
+              "stock": 9
+            }
+          },
+          "elapsed_ms": 508,
+          "event_type": "readback_observed",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.068827+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 14
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "exit_code": 0,
+            "forced": false,
+            "worker_id": "worker-2"
+          },
+          "elapsed_ms": 519,
+          "event_type": "worker_exited",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.080174+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 15
+        },
+        {
+          "comparison_id": null,
+          "details": {
+            "reason": null,
+            "status": "verified"
+          },
+          "elapsed_ms": 519,
+          "event_type": "run_finished",
+          "mode": "protected",
+          "observed_at_utc": "2026-12-10T22:15:23.080255+00:00",
+          "run_id": "74174e1a73c3422f935deb3e87aa1c7d",
+          "scenario": "inventory",
+          "schema_version": 1,
+          "seq": 16
+        }
+      ]
+    },
+    "a06": {
+      "arrival_gate": [
+        {
+          "event_id": "event-first",
+          "operation_id": "one-intent",
+          "worker_id": "contestant-1"
+        },
+        {
+          "event_id": "event-second",
+          "operation_id": "one-intent",
+          "worker_id": "contestant-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "disposition": "applied",
+          "event_id": "event-first",
+          "operation_id": "one-intent",
+          "result": {
+            "reservation_id": "a15c80af46194fbc914a9bea31269453",
+            "status": "reserved"
+          },
+          "worker_id": "contestant-1"
+        },
+        {
+          "disposition": "replayed",
+          "event_id": "event-second",
+          "operation_id": "one-intent",
+          "result": {
+            "reservation_id": "a15c80af46194fbc914a9bea31269453",
+            "status": "reserved"
+          },
+          "worker_id": "contestant-2"
+        }
+      ],
+      "state": {
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-first",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "one-intent",
+            "operation_type": "reserve_inventory"
+          },
+          {
+            "event_id": "event-second",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "one-intent",
+            "operation_type": "reserve_inventory"
+          }
+        ],
+        "reservations": [
+          {
+            "item_id": "stock",
+            "operation_id": "one-intent",
+            "quantity": 1,
+            "reservation_id": "a15c80af46194fbc914a9bea31269453"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "one-intent",
+            "operation_type": "reserve_inventory",
+            "result": {
+              "reservation_id": "a15c80af46194fbc914a9bea31269453",
+              "status": "reserved"
+            }
+          }
+        ],
+        "stock": 9
+      }
+    }
+  },
+  "executed_at": "2026-12-10T22:15:24.596276+00:00",
+  "mode": "live",
+  "result": "pass",
+  "schema_version": 1,
+  "scope_hashes": {
+    "compose.yaml": "094c9b0e18555abba2b3e844226fad1cc3613691cef02a5b5de01c0247124d28",
+    "scenarios/inventory.json": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "e0e1c8bbcf3cea81ef32332de0eeef190d893ac21a50a668fa7cd1132801bdc6",
+    "src/retry_lab/contracts.py": "1fe57345fe4951de128ef9aa113021bc107d705b11810113ea878169db6b7d26",
+    "src/retry_lab/environment.py": "f4dba9f008bd449256825674b323f41db08b311fb80db7365275e616a995e7a7",
+    "src/retry_lab/runner.py": "8fb17bea1b171e3874d48657cd8bd8eec676c72aa7a41ba89c32f885a89d693a",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/store.py": "5af37502a025dd4739c3e7f52614c5a5ac037d8c5b68935d8ebacea9521b1ccf",
+    "src/retry_lab/trace.py": "7fe7cfa6778baaa6aa78248105be1ee71fd2d22d0dc22070a6f18c593704677d",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/rabbitmq.py": "abee9e28159fe0f9111cddfc050a040a8f1847c8a3c6079fdb65c53cbff83719",
+    "tests/acceptance/conftest.py": "9dc3279d8817433cbc0687fc4b7b09632c2fb09662ddc74918f5f2d8a43ac103",
+    "tests/acceptance/test_rabbitmq_inventory.py": "135d23d72b83990f640bacb84e8767afaa7f1e2aad589d47e3223eb573ecf928",
+    "uv.lock": "85cc2c203e2ce223301436c232bb4828e0b474fb59fac23245a28469deae62ca"
+  },
+  "source_revision": "8017e3efe65d74c8850d0d70be5aabfc6773d1b0"
+}
