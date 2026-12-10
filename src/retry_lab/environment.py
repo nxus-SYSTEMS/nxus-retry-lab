@@ -251,11 +251,14 @@ def _prove_ownership(resources: list[_Resource], docker: _Docker, project: str, 
         if resource.kind == "container":
             settings = resource.data.get("NetworkSettings") or {}
             attachments = settings.get("Networks") or {}
-            if any(
-                name not in network_ids or network.get("NetworkID") != network_ids[name]
-                for name, network in attachments.items()
-            ):
-                raise EnvironmentError(f"Cannot verify local network ownership for project {project}.")
+            # Docker can list a known network before a newly created container is attached.
+            state = resource.data.get("State") or {}
+            pending = state.get("Status") == "created" and state.get("Running") is False
+            for name, network in attachments.items():
+                owned_id = network_ids.get(name)
+                attached_id = network.get("NetworkID")
+                if not owned_id or (attached_id != owned_id and not (pending and not attached_id)):
+                    raise EnvironmentError(f"Cannot verify local network ownership for project {project}.")
         elif resource.kind == "network":
             attachments = set(resource.data.get("Containers") or {})
             if not attachments <= container_ids:

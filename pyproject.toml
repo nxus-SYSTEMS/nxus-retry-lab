@@ -16,6 +16,7 @@ dependencies = [
 bootstrap = ["specify-cli @ git+https://github.com/github/spec-kit.git@f1d3a4f8337ebbd3ae22760a9c12e3352b93a175"]
 
 [project.scripts]
+retry-lab = "retry_lab.__main__:main"
 poc-template = "poc_template.__main__:main"
 poc-demo = "poc_demo.__main__:main"
 

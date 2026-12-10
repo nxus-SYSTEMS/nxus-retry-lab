@@ -362,3 +362,27 @@ def test_reset_refuses_an_owned_container_on_a_foreign_network(lab, environment_
     with pytest.raises(environment_module.EnvironmentError, match="network ownership"):
         manager.reset("demo", "demo", on_scope=lambda _: pytest.fail("Scope is not owned"))
     assert len(engine.mutations) == 1
+
+
+def test_reset_allows_an_unstarted_container_with_an_owned_network_pending(lab, environment_module):
+    checkout, engine, _ = lab
+    manager = environment_module.LabEnvironment(checkout)
+    manager.start("demo")
+    container = engine.resources["container"]["1" * 64]
+    container["State"] = {"Running": False, "Status": "created"}
+    container["NetworkSettings"]["Networks"]["demo_lab"]["NetworkID"] = ""
+    scope = manager.reset("demo", "demo")
+    assert "demo-rabbitmq-1" in scope.containers
+    assert engine.resources == {"container": {}, "network": {}, "volume": {}}
+
+@pytest.mark.parametrize("network_id", ("", "8" * 64))
+def test_reset_refuses_running_container_without_owned_attachment(lab, environment_module, network_id):
+    checkout, engine, _ = lab
+    manager = environment_module.LabEnvironment(checkout)
+    manager.start("demo")
+    container = engine.resources["container"]["1" * 64]
+    container["State"] = {"Running": True, "Status": "running"}
+    container["NetworkSettings"]["Networks"]["demo_lab"]["NetworkID"] = network_id
+    with pytest.raises(environment_module.EnvironmentError, match="network ownership"):
+        manager.reset("demo", "demo", on_scope=lambda _: pytest.fail("Unsafe scope was announced"))
+    assert len(engine.mutations) == 1

@@ -1,0 +1,12 @@
+{
+  "scenario": "inventory",
+  "seed": {"item_id": "stock", "stock": 10},
+  "requests": [
+    {
+      "event_id": "event-1",
+      "operation_id": "intent-1",
+      "operation_type": "reserve_inventory",
+      "payload": {"item_id": "stock", "quantity": 1}
+    }
+  ]
+}
