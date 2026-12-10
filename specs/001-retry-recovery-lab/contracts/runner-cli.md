@@ -1,0 +1,27 @@
+# Contract: local runner and CLI
+
+Planned interface for the [Alpha specification](../spec.md). These command and exit-code contracts guide the first implementation.
+
+| Command | Inputs and behavior |
+| --- | --- |
+| `retry-lab start --project NAME` | Create a fresh, explicitly named local Compose project in the `lab` profile. Report the owned project and resolved loopback endpoints without credentials. Fail if the name or resources cannot be proven fresh and owned. Health and real connection probes are bounded. |
+| `retry-lab run --project NAME --scenario inventory\|scheduling --mode naive\|protected --fault postcommit-preack --output DIRECTORY` | Run one leg in a fresh namespace with the selected fixed synthetic fixture. Record a run ID and the named checkpoint. Test harness also supports the protected `precommit` rollback and synchronized races for the specific acceptance cases. |
+| `retry-lab compare --project NAME --scenario inventory\|scheduling --output DIRECTORY` | Run the matched postcommit legs, each with its own run ID, and export a comparison index, hashed available run manifests and traces, and a concise report. An incomplete comparison still exports an index with its known leg references, an explicit incomplete status and missing-observation reason. A run uses a single failure window unless its acceptance case explicitly varies it. |
+| `retry-lab report --input COMPARISON_DIRECTORY` | Read, verify, and summarize the captured comparison offline. Point to observed records, mark replay as a view of retained evidence, and show incomplete or mismatched facts. Perform no service connections. |
+| `retry-lab reset --project NAME --confirm NAME` | Display the exact owned scope before applying cleanup. Require exact confirmation and verified ownership. Refuse unrecognized projects, external resources, and mismatched names. Keep exported local evidence available for offline reporting. |
+
+`NAME` is a bounded project slug. Fresh comparison output uses a new directory under an local run root outside the checkout. Existing output and retained evidence are protected from overwrites. Evidence promotion is a separate reviewed copy that preserves original execution identity. Use only the generated project-scoped endpoints. The CLI must reject a mismatched context, external endpoint, or reset target before it can create or delete unrelated state. Credentials are supplied by a per-project private local configuration outside the evidence root. Record normalized reproducible arguments without transporting secret values or absolute user paths.
+
+The planned library entry points are `run_scenario(spec: RunSpec) -> RunReport` and `apply_delivery(envelope: Envelope, mode: ProtectionMode) -> Outcome`. `RunSpec` selects scenario, mode, transport, fixture, run identity, and fault checkpoint. `Outcome` separates immutable application result from delivery disposition. `RunReport` holds observations and links to committed-readback records.
+
+The transport adapter provides publish, receive, and explicit acknowledgment/terminal settlement only where supported. Delivery metadata such as broker redelivery and channel tag is separate from the immutable envelope. The RabbitMQ adapter uses an explicitly durable, non-exclusive, non-auto-delete per-run classic queue, one-message prefetch per worker, no implicit message-processing acknowledgment context, and mandatory publisher routing with confirms. A returned, negatively acknowledged, or unknown publish is not eligible for this comparison. A transient store or settlement failure stops that consumer and leaves unsettled work for broker handling without an active requeue loop. A recorded terminal identity conflict settles that delivery without requeue and the worker can accept the next valid request.
+
+## A10 incomplete-harness fixture
+
+The real acceptance test `test_incomplete_live_run` in `tests/acceptance/test_rabbitmq_evidence.py` uses the actual local broker and store with an isolated test-owned project. Inject loss of the supervisor’s checkpoint observation in the first leg and let a bounded checkpoint deadline expire. Use a test-only control point, with no production CLI fault option for this setup. Reap the owned worker, mark the comparison incomplete, and export it to the new directory in `RETRY_LAB_EVIDENCE_DIR`. Record only observed facts and leave any unverified committed effect unknown. The test verifies that offline `report` reads the partial bundle, gives the phase and reason, and exits `2`.
+
+## Results and deadlines
+
+- Exit `0` for a completed command with its required observations. The naïve duplicate effect can be a successful negative-control observation. Exit `1` for invalid arguments/ownership or a completed comparison whose required observed outcome differs. Exit `2` for an incomplete run or comparison with missing, unavailable, or unverifiable evidence.
+- Record runtime phases explicitly. Order the proof as accepted publish, first delivery, successful outer commit or named precommit point after the staged database writes, supervisor checkpoint observation, observed worker exit, replacement readiness, matching broker redelivery, then final durable readback. Record an acknowledgment attempt only if it is observed.
+- Apply the deadlines in [Technical Context](../plan.md#technical-context), measured from their own phase start with a monotonic clock and bounded by the run ceiling. Emit the current phase and a useful next step on timeout. Preserve the failure artifact without silently publishing again.

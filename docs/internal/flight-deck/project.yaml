@@ -1,0 +1,400 @@
+{
+  "schema_version": 1,
+  "project": {
+    "id": "nxus-retry-lab",
+    "title": "nxus-retry-lab",
+    "objective": "Demonstrate the committed effects of real message redelivery in local inventory and synthetic scheduling, with independently verified and reproducible evidence."
+  },
+  "sources": {
+    "specification": "specs/001-retry-recovery-lab/spec.md",
+    "tasks": "specs/001-retry-recovery-lab/tasks.md"
+  },
+  "elements": [
+    {
+      "id": "functional",
+      "title": "Functional coverage",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007"
+      ]
+    },
+    {
+      "id": "ux",
+      "title": "User experience",
+      "requirement_ids": [
+        "FR-001",
+        "FR-003",
+        "FR-008",
+        "FR-009",
+        "FR-010"
+      ]
+    },
+    {
+      "id": "safety",
+      "title": "Safety and authority",
+      "requirement_ids": [
+        "FR-003",
+        "FR-009",
+        "FR-010"
+      ]
+    },
+    {
+      "id": "verification",
+      "title": "Verification",
+      "requirement_ids": [
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010"
+      ]
+    },
+    {
+      "id": "training",
+      "title": "Documentation and training",
+      "requirement_ids": [
+        "FR-008",
+        "FR-010",
+        "FR-011"
+      ]
+    },
+    {
+      "id": "readiness",
+      "title": "Repository readiness",
+      "requirement_ids": [
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "FR-001",
+      "task_ids": [
+        "T001",
+        "T002",
+        "T003",
+        "T005",
+        "T006",
+        "T007",
+        "T014",
+        "T015",
+        "T016",
+        "T023",
+        "T027",
+        "T028",
+        "T032"
+      ],
+      "capability_ids": [
+        "inventory-proof",
+        "scheduling-proof",
+        "owned-lab"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-002",
+      "task_ids": [
+        "T003",
+        "T005",
+        "T008",
+        "T018",
+        "T019",
+        "T020",
+        "T021",
+        "T022",
+        "T024",
+        "T025"
+      ],
+      "capability_ids": [
+        "inventory-proof",
+        "operation-recovery",
+        "scheduling-proof"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-003",
+      "task_ids": [
+        "T018",
+        "T019",
+        "T020",
+        "T021",
+        "T022",
+        "T024",
+        "T025",
+        "T027",
+        "T028"
+      ],
+      "capability_ids": [
+        "inventory-proof",
+        "operation-recovery",
+        "scheduling-proof"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-004",
+      "task_ids": [
+        "T008",
+        "T012",
+        "T016",
+        "T018",
+        "T020",
+        "T021",
+        "T022",
+        "T024",
+        "T026",
+        "T028"
+      ],
+      "capability_ids": [
+        "inventory-proof",
+        "operation-recovery",
+        "scheduling-proof"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-005",
+      "task_ids": [
+        "T002",
+        "T006",
+        "T008",
+        "T009",
+        "T011",
+        "T012",
+        "T013",
+        "T014",
+        "T016",
+        "T018",
+        "T021",
+        "T022",
+        "T024",
+        "T027",
+        "T028"
+      ],
+      "capability_ids": [
+        "inventory-proof",
+        "operation-recovery",
+        "scheduling-proof",
+        "owned-lab"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-006",
+      "task_ids": [
+        "T008",
+        "T010",
+        "T012",
+        "T014",
+        "T016"
+      ],
+      "capability_ids": [
+        "inventory-proof"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-007",
+      "task_ids": [
+        "T023",
+        "T024",
+        "T025",
+        "T026",
+        "T027",
+        "T028"
+      ],
+      "capability_ids": [
+        "scheduling-proof"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-008",
+      "task_ids": [
+        "T008",
+        "T013",
+        "T014",
+        "T016",
+        "T028",
+        "T029",
+        "T031",
+        "T032",
+        "T035",
+        "T036",
+        "T037",
+        "T038",
+        "T039",
+        "T040",
+        "T042",
+        "T043"
+      ],
+      "capability_ids": [
+        "inventory-proof",
+        "scheduling-proof",
+        "offline-evidence",
+        "producer-handoff"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-009",
+      "task_ids": [
+        "T007",
+        "T009",
+        "T011",
+        "T013",
+        "T014",
+        "T021",
+        "T024",
+        "T028",
+        "T029",
+        "T031",
+        "T032",
+        "T034",
+        "T038",
+        "T042",
+        "T043"
+      ],
+      "capability_ids": [
+        "inventory-proof",
+        "operation-recovery",
+        "scheduling-proof",
+        "offline-evidence"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-010",
+      "task_ids": [
+        "T001",
+        "T002",
+        "T004",
+        "T006",
+        "T007",
+        "T015",
+        "T016",
+        "T028",
+        "T029",
+        "T030",
+        "T031",
+        "T032",
+        "T035",
+        "T036",
+        "T037",
+        "T038",
+        "T041",
+        "T042",
+        "T043",
+        "T044"
+      ],
+      "capability_ids": [
+        "offline-evidence",
+        "owned-lab",
+        "producer-handoff"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-011",
+      "task_ids": [
+        "T017",
+        "T033",
+        "T038",
+        "T039",
+        "T040",
+        "T042",
+        "T043",
+        "T044"
+      ],
+      "capability_ids": [
+        "producer-handoff"
+      ],
+      "evidence_refs": []
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "inventory-proof",
+      "title": "Inventory crash and replay",
+      "depends_on": [],
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-008",
+        "FR-009"
+      ]
+    },
+    {
+      "id": "operation-recovery",
+      "title": "Operation identity and rollback",
+      "depends_on": [],
+      "requirement_ids": [
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-009"
+      ]
+    },
+    {
+      "id": "scheduling-proof",
+      "title": "Scheduling replay and contention",
+      "depends_on": [],
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-007",
+        "FR-008",
+        "FR-009"
+      ]
+    },
+    {
+      "id": "offline-evidence",
+      "title": "Source-bound comparison and offline review",
+      "depends_on": [],
+      "requirement_ids": [
+        "FR-008",
+        "FR-009",
+        "FR-010"
+      ]
+    },
+    {
+      "id": "owned-lab",
+      "title": "Owned local setup and repeatable reset",
+      "depends_on": [],
+      "requirement_ids": [
+        "FR-001",
+        "FR-005",
+        "FR-010"
+      ]
+    },
+    {
+      "id": "producer-handoff",
+      "title": "Evidence-linked producer and walkthrough handoff",
+      "depends_on": [],
+      "requirement_ids": [
+        "FR-008",
+        "FR-010",
+        "FR-011"
+      ]
+    }
+  ]
+}

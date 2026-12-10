@@ -1,0 +1,43 @@
+# Research: nxus-retry-lab Alpha
+
+Reviewed 2026-12-10. These decisions resolve the design uncertainties for Stage 3. Product behavior remains in the [clarified spec](spec.md).
+
+## Runtime and service ownership
+
+**Decision** · Use the supplied CPython 3.11, uv, pytest, Docker Compose, aio-pika, RabbitMQ, and Psycopg/PostgreSQL baseline. Use a dedicated Compose profile and a unique owned project label with loopback-only endpoints, health checks, and bounded real AMQP and PostgreSQL probes before seeding or publishing. Resolve the 3.11 dependency lock and pin tested official image digests in the build. Record actual resolved digests and platform in evidence.
+
+**Rationale** · Process startup can precede service readiness. Compose groups resources by project name, which supports auditable cleanup along with application ownership checks. The lock and digest pins let another reviewer reproduce the environment.
+
+**Alternatives considered** · A shared developer broker and database would make isolation and reset weak. A fake broker may be useful for unit checks and cannot qualify the crash proof. A management UI or additional service would add scope. Use AMQP, bounded local diagnostics, and independent reads. [Docker Compose application model](https://docs.docker.com/compose/intro/compose-application-model/) · [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/) · [uv Python versions](https://docs.astral.sh/uv/concepts/python-versions/)
+
+## Confirmed publish and worker failure
+
+**Decision** · Declare a durable per-run destination and publish one persistent message to it with mandatory routing and publisher confirmations enabled. Choose a single-node durable classic queue because Alpha tests the loss of a worker while the broker remains available. Treat a returned unroutable message as failure even if followed by a positive confirm. On unknown publish outcome, retain diagnostics and mark the run incomplete without a second publish. Use manual acknowledgment and an explicit supervisor-controlled barrier after commit and before acknowledgment. Force-stop only the parked worker, observe its exit, then attach a replacement to the same queue and store. Require the broker redelivery flag, the original event and operation IDs, and the history of one accepted publish in that comparison leg.
+
+**Rationale** · Publisher confirms and worker acknowledgments cover different interactions. The redelivery flag and channel-local delivery tags cannot establish the original event and intent alone. An acknowledgment call returning locally does not provide a confirmation from the broker. The independent readback establishes the committed effect even when other evidence is missing.
+
+**Alternatives considered** · A second publish tests application equivalence in A03/A04, not the A01/A02/A07 crash delivery. Graceful worker shutdown can run cleanup or acknowledgment logic. An arbitrary sleep cannot prove a checkpoint. Queue readiness/unacknowledged counts can aid diagnostics, with the checkpoint, exit, and matching delivery as the required proof signals. [RabbitMQ confirms and acknowledgments](https://www.rabbitmq.com/docs/confirms) · [RabbitMQ reliability](https://www.rabbitmq.com/docs/reliability) · [RabbitMQ classic queues](https://www.rabbitmq.com/docs/classic-queues) · [aio-pika API](https://docs.aio-pika.com/apidoc.html) · [Python subprocess lifecycle](https://docs.python.org/3.11/library/subprocess.html)
+
+## Protected transaction and competing operations
+
+**Decision** · Use an autocommit connection with one explicit outer Psycopg transaction per delivery at PostgreSQL Read Committed. Use a nested savepoint only where needed for a deterministic business refusal. Require successful outer commit before the postcommit checkpoint or acknowledgment. Arbitrate event and operation claims with separate unique constraints and targeted inserts. After losing an insert to a concurrent transaction, read the accepted row in a subsequent statement. Compare validated typed fields and return the stored result if equivalent. Use an isolated transaction for conflict evidence after rolling back any tentative claim from a contradictory delivery. Reject that delivery without requeue after the diagnostic is durable. Persist deterministic business outcomes as stable results where a valid operation makes a business decision, including a genuine capacity refusal. Roll back incomplete effects on operational error.
+
+**Rationale** · Under Read Committed, a conflicting row can decide an insert outcome while remaining invisible to that statement's snapshot. PostgreSQL folds the event record, stable operation result, and business change into the same commit. With Psycopg an implicit transaction opened by a prior query can cause the next transaction block to manage only a savepoint. Explicit outer transaction ownership prevents that false checkpoint. A terminal response can be settled after durable conflict evidence without changing the accepted request or blocking unrelated work. If durability is unknown, the run cannot claim the conflict or success was safely completed.
+
+**Alternatives considered** · A process cache cannot arbitrate two workers. A read-before-insert filter is race-prone. An extra transaction that separately commits business data and the stable result reintroduces the failure gap. A general dead-letter/retry pipeline is unnecessary for the local scope. [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html) · [INSERT and conflict arbitration](https://www.postgresql.org/docs/current/sql-insert.html) · [Read Committed](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED) · [Psycopg transaction contexts](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
+
+## Fixed slots and resource contention
+
+**Decision** · Use a common 30-minute UTC grid in the Alpha fixture, with fixed half-open intervals. Claim each capacity-one resource with a unique run, resource kind, global resource ID, and UTC slot start key. Acquire claims in deterministic order inside the booking transaction. Roll back the attempted booking and all claims together on an occupied slot, using a savepoint around the business writes if the protected path must persist the refusal. Continue to enforce these constraints in naïve mode.
+
+**Rationale** · A provider competing across locations must collide on the same key. Adjacent slots meet at the endpoint and can both be used. A known occupancy violation can be classified as business contention while unexpected database errors still abort the transaction.
+
+**Alternatives considered** · Range exclusion is useful for arbitrary-duration windows and unnecessary for the fixed grid. A location-scoped provider key permits an invalid simultaneous booking. A preliminary availability query alone leaves a race. [PostgreSQL unique constraints](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS) · [Range semantics](https://www.postgresql.org/docs/current/rangetypes.html) · [PostgreSQL locking and deadlocks](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS)
+
+## Evidence and deadlines
+
+**Decision** · Use the supervisor as the observation writer. Attach a monotonic sequence and elapsed time, a UTC wall timestamp, source revision/state, dependency and service identities, fixture digest, and safe reproducible invocation. Bind the two distinct run records to one comparison and verify their matching fixture and fault schedule. Keep local wait defaults from the plan, use explicit monotonic deadlines with observed predicates, and end an expired or missing-evidence run as incomplete. Use separate decision, delivery, and verification fields.
+
+**Rationale** · One writer prevents ambiguous event ordering. A second database connection and phase-labeled results prevent expected values or worker logs from masquerading as readback. Explicit deadlines allow a reviewer to distinguish a failed experiment from an observed counterexample. The A01 negative control should be a verified comparison case when its expected duplicate effect is actually observed.
+
+**Alternatives considered** · A single exit code, worker log, or final stock number cannot establish the full proof. A wall-clock-only timeout can be affected by clock adjustments. Keep incomplete evidence useful for review without packaging it as a successful comparison. [Python monotonic clocks](https://docs.python.org/3.11/library/time.html#time.monotonic) · [RabbitMQ acknowledgment semantics](https://www.rabbitmq.com/docs/confirms)

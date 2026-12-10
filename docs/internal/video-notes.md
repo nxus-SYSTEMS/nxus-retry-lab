@@ -1,0 +1,8 @@
+# Video production notes
+
+Updated 2026-12-10. Stage 5 design review complete. Actual runs, source-bound captures and the producer package are pending.
+
+- **Audience** · Engineers and reviewers interested in whether a broker redelivery can repeat a committed effect. Named Persona pins, including Support/Admin, remain pending. [Native stories](../product/user-stories.md)
+- **First handoff** · Start with the verified inventory trace. Show the original publish, postcommit checkpoint before acknowledgment, actual replacement and redelivery, and independently read effects and result. Link each claim to the observed revision and a trace event or ledger query. Add scheduling after its replay and capacity cases are verified. [Design and validation order](../../specs/001-retry-recovery-lab/plan.md#design-and-validation-order)
+- **Producer package** · Prepare the local 3–4 minute script, captions, shot cues, observed timeline, editable architecture diagram and text equivalent, before/after stills, reproducible capture instructions, and scene manifest. Use synthetic assets and label live execution, recorded replay, and illustration. [Requirements](../../specs/001-retry-recovery-lab/spec.md#functional-requirements) · [Evidence contract](../../specs/001-retry-recovery-lab/contracts/message-evidence.md)
+- **Reproduction and review** · Use the documented complete and incomplete comparisons, exact source revision, private-path and credential review, and a small synthetic fixture modification for the review exercise. Link the actual [architecture](as-built/architecture.md) and [code walkthrough](as-built/code-walkthrough.md) once populated. [Validation guide](../../specs/001-retry-recovery-lab/quickstart.md)

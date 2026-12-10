@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "project": {"id": "sample-project", "title": "Sample project", "objective": "Pending native specification"},
+  "sources": {"specification": "specs/001-sample-project/spec.md", "tasks": "specs/001-sample-project/tasks.md"},
+  "elements": [
+    {"id": "functional", "title": "Functional coverage", "requirement_ids": []},
+    {"id": "ux", "title": "User experience", "requirement_ids": []},
+    {"id": "safety", "title": "Safety and authority", "requirement_ids": []},
+    {"id": "verification", "title": "Verification", "requirement_ids": []},
+    {"id": "training", "title": "Documentation and training", "requirement_ids": []},
+    {"id": "readiness", "title": "Repository readiness", "requirement_ids": []}
+  ],
+  "requirements": [],
+  "capabilities": []
+}
