@@ -1,0 +1,38 @@
+{
+  "comparison_id": "f2cb6082896347bcab2a5d765048644d",
+  "legs": {
+    "naive": {
+      "manifest": {
+        "path": "naive.manifest.json",
+        "sha256": "ac4ee56d28b14a7eb3237735cf927eb621727c50b6a654335264934780b22611"
+      },
+      "reason": null,
+      "status": "verified",
+      "trace": {
+        "path": "naive.jsonl",
+        "sha256": "03ad5ad21554ae9f77e28cdf381839e18a9023c7058c5ba74860d45dc699d627"
+      }
+    },
+    "protected": {
+      "manifest": {
+        "path": "protected.manifest.json",
+        "sha256": "eb5548dcb0d219776e66e6c3278fdc5e4e6428e652885ac594497cc95d91e23f"
+      },
+      "reason": null,
+      "status": "verified",
+      "trace": {
+        "path": "protected.jsonl",
+        "sha256": "5da51d612e656b3ca125b820741785e4a690439de70c4fcffa7d4194b1740943"
+      }
+    }
+  },
+  "reasons": [],
+  "report": {
+    "path": "report.md",
+    "sha256": "f584a86236f8b9f7cae79c12a7593cef7fcb303c38eb6382ca0c5d11b82ef8ea"
+  },
+  "scenario": "inventory",
+  "schema_version": 1,
+  "source_scope": "committed",
+  "status": "verified"
+}

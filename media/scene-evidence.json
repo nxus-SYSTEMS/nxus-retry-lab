@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "scenes": [
+    {
+      "scene": "inventory-naive",
+      "classification": "recorded replay",
+      "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+      "run_id": "45d5c91fdb38494099e87ee40de6bdb7",
+      "scenario": "inventory",
+      "trace": "evidence/inventory/naive.jsonl",
+      "observations": [
+        3,
+        5,
+        7,
+        8,
+        9,
+        10,
+        12,
+        14,
+        16,
+        17
+      ]
+    },
+    {
+      "scene": "inventory-protected",
+      "classification": "recorded replay",
+      "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+      "run_id": "1e24c7ddbfae435f8d8b11cef31dc79d",
+      "scenario": "inventory",
+      "trace": "evidence/inventory/protected.jsonl",
+      "observations": [
+        3,
+        5,
+        7,
+        8,
+        9,
+        10,
+        12,
+        14,
+        16,
+        17
+      ]
+    }
+  ]
+}
