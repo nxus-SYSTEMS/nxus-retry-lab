@@ -21,10 +21,10 @@ description: "Dependency-ordered tasks for nxus-retry-lab Alpha"
 
 **Purpose** · Establish the common message/run contracts and safe service ownership. Pass the phase's tests before starting product behavior.
 
-- [ ] T003 [P] Write failing tests for the v1 envelope, admitted run/scenario/operation pairings, immutable event and operation IDs, and separation of `Outcome` from delivery metadata in `tests/test_retry_contracts.py`. **Depends on** T001, T002.
-- [ ] T004 [P] Write failing start and reset ownership tests in `tests/test_retry_environment.py` for colliding names, arbitrary endpoints, mismatched `--confirm`, bounded readiness/teardown, and evidence preservation. Test refusal of similarly named unrelated resources before any side effect. **Depends on** T001, T002.
-- [ ] T005 [P] Implement the versioned envelope, transport operations, `RunSpec`, `Outcome`, and `RunReport` in `src/retry_lab/contracts.py`. Apply “Validate version, admitted IDs, operation type, and scenario-specific fields before effectful work.” **Depends on** T003.
-- [ ] T006 [P] Implement task-owned Compose startup, loopback AMQP and PostgreSQL probes, private per-project configuration, deadline handling, and exact-ownership teardown in `src/retry_lab/environment.py`. Keep CLI arguments and evidence clear of credentials. **Depends on** T002, T004.
+- [X] T003 [P] Write failing tests for the v1 envelope, admitted run/scenario/operation pairings, immutable event and operation IDs, and separation of `Outcome` from delivery metadata in `tests/test_retry_contracts.py`. **Depends on** T001, T002.
+- [X] T004 [P] Write failing start and reset ownership tests in `tests/test_retry_environment.py` for colliding names, arbitrary endpoints, mismatched `--confirm`, bounded readiness/teardown, and evidence preservation. Test refusal of similarly named unrelated resources before any side effect. **Depends on** T001, T002.
+- [X] T005 [P] Implement the versioned envelope, transport operations, `RunSpec`, `Outcome`, and `RunReport` in `src/retry_lab/contracts.py`. Apply “Validate version, admitted IDs, operation type, and scenario-specific fields before effectful work.” **Depends on** T003.
+- [X] T006 [P] Implement task-owned Compose startup, loopback AMQP and PostgreSQL probes, private per-project configuration, deadline handling, and exact-ownership teardown in `src/retry_lab/environment.py`. Keep CLI arguments and evidence clear of credentials. **Depends on** T002, T004.
 
 ## Phase 3 — US1 / ST-01 · Witness the committed change and redelivery (P1, first proof)
 
