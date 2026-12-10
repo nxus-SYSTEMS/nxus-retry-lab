@@ -1,19 +1,12 @@
 # Getting started
 
-The retry lab’s planned setup and run commands are in the [Alpha quickstart](../../specs/001-retry-recovery-lab/quickstart.md). They become runnable after the lab is implemented and verified.
+Use a reviewed local checkout and CPython 3.11. Set up the locked dependencies and the two pinned Docker images, then start a project you can reset from the same checkout. [Demo runbook](../demo-runbook.md)
 
-## Starter compatibility demo
+| Workflow | Cases |
+| --- | --- |
+| Inventory redelivery | [A01 · Naïve negative control](walkthroughs/a01-inventory-negative-control.md) · [A02 · Protected replay](walkthroughs/a02-protected-replay.md) |
+| Inventory identity and concurrency | [A03 · Fresh intent](walkthroughs/a03-fresh-intent.md) · [A04 · Identity conflict](walkthroughs/a04-identity-conflict.md) · [A05 · Rollback](walkthroughs/a05-rollback.md) · [A06 · Operation race](walkthroughs/a06-operation-race.md) |
+| Scheduling | [A07 · Replay](walkthroughs/a07-scheduling-replay.md) · [A08 · Capacity contention](walkthroughs/a08-resource-contention.md) · [A09 · Changed slot](walkthroughs/a09-changed-slot.md) |
+| Evidence and recovery | [A10 · Clean checkout and offline report](walkthroughs/a10-clean-checkout-evidence.md) · [Recovery](recovery.md) |
 
-This baseline is a synthetic demonstration, not a deployed service. Python 3.11+ is sufficient; no account or SDK credential is required.
-
-From the repository root:
-
-```sh
-PYTHONPATH=src python3 -m poc_demo --scenario success
-PYTHONPATH=src python3 -m poc_demo --scenario cancel
-PYTHONPATH=src python3 -m poc_demo --scenario failure
-```
-
-The scenarios simulate explicit confirmation. For an interactive interface, show the exact proposal and collect a real yes/no before calling the core. Cancellation performs no operation. Failure returns a finite support/handoff message, not an automatic retry loop.
-
-Run any command again to reset: every scenario starts fresh. See [recovery and limitations](recovery.md). Project-specific user instructions belong here when the template is adopted.
+See the [command control captures](walkthroughs/controls.md) for help, evidence inspection, and scoped reset. These are recorded terminal excerpts. The [walkthrough catalog](walkthroughs/catalog.json) links each case to its requirement and retained evidence.

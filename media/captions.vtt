@@ -1,0 +1,139 @@
+WEBVTT
+
+architecture-1
+00:00:00.000 --> 00:00:07.000
+A worker can commit a business change and stop
+before it acknowledges the message.
+
+architecture-2
+00:00:07.000 --> 00:00:14.000
+RabbitMQ can then redeliver that message.
+The database already has the committed change.
+
+architecture-3
+00:00:14.000 --> 00:00:21.000
+The lab uses RabbitMQ, PostgreSQL and a supervisor
+that stops the worker at this exact boundary.
+
+architecture-4
+00:00:21.000 --> 00:00:28.000
+An independent PostgreSQL connection checks
+what committed before and after recovery.
+
+inventory-checkpoint-1
+00:00:28.000 --> 00:00:36.000
+The inventory fixture starts with ten units.
+Each mode gets one request to reserve one unit.
+
+inventory-checkpoint-2
+00:00:36.000 --> 00:00:44.000
+The broker confirms one persistent publish.
+The first worker commits, then parks before ack.
+
+inventory-checkpoint-3
+00:00:44.000 --> 00:00:51.000
+At the checkpoint, each independent read
+shows nine units and one reservation.
+
+inventory-checkpoint-4
+00:00:51.000 --> 00:01:00.000
+The supervisor confirms the forced exit.
+A replacement receives the same event, intent
+and body, with the broker’s redelivery flag.
+
+inventory-outcome-1
+00:01:00.000 --> 00:01:08.000
+The naïve worker applies the request again.
+Stock drops to eight with two reservation IDs.
+
+inventory-outcome-2
+00:01:08.000 --> 00:01:16.000
+The protected run ends at nine with one
+reservation and returns its original ID.
+
+inventory-outcome-3
+00:01:16.000 --> 00:01:24.000
+One transaction committed its receipt,
+stable result and reservation together.
+
+inventory-outcome-4
+00:01:24.000 --> 00:01:31.000
+The second delivery reuses that result.
+The independent rows show the difference.
+
+inventory-outcome-5
+00:01:31.000 --> 00:01:36.000
+The trace shows a client acknowledgment attempt.
+Broker receipt remains unknown.
+
+scheduling-checkpoint-1
+00:01:36.000 --> 00:01:44.000
+The scheduling fixture books one synthetic slot.
+It reserves patient, provider, room and equipment.
+
+scheduling-checkpoint-2
+00:01:44.000 --> 00:01:52.000
+At the checkpoint, each mode has one appointment
+and four allocations in the committed database.
+
+scheduling-checkpoint-3
+00:01:52.000 --> 00:02:00.000
+The supervisor repeats the same worker stop.
+The broker marks the replacement delivery
+as a redelivery of the original message.
+
+scheduling-outcome-1
+00:02:00.000 --> 00:02:08.000
+After recovery, each mode still has its original
+appointment and the same four allocations.
+
+scheduling-outcome-2
+00:02:08.000 --> 00:02:17.000
+The naïve retry returns a resource conflict.
+The slots it asks for are already occupied.
+
+scheduling-outcome-3
+00:02:17.000 --> 00:02:26.000
+Protected replay returns the original success
+and the original appointment ID.
+
+scheduling-outcome-4
+00:02:26.000 --> 00:02:35.000
+The record count tells us the booking survived.
+The returned result tells us what the caller learns.
+
+scheduling-controls-1
+00:02:35.000 --> 00:02:43.000
+Separate capacity tests start two workers
+together for independent, competing requests.
+
+scheduling-controls-2
+00:02:43.000 --> 00:02:50.000
+A shared slot admits one booking.
+An otherwise valid adjacent slot can still book.
+
+scheduling-controls-3
+00:02:50.000 --> 00:02:57.000
+Reusing an operation ID for a changed slot
+records an identity conflict and preserves
+the original appointment and allocations.
+
+offline-review-1
+00:02:57.000 --> 00:03:05.000
+The clean-checkout run resets its owned project.
+The offline reader verifies both saved comparisons.
+
+offline-review-2
+00:03:05.000 --> 00:03:13.000
+A separate live test withholds the checkpoint.
+It records the publish and the worker exit.
+
+offline-review-3
+00:03:13.000 --> 00:03:22.000
+There is no independent readback in that trace.
+The reader reports incomplete and exits with two.
+
+offline-review-4
+00:03:22.000 --> 00:03:30.000
+Review the trace, source revision and committed
+rows to see what each run actually established.

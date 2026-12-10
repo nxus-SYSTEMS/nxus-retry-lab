@@ -2,43 +2,418 @@
   "schema_version": 1,
   "scenes": [
     {
-      "scene": "inventory-naive",
-      "classification": "recorded replay",
-      "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
-      "run_id": "45d5c91fdb38494099e87ee40de6bdb7",
-      "scenario": "inventory",
-      "trace": "evidence/inventory/naive.jsonl",
-      "observations": [
-        3,
-        5,
-        7,
-        8,
-        9,
-        10,
-        12,
-        14,
-        16,
-        17
+      "scene": "architecture",
+      "time": [
+        "00:00",
+        "00:28"
+      ],
+      "classification": "illustration",
+      "evidence": [],
+      "assets": [
+        {
+          "path": "media/architecture.svg"
+        },
+        {
+          "path": "media/architecture.md"
+        }
       ]
     },
     {
-      "scene": "inventory-protected",
+      "scene": "inventory-checkpoint",
+      "time": [
+        "00:28",
+        "01:00"
+      ],
       "classification": "recorded replay",
-      "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
-      "run_id": "1e24c7ddbfae435f8d8b11cef31dc79d",
-      "scenario": "inventory",
-      "trace": "evidence/inventory/protected.jsonl",
-      "observations": [
-        3,
-        5,
-        7,
-        8,
-        9,
-        10,
-        12,
-        14,
-        16,
-        17
+      "evidence": [
+        {
+          "scenario": "inventory",
+          "mode": "naive",
+          "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+          "run_id": "45d5c91fdb38494099e87ee40de6bdb7",
+          "trace": "evidence/inventory/naive.jsonl",
+          "observations": [
+            1,
+            2,
+            3,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "scenario": "inventory",
+          "mode": "protected",
+          "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+          "run_id": "1e24c7ddbfae435f8d8b11cef31dc79d",
+          "trace": "evidence/inventory/protected.jsonl",
+          "observations": [
+            1,
+            2,
+            3,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "path": "media/stills/inventory-before.png",
+          "sha256": "40251c8af3cd6912d7da7318165e5bffc50a760940f81ddb0a766877607b4507",
+          "width": 1440,
+          "height": 810,
+          "alt": "Inventory checkpoint. Each mode has stock nine and one reservation.",
+          "readbacks": [
+            {
+              "scenario": "inventory",
+              "mode": "naive",
+              "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+              "run_id": "45d5c91fdb38494099e87ee40de6bdb7",
+              "trace": "evidence/inventory/naive.jsonl",
+              "observations": [
+                9
+              ]
+            },
+            {
+              "scenario": "inventory",
+              "mode": "protected",
+              "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+              "run_id": "1e24c7ddbfae435f8d8b11cef31dc79d",
+              "trace": "evidence/inventory/protected.jsonl",
+              "observations": [
+                9
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "inventory-outcome",
+      "time": [
+        "01:00",
+        "01:36"
+      ],
+      "classification": "recorded replay",
+      "evidence": [
+        {
+          "scenario": "inventory",
+          "mode": "naive",
+          "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+          "run_id": "45d5c91fdb38494099e87ee40de6bdb7",
+          "trace": "evidence/inventory/naive.jsonl",
+          "observations": [
+            7,
+            9,
+            12,
+            13,
+            14,
+            15,
+            16
+          ]
+        },
+        {
+          "scenario": "inventory",
+          "mode": "protected",
+          "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+          "run_id": "1e24c7ddbfae435f8d8b11cef31dc79d",
+          "trace": "evidence/inventory/protected.jsonl",
+          "observations": [
+            7,
+            9,
+            12,
+            13,
+            14,
+            15,
+            16
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "path": "media/stills/inventory-after.png",
+          "sha256": "0c4a7c65c79ccd8d0bf87d4108a272d80ba59af84cb90c5e27759779c408a28d",
+          "width": 1440,
+          "height": 810,
+          "alt": "Inventory after redelivery. Naïve has stock eight and two reservations. Protected has stock nine and its original reservation.",
+          "readbacks": [
+            {
+              "scenario": "inventory",
+              "mode": "naive",
+              "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+              "run_id": "45d5c91fdb38494099e87ee40de6bdb7",
+              "trace": "evidence/inventory/naive.jsonl",
+              "observations": [
+                16
+              ]
+            },
+            {
+              "scenario": "inventory",
+              "mode": "protected",
+              "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+              "run_id": "1e24c7ddbfae435f8d8b11cef31dc79d",
+              "trace": "evidence/inventory/protected.jsonl",
+              "observations": [
+                16
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "scheduling-checkpoint",
+      "time": [
+        "01:36",
+        "02:00"
+      ],
+      "classification": "recorded replay",
+      "evidence": [
+        {
+          "scenario": "scheduling",
+          "mode": "naive",
+          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+          "run_id": "8d371da323024145b853c7adfc378437",
+          "trace": "evidence/scheduling/naive.jsonl",
+          "observations": [
+            1,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "scenario": "scheduling",
+          "mode": "protected",
+          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+          "run_id": "88748d8649cf4273a716b771ed321fea",
+          "trace": "evidence/scheduling/protected.jsonl",
+          "observations": [
+            1,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "path": "media/stills/scheduling-before.png",
+          "sha256": "afebd550cace3d9f3b65b783356e815065ebe7061d20d7f36cba7c9852fa2251",
+          "width": 1440,
+          "height": 810,
+          "alt": "Scheduling checkpoint. Each mode has one appointment and four allocations.",
+          "readbacks": [
+            {
+              "scenario": "scheduling",
+              "mode": "naive",
+              "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+              "run_id": "8d371da323024145b853c7adfc378437",
+              "trace": "evidence/scheduling/naive.jsonl",
+              "observations": [
+                9
+              ]
+            },
+            {
+              "scenario": "scheduling",
+              "mode": "protected",
+              "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+              "run_id": "88748d8649cf4273a716b771ed321fea",
+              "trace": "evidence/scheduling/protected.jsonl",
+              "observations": [
+                9
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "scheduling-outcome",
+      "time": [
+        "02:00",
+        "02:35"
+      ],
+      "classification": "recorded replay",
+      "evidence": [
+        {
+          "scenario": "scheduling",
+          "mode": "naive",
+          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+          "run_id": "8d371da323024145b853c7adfc378437",
+          "trace": "evidence/scheduling/naive.jsonl",
+          "observations": [
+            7,
+            9,
+            12,
+            14,
+            16
+          ]
+        },
+        {
+          "scenario": "scheduling",
+          "mode": "protected",
+          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+          "run_id": "88748d8649cf4273a716b771ed321fea",
+          "trace": "evidence/scheduling/protected.jsonl",
+          "observations": [
+            7,
+            9,
+            12,
+            14,
+            16
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "path": "media/stills/scheduling-after.png",
+          "sha256": "133d2e693310a6c120675d40b5d3447787c47fff56e2d99115c08539af36ed6e",
+          "width": 1440,
+          "height": 810,
+          "alt": "Each mode kept its original appointment and four allocations. The naïve retry returned resource conflict, and protected replay returned the original appointment ID.",
+          "readbacks": [
+            {
+              "scenario": "scheduling",
+              "mode": "naive",
+              "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+              "run_id": "8d371da323024145b853c7adfc378437",
+              "trace": "evidence/scheduling/naive.jsonl",
+              "observations": [
+                16
+              ]
+            },
+            {
+              "scenario": "scheduling",
+              "mode": "protected",
+              "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+              "run_id": "88748d8649cf4273a716b771ed321fea",
+              "trace": "evidence/scheduling/protected.jsonl",
+              "observations": [
+                16
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "scheduling-controls",
+      "time": [
+        "02:35",
+        "02:57"
+      ],
+      "classification": "recorded replay",
+      "evidence": [
+        {
+          "scenario": "scheduling",
+          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+          "artifact": "evidence/scheduling/capacity-verification.json",
+          "case": "a08-protected-patient_id",
+          "ledger_query": "/cases/a08-protected-patient_id/state",
+          "outcome_query": "/cases/a08-protected-patient_id/outcomes"
+        },
+        {
+          "scenario": "scheduling",
+          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+          "artifact": "evidence/scheduling/capacity-verification.json",
+          "case": "a08-naive-adjacent",
+          "ledger_query": "/cases/a08-naive-adjacent/state",
+          "outcome_query": "/cases/a08-naive-adjacent/outcomes"
+        },
+        {
+          "scenario": "scheduling",
+          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+          "artifact": "evidence/scheduling/capacity-verification.json",
+          "case": "a09",
+          "run_id": "b44b84d4345141d8be32438b0dc4011f",
+          "ledger_query": "/cases/a09/after",
+          "before_query": "/cases/a09/before",
+          "outcome_query": "/cases/a09/conflict"
+        }
+      ],
+      "assets": []
+    },
+    {
+      "scene": "offline-review",
+      "time": [
+        "02:57",
+        "03:30"
+      ],
+      "classification": "recorded replay",
+      "evidence": [
+        {
+          "scenario": "inventory",
+          "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+          "artifact": "evidence/qualification/clean-checkout.json",
+          "record_query": "/comparisons/inventory/offline_report",
+          "run_ids": [
+            "862871189e3248e3b15f976f81a14368",
+            "f0941a03be104bda9491925c251faa0c"
+          ]
+        },
+        {
+          "scenario": "scheduling",
+          "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+          "artifact": "evidence/qualification/clean-checkout.json",
+          "record_query": "/comparisons/scheduling/offline_report",
+          "run_ids": [
+            "27a19c55ac3b405798579d37ea348042",
+            "21b128eae3d243229f6805a88efe2c3a"
+          ]
+        },
+        {
+          "scenario": "incomplete",
+          "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+          "artifact": "evidence/qualification/clean-checkout.json",
+          "record_query": "/comparisons/incomplete/offline_report",
+          "run_ids": [
+            "f5f6177dc7fc4cfab9982be6246a939d"
+          ]
+        },
+        {
+          "scenario": "inventory",
+          "mode": "naive",
+          "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+          "run_id": "f5f6177dc7fc4cfab9982be6246a939d",
+          "trace": "evidence/qualification/incomplete/naive.jsonl",
+          "observations": [
+            3,
+            5,
+            6,
+            8,
+            9
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "path": "evidence/qualification/clean-checkout.json"
+        },
+        {
+          "path": "evidence/qualification/incomplete/report.md"
+        }
       ]
     }
   ]

@@ -1,0 +1,501 @@
+{
+  "schema_version": 1,
+  "flows": [
+    {
+      "id": "a01",
+      "source_ids": [
+        "US1",
+        "A01",
+        "FR-001",
+        "FR-005",
+        "FR-006",
+        "FR-008"
+      ],
+      "document": "docs/user/walkthroughs/a01-inventory-negative-control.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/inventory/comparison.json"
+      ]
+    },
+    {
+      "id": "a02",
+      "source_ids": [
+        "US1",
+        "A02",
+        "FR-001",
+        "FR-004",
+        "FR-005",
+        "FR-006"
+      ],
+      "document": "docs/user/walkthroughs/a02-protected-replay.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/inventory/comparison.json"
+      ]
+    },
+    {
+      "id": "a03",
+      "source_ids": [
+        "US2",
+        "A03",
+        "FR-002",
+        "FR-004"
+      ],
+      "document": "docs/user/walkthroughs/a03-fresh-intent.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/inventory/identity-verification.json"
+      ]
+    },
+    {
+      "id": "a04",
+      "source_ids": [
+        "US2",
+        "A04",
+        "FR-002",
+        "FR-003",
+        "FR-004"
+      ],
+      "document": "docs/user/walkthroughs/a04-identity-conflict.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/inventory/identity-verification.json"
+      ]
+    },
+    {
+      "id": "a05",
+      "source_ids": [
+        "US2",
+        "A05",
+        "FR-004",
+        "FR-005",
+        "FR-009"
+      ],
+      "document": "docs/user/walkthroughs/a05-rollback.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/inventory/identity-verification.json"
+      ]
+    },
+    {
+      "id": "a06",
+      "source_ids": [
+        "US2",
+        "A06",
+        "FR-004"
+      ],
+      "document": "docs/user/walkthroughs/a06-operation-race.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/inventory/identity-verification.json"
+      ]
+    },
+    {
+      "id": "a07",
+      "source_ids": [
+        "US3",
+        "A07",
+        "FR-001",
+        "FR-005",
+        "FR-007",
+        "FR-008"
+      ],
+      "document": "docs/user/walkthroughs/a07-scheduling-replay.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling/comparison.json"
+      ]
+    },
+    {
+      "id": "a08",
+      "source_ids": [
+        "US3",
+        "A08",
+        "FR-007",
+        "FR-009"
+      ],
+      "document": "docs/user/walkthroughs/a08-resource-contention.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling/capacity-verification.json"
+      ]
+    },
+    {
+      "id": "a09",
+      "source_ids": [
+        "US3",
+        "A09",
+        "FR-002",
+        "FR-003",
+        "FR-007"
+      ],
+      "document": "docs/user/walkthroughs/a09-changed-slot.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "record-inspection"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling/capacity-verification.json"
+      ]
+    },
+    {
+      "id": "a10",
+      "source_ids": [
+        "US4",
+        "A10",
+        "FR-005",
+        "FR-008",
+        "FR-009",
+        "FR-010"
+      ],
+      "document": "docs/user/walkthroughs/a10-clean-checkout-evidence.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "run-controls"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "reset-recovery"
+          ],
+          "control_ids": [
+            "record-inspection",
+            "reset-recovery"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/qualification/clean-checkout.json",
+        "evidence/qualification/incomplete/comparison.json"
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "id": "run-controls",
+      "label": "Run controls",
+      "role": "operator",
+      "group": "launch-and-compare",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "run-controls",
+        "run-controls-annotation"
+      ]
+    },
+    {
+      "id": "record-inspection",
+      "label": "Record inspection",
+      "role": "reviewer",
+      "group": "inspect-observations",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "record-inspection",
+        "record-inspection-annotation"
+      ]
+    },
+    {
+      "id": "reset-recovery",
+      "label": "Scoped reset and recovery",
+      "role": "operator",
+      "group": "reset-and-recover",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "reset-recovery",
+        "reset-recovery-annotation"
+      ]
+    }
+  ]
+}

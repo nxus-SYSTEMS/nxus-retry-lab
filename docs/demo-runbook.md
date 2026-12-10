@@ -1,6 +1,6 @@
 # Retry lab demo runbook
 
-Use this runbook from the root of a fresh local worktree at a reviewed commit that includes the offline `report` command. The retained comparisons record successful inventory and scheduling runs. The end-to-end clean-checkout procedure below, including the incomplete run and replay after reset, is pending A10 qualification. [Acceptance tasks](../specs/001-retry-recovery-lab/tasks.md)
+Use this runbook from the root of a fresh local worktree at a reviewed commit that includes the offline `report` command. The retained comparisons record successful inventory and scheduling runs. The clean-checkout run reproduced both comparisons, verified them after scoped reset, and classified a separate partial run as incomplete. [A10 clean-checkout result](../evidence/qualification/clean-checkout.json)
 
 ## Prepare the worktree and local images
 

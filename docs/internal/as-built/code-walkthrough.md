@@ -1,40 +1,40 @@
 # Code walkthrough
 
-Updated: not yet populated. Reviewed source revision: not yet recorded.
-Status: bootstrap stub; not evidence of implemented behavior.
-
-For humans and agents finding the code to inspect, explain or modify. Populate
-from actual implementation, not the proposed architecture. Prefer repository-relative
-file links and exact symbols; optional line references must name the reviewed
-revision because lines move. Keep this a navigation aid, not a second task ledger.
+Reviewed on 2026-12-10 against clean execution revision `9425cabb99d1cda3738346fcef20d8e5d617b65f`. The [architecture](architecture.md) shows the process boundaries. The [demo runbook](../../demo-runbook.md) gives the exact operator commands.
 
 ## Find the relevant code
 
-| What you want to inspect/change | File and symbol | Relevant behavior tests | Boundary / change caution |
-| --- | --- | --- | --- |
-| Main user journey / entry point | Pending implementation | Pending | Pending |
-| Core rules and state transitions | Pending implementation | Pending | Pending |
-| External adapter / fixtures / optional integrations | Pending implementation | Pending | Pending |
-| Failure, recovery, confirmation and handoff | Pending implementation | Pending | Pending |
+| To trace | Implementation | Tests and evidence |
+| --- | --- | --- |
+| CLI entry and exit status | The `retry-lab` script calls `main()`. It parses the command, flushes progress, dispatches and maps verified, failed and incomplete states to exit codes. `create_output()` refuses existing paths and paths within the checkout. [Script registration](../../../pyproject.toml) · [CLI](../../../src/retry_lab/__main__.py) · [Output boundary](../../../src/retry_lab/trace.py) | [CLI tests](../../../tests/test_retry_cli.py) · [A10 clean checkout](../../../evidence/qualification/clean-checkout.json) |
+| Service ownership | `LabEnvironment.start()` proves freshness and probes readiness, `get()` reloads verified local endpoints, and `reset()` requires exact project confirmation and checks resource ownership before deletion. [Environment](../../../src/retry_lab/environment.py) · [Compose profile](../../../compose.yaml) | [Ownership, endpoint and deadline tests](../../../tests/test_retry_environment.py) |
+| Input and semantic identity | `Envelope.from_bytes()` validates the wire contract and run/scenario pairing. `operation_semantics()` projects the operation and typed payload. `inventory.validate()` checks positive integer quantity. `scheduling.validate()` normalizes an offset-bearing timestamp onto the 30-minute UTC grid for persistence and identity, while the wire body keeps the original offset. [Contracts](../../../src/retry_lab/contracts.py) · [Inventory](../../../src/retry_lab/scenarios/inventory.py) · [Scheduling](../../../src/retry_lab/scenarios/scheduling.py) | [Contract tests](../../../tests/test_retry_contracts.py) · [Identity tests](../../../tests/test_retry_identity.py) · [Slot validation tests](../../../tests/acceptance/test_rabbitmq_scheduling.py) |
+| Protected writes and committed readback | `Store.apply_delivery()` validates before connecting and starts the outer transaction. `_apply_protected()` claims the receipt and operation through unique keys, reads the winning binding in a fresh Read Committed statement, and returns a stable outcome. `_record_conflict()` commits a separate diagnostic after conflict rollback. `readback()` opens an independent read-only snapshot. [Store](../../../src/retry_lab/store.py) | `test_apply_delivery_reuses_its_durable_result` and the A03–A06 cases in [inventory acceptance](../../../tests/acceptance/test_rabbitmq_inventory.py) · [Live identity and rollback evidence](../../../evidence/inventory/identity-verification.json) |
+| Compare modes at the crash boundary | `run_comparison()` creates two distinct run IDs and calls `_observe_run()` for each mode. `_worker_events()` reports delivery, commit and result through the pipe. `Worker.finish()` checks actual exit before replacement. `RabbitTransport.publish()` checks mandatory routing and publisher confirmation. `ack()` and `reject()` settle explicitly on the receiving channel. [Supervisor](../../../src/retry_lab/runner.py) · [RabbitMQ transport](../../../src/retry_lab/transports/rabbitmq.py) | [Transport boundary tests](../../../tests/test_retry_rabbitmq.py) · `test_live_inventory_comparison` in [inventory acceptance](../../../tests/acceptance/test_rabbitmq_inventory.py) · [A01–A02 evidence](../../../evidence/inventory/comparison.json) |
+| Scheduling capacity and recovery | `Store._book()` inserts the appointment and each resource allocation inside a savepoint. The allocation key is scoped by run, resource kind, resource ID and UTC start. `_read_scheduling()` returns the committed appointment and allocations for verification. [Booking and readback](../../../src/retry_lab/store.py) · [Fixture](../../../scenarios/scheduling.json) | `test_a07_replay_uses_shared_crash_harness`, `test_a08_distinct_bookings_respect_capacity`, `test_a09_reused_intent_for_available_slot_is_terminal` in [scheduling acceptance](../../../tests/acceptance/test_rabbitmq_scheduling.py) · [A07 evidence](../../../evidence/scheduling/comparison.json) · [A08–A09 evidence](../../../evidence/scheduling/capacity-verification.json) |
+| Capture and replay the evidence | `Trace.append()` assigns observation order. `write_run()` and `write_comparison()` export artifacts and link their hashes. The CLI's `trace.read_comparison()` import resolves to `report.read_comparison()`. The reader checks the artifact paths and hashes, trace causality, independent committed effects and agreement across legs. [Capture](../../../src/retry_lab/trace.py) · [Offline verifier](../../../src/retry_lab/report.py) | [Capture tests](../../../tests/test_retry_trace_capture.py) · [Offline verifier tests](../../../tests/test_trace_report.py) · `test_incomplete_live_run` in [live evidence acceptance](../../../tests/acceptance/test_rabbitmq_evidence.py) · [A10 evidence](../../../evidence/qualification/clean-checkout.json) |
 
-Replace these examples with the project's useful navigation targets; mark
-inapplicable capabilities explicitly rather than implying they exist.
+## Follow a request
+
+1. Start at `run_comparison()` and `_load_fixture()`. Each mode reads the same synthetic request, scoped to its own run. The supervisor publishes it once and records the confirmation. [Inventory fixture](../../../scenarios/inventory.json) · [Scheduling fixture](../../../scenarios/scheduling.json) · [Supervisor](../../../src/retry_lab/runner.py)
+2. Follow `_worker_events()` through `Store.apply_delivery()` and back. At the postcommit checkpoint the store call has returned. In the protected precommit case the test hook blocks inside the open transaction, with receipt, result and reservation staged. [Supervisor and hooks](../../../src/retry_lab/runner.py) · [Outer delivery transaction](../../../src/retry_lab/store.py)
+3. Open the comparison index, then follow the selected leg's manifest and trace. Use the manifest's `readback_refs` to locate the two independent snapshots. For A10 the partial index gives the unwitnessed checkpoint reason and the absent protected leg. The trace has no independent readback. [Inventory index](../../../evidence/inventory/comparison.json) · [Scheduling index](../../../evidence/scheduling/comparison.json) · [Partial index](../../../evidence/qualification/incomplete/comparison.json)
+
+## Operator walkthroughs
+
+The [walkthrough catalog](../../user/walkthroughs/catalog.json) maps these guides to their control visuals and evidence.
+
+- Inventory comparison. [A01 naïve negative control](../../user/walkthroughs/a01-inventory-negative-control.md) · [A02 protected replay](../../user/walkthroughs/a02-protected-replay.md)
+- Intent and transaction checks. [A03 fresh intent](../../user/walkthroughs/a03-fresh-intent.md) · [A04 terminal conflict](../../user/walkthroughs/a04-identity-conflict.md) · [A05 rollback](../../user/walkthroughs/a05-rollback.md) · [A06 concurrent claim](../../user/walkthroughs/a06-operation-race.md)
+- Scheduling. [A07 booking replay](../../user/walkthroughs/a07-scheduling-replay.md) · [A08 resource contention](../../user/walkthroughs/a08-resource-contention.md) · [A09 changed slot](../../user/walkthroughs/a09-changed-slot.md)
+- Offline review. [A10 clean checkout and incomplete run](../../user/walkthroughs/a10-clean-checkout-evidence.md)
 
 ## Small team-review change
 
-Pending: identify one safe, meaningful modification, its entry symbol and test
-command. Describe any effect/authorization boundary the reviewer must preserve.
+Use a disposable worktree to change only the event and operation identifiers in the synthetic inventory fixture. Run the inventory comparison in a fresh project following the runbook exercise. Check that the new IDs match on both deliveries in each leg and that the committed stock and reservation counts still match the comparison. Preserve distinct run IDs, one confirmed publish per leg, and the original event and operation IDs across redelivery. [Fixture exercise and cleanup](../../demo-runbook.md#try-one-synthetic-fixture-change)
 
-## Implementation task placement
+For a service-free code check, run the following from the repository root with the locked dependencies. The live acceptance files need the task-owned local services described in the [runbook](../../demo-runbook.md).
 
-During Spec-Kit Tasks, schedule a near-final task: populate this walkthrough
-and the [as-built architecture](architecture.md) from stabilized code and tests;
-check paths/symbols, diagram accuracy and README links; stamp the reviewed revision.
-Independent sections may be drafted in parallel once their code is stable.
-Finalize after integration, before the completion handoff. This is **not a
-prerequisite for beginning implementation**. Update affected sections after changes.
-
-See [development](../development.md), [video notes](../video-notes.md) and
-[decisions](../../product/decisions.md) for commands, demonstrated claims and rationale.
-Link the relevant [milestone tag](../milestones.md) for this reviewed version;
-include actual theme/UI-asset entry points when applicable.
+```sh
+uv run --locked pytest -q tests/test_retry_contracts.py tests/test_retry_identity.py tests/test_retry_rabbitmq.py tests/test_retry_trace_capture.py tests/test_trace_report.py
+```

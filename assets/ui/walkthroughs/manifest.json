@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "visuals": [
+    {
+      "id": "run-controls",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/run-controls.png",
+      "sha256": "6c78d9dd87d9e9bd572bc4503fc3381b32b71822509bb763ba69c1d3be8165b7",
+      "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+      "working_tree_state": "clean",
+      "scenario": "a10",
+      "action": "Ran the installed command with --help.",
+      "result": "The available commands are start, run, compare, reset and report.",
+      "role": "operator",
+      "viewport": {
+        "width": 1000,
+        "height": 560
+      },
+      "width": 1000,
+      "height": 560,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical execution reference. The capture is a recorded terminal excerpt with a local static presentation.",
+        "The command interface was captured from the clean A10 checkout without launching a service."
+      ]
+    },
+    {
+      "id": "run-controls-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/run-controls-annotation.svg",
+      "sha256": "7287b56fa98593ffc2849a1ca2484f2bb4b9f14a1fe8f3f23f82b65306105458",
+      "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+      "working_tree_state": "clean",
+      "scenario": "a10",
+      "action": "Review the numbered control targets in the atlas.",
+      "result": "Supported subcommands.",
+      "role": "operator",
+      "viewport": {
+        "width": 1000,
+        "height": 560
+      },
+      "width": 1000,
+      "height": 560,
+      "source_visual_id": "run-controls",
+      "placements": [
+        {
+          "x": 35,
+          "y": 257,
+          "width": 390,
+          "height": 28
+        }
+      ],
+      "limitations": [
+        "Historical execution reference. The capture is a recorded terminal excerpt with a local static presentation.",
+        "The command interface was captured from the clean A10 checkout without launching a service."
+      ]
+    },
+    {
+      "id": "record-inspection",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/record-inspection.png",
+      "sha256": "8c449ccd6f22d0b2e3524a72a12306a291240ed256d0ff9f55a808dc54b5d72b",
+      "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+      "working_tree_state": "clean",
+      "scenario": "a01-a09",
+      "action": "Executed the offline report command against both retained comparison directories.",
+      "result": "Both reports verified; the independent readback references point to observations 9 and 16 in each leg.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1000,
+        "height": 560
+      },
+      "width": 1000,
+      "height": 560,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical execution reference. The capture is a recorded terminal excerpt with a local static presentation.",
+        "Inventory uses the declared revision; the scheduling excerpt has its own historical source 42ac32f31dd16eca922a5083f90c039b86df95b8."
+      ]
+    },
+    {
+      "id": "record-inspection-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/record-inspection-annotation.svg",
+      "sha256": "0fdd5c8d8362c884a0c2e2ab9a01eb661f3f131ee12d1c13964a746b6061b0da",
+      "source_revision": "475ad6765cebfe0b34fc11038c0c02c443143c84",
+      "working_tree_state": "clean",
+      "scenario": "a01-a09",
+      "action": "Review the numbered control targets in the atlas.",
+      "result": "Independent readback references.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1000,
+        "height": 560
+      },
+      "width": 1000,
+      "height": 560,
+      "source_visual_id": "record-inspection",
+      "placements": [
+        {
+          "x": 35,
+          "y": 176,
+          "width": 740,
+          "height": 31
+        },
+        {
+          "x": 35,
+          "y": 310,
+          "width": 740,
+          "height": 31
+        }
+      ],
+      "limitations": [
+        "Historical execution reference. The capture is a recorded terminal excerpt with a local static presentation.",
+        "Inventory uses the declared revision; the scheduling excerpt has its own historical source 42ac32f31dd16eca922a5083f90c039b86df95b8."
+      ]
+    },
+    {
+      "id": "reset-recovery",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/reset-recovery.png",
+      "sha256": "a3b928c2c634bfe60ecea30b16c701bd630627f1d3d9b954c1037e79b8c96530",
+      "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+      "working_tree_state": "clean",
+      "scenario": "a10",
+      "action": "Replayed successful scoped reset from the A10 record and ran the offline reader against its actual partial bundle.",
+      "result": "The scoped reset completed; the offline reader classified the partial bundle as incomplete and returned 2.",
+      "role": "operator",
+      "viewport": {
+        "width": 1000,
+        "height": 560
+      },
+      "width": 1000,
+      "height": 560,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical execution reference. The capture is a recorded terminal excerpt with a local static presentation."
+      ]
+    },
+    {
+      "id": "reset-recovery-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/reset-recovery-annotation.svg",
+      "sha256": "0a397a39d0b82b4ce8f1dea728298f6afc4e24da04c0a97c17e87c9362f8c139",
+      "source_revision": "9425cabb99d1cda3738346fcef20d8e5d617b65f",
+      "working_tree_state": "clean",
+      "scenario": "a10",
+      "action": "Review the numbered control targets in the atlas.",
+      "result": "Exact reset confirmation and incomplete result.",
+      "role": "operator",
+      "viewport": {
+        "width": 1000,
+        "height": 560
+      },
+      "width": 1000,
+      "height": 560,
+      "source_visual_id": "reset-recovery",
+      "placements": [
+        {
+          "x": 35,
+          "y": 94,
+          "width": 860,
+          "height": 30
+        },
+        {
+          "x": 35,
+          "y": 202,
+          "width": 780,
+          "height": 115
+        }
+      ],
+      "limitations": [
+        "Historical execution reference. The capture is a recorded terminal excerpt with a local static presentation."
+      ]
+    }
+  ]
+}

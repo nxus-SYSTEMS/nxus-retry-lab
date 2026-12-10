@@ -1,13 +1,13 @@
-# Recovery and limitations
+# Recovery and cleanup
 
-For the planned retry lab, preserve incomplete evidence, diagnose the last observed phase, and use a scoped reset only for an owned project. [Alpha recovery and offline review](../../specs/001-retry-recovery-lab/quickstart.md#review-evidence-offline-and-reset)
+Keep the export whenever a run fails or times out. The last observed phase shows where to investigate. A missing checkpoint, broker redelivery, or independent readback leaves a comparison incomplete. Diagnose the original run before retrying an ambiguous publish or commit. [A10 incomplete run](walkthroughs/a10-clean-checkout-evidence.md)
 
-## Starter compatibility demo
+Use the same checkout and local Docker context to reset. Type the exact project name in both arguments. Review the announced scope before removing the owned lab.
 
-- `simulated: true` means no real API, user account or production operation was involved.
-- On cancellation, nothing happened. Start a new proposal if needed.
-- On failure/handoff, use the adopting project's named support path. This template does not contact a representative.
-- An unknown scenario prints the allowed choices and exits 2. Choose a documented scenario; do not loop retries.
-- Restarting the process resets demo state. Real use needs durable duplicate protection and authorization; in-memory confirmation is not distributed exactly-once execution.
+```sh
+uv run --locked retry-lab reset --project "$LAB_PROJECT" --confirm "$LAB_PROJECT"
+```
 
-See [next steps](../product/next-steps.md) for real-use prerequisites.
+If ownership is refused, keep the ignored ownership file and investigate the original project and engine context. A future attempt gets a fresh output directory and new run namespaces. When requesting help, share the command name, phase, exit code, revision, and a reviewed synthetic trace excerpt. [Runbook diagnostics](../demo-runbook.md#diagnose-startup-run-or-cleanup-failures)
+
+Run the report against the retained bundle after teardown. Exit 0 indicates verified evidence, exit 1 an observed contradiction, and exit 2 insufficient or unusable evidence. [Offline review](../demo-runbook.md#review-the-evidence-offline)
