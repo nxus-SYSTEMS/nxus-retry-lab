@@ -1,0 +1,67 @@
+{
+  "comparison_id": "23b7d315b0f14845b562f527d3cfc02b",
+  "mode": "protected",
+  "readback_refs": [
+    9,
+    16
+  ],
+  "reason": null,
+  "run_id": "88748d8649cf4273a716b771ed321fea",
+  "scenario": "scheduling",
+  "schema_version": 1,
+  "started": {
+    "deadlines_seconds": {
+      "checkpoint": 15,
+      "publish": 10,
+      "redelivery": 15,
+      "run": 120,
+      "worker_exit": 5,
+      "worker_ready": 15
+    },
+    "dependencies": {
+      "architecture": "arm64",
+      "interpreter": "CPython",
+      "packages": {
+        "aio-pika": "10.2.3",
+        "aiormq": "7.2.6",
+        "psycopg": "3.3.10"
+      },
+      "platform": "Darwin",
+      "python": "3.11.13",
+      "uv_lock_sha256": "85cc2c203e2ce223301436c232bb4828e0b474fb59fac23245a28469deae62ca"
+    },
+    "fault": "postcommit-preack",
+    "fixture_sha256": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "images": {
+      "postgres": {
+        "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+      },
+      "rabbitmq": {
+        "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+      }
+    },
+    "invocation": {
+      "arguments": {
+        "mode": "protected",
+        "output": "<fresh-output>",
+        "project": "retry-sched-proof-290a42507c71",
+        "scenario": "scheduling"
+      },
+      "command": "retry-lab compare"
+    },
+    "namespace": "88748d8649cf4273a716b771ed321fea",
+    "source": {
+      "revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
+      "working_tree": "clean"
+    }
+  },
+  "status": "verified",
+  "trace": {
+    "path": "protected.jsonl",
+    "sha256": "548d1caed4f2a5b5798d50f7ad184c1de9814fae259dde38228765afe5fe0457"
+  }
+}

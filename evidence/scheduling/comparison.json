@@ -1,0 +1,38 @@
+{
+  "comparison_id": "23b7d315b0f14845b562f527d3cfc02b",
+  "legs": {
+    "naive": {
+      "manifest": {
+        "path": "naive.manifest.json",
+        "sha256": "2a6d3ad565b32a36017b2fc008f4dc4887f7c742e7c0789836c5a9bd6dfbea3d"
+      },
+      "reason": null,
+      "status": "verified",
+      "trace": {
+        "path": "naive.jsonl",
+        "sha256": "1436a1550a4e58c8e482c10300290ff468e2a2ab5d84e89e2d3420aa3cd67e8a"
+      }
+    },
+    "protected": {
+      "manifest": {
+        "path": "protected.manifest.json",
+        "sha256": "557f2529342b7231002cff119f90c722f8f9de451cb3ec25deb15fe687d365b1"
+      },
+      "reason": null,
+      "status": "verified",
+      "trace": {
+        "path": "protected.jsonl",
+        "sha256": "548d1caed4f2a5b5798d50f7ad184c1de9814fae259dde38228765afe5fe0457"
+      }
+    }
+  },
+  "reasons": [],
+  "report": {
+    "path": "report.md",
+    "sha256": "b35c87d63834670c1074588abd7f1cac99b9899e7f663e831dec7c397cd556f7"
+  },
+  "scenario": "scheduling",
+  "schema_version": 1,
+  "source_scope": "committed",
+  "status": "verified"
+}
