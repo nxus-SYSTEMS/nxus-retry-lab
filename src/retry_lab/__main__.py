@@ -58,7 +58,8 @@ def main(argv: list[str] | None = None) -> int:
         root = Path.cwd()
         if args.command == "start":
             _progress(f"Checking local ownership and readiness for {args.project}.")
-            outcome = LabEnvironment(root).start(args.project).public_summary()
+            lab = LabEnvironment(root).start(args.project)
+            outcome = {"status": "ready", "project": lab.project, "summary": lab.public_summary()}
         elif args.command == "reset":
             scope = LabEnvironment(root).reset(args.project, args.confirm, on_scope=_scope)
             outcome = {"status": "removed", "project": scope.project}

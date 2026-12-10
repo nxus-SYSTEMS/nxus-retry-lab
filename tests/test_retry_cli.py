@@ -50,3 +50,23 @@ def test_compare_refuses_existing_output_before_service_access(tmp_path):
     assert response.returncode == 1
     assert "output" in response.stderr.lower()
     assert marker.read_text() == "existing"
+
+def test_successful_start_returns_structured_status(monkeypatch, capsys):
+    import json
+    from retry_lab import __main__ as cli
+    from retry_lab.environment import LabEndpoints
+
+    class OwnLab:
+        def __init__(self, root):
+            pass
+
+        def start(self, project):
+            return LabEndpoints(project, 56729, 54329, "private-broker", "private-database", {})
+
+    monkeypatch.setattr(cli, "LabEnvironment", OwnLab)
+    assert cli.main(["start", "--project", "proof"]) == 0
+    stdout = capsys.readouterr().out
+    result = json.loads(stdout)
+    assert result["status"] == "ready" and result["project"] == "proof"
+    assert "127.0.0.1:56729" in result["summary"]
+    assert "private-broker" not in stdout and "private-database" not in stdout
