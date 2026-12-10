@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "result": "pass",
+  "snapshot_id": "poc-20261210t164602-a0493ebf4fb3",
+  "snapshot_rendered_at": "2026-12-10T16:46:02-06:00",
+  "dashboard_candidate_revision": "ad9cbec891f7fbc85d4745cc9181c31654c3ce69",
+  "qualification_source_revision": "15772f7664d7c6c2379a2f0809b01a95932b2aae",
+  "verified_at": "2026-12-10T22:47:36Z",
+  "elements": [
+    "functional",
+    "ux",
+    "safety",
+    "verification",
+    "training",
+    "readiness"
+  ],
+  "counts": {
+    "implementation": {
+      "complete": 7,
+      "unknown": 0,
+      "applicable": 11
+    },
+    "verification": {
+      "complete": 11,
+      "unknown": 0,
+      "applicable": 11
+    },
+    "acceptance": {
+      "complete": 0,
+      "unknown": 11,
+      "applicable": 11
+    },
+    "requirement_count": 11,
+    "weight_denominator": 11.0,
+    "estimate_status": "UNAVAILABLE",
+    "completion_percent": null
+  },
+  "verified_commands": [
+    "poc-self-check",
+    "poc-flight-deck doctor",
+    "poc-flight-deck generate",
+    "poc-flight-deck latest"
+  ],
+  "outputs": {
+    "level-1-executive-flight-deck.md": {
+      "sha256": "4e2f3fdabce3f54222649b8cda43d67cd27753a3eabc1f010ef2e004f3ed3c13",
+      "bytes": 2162
+    },
+    "level-2-executive-matrix-board.md": {
+      "sha256": "98d0fc2e7ae7a626ae0f58fa313fe99a89ecff3e26fffafbf53930cd448e02d5",
+      "bytes": 8252
+    },
+    "manager.md": {
+      "sha256": "cfd592cf069d31cb20aa509bb0022483dc13a2de52c4712288c68dacc0f1f853",
+      "bytes": 2222
+    },
+    "engineering.md": {
+      "sha256": "ccd7c93ff8dc51f3340fe50dbc91eb4d5d83fdd98cbebb3dc04af2b06bc140bf",
+      "bytes": 17163
+    },
+    "index.html": {
+      "sha256": "2fb313debe3ad6056bb579e1c4b3fbb42d2b47f94e87194dff68a51d5f482424",
+      "bytes": 35175
+    },
+    "snapshot.yaml": {
+      "sha256": "d370296b12574e1cf4eec34f75d49ac5486c2295744fa1859b57b5d9cfaace2d",
+      "bytes": 37697
+    }
+  },
+  "human_review": {
+    "standalone_overview": "Rendered in local headless Chrome and inspected for clarity and the stage counts.",
+    "acceptance": "Pending human decision; the generated view leaves every acceptance unknown."
+  }
+}
