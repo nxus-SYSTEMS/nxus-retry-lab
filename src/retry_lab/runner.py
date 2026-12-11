@@ -272,13 +272,14 @@ def _observe_run(
                 raise IncompleteRun(f"The supervisor did not observe the intended forced worker exit. {_INSPECT_FIRST}")
             original = readback("after_exit_before_restart")
         else:
-            expect(first, "commit_observed", _CHECKPOINT_LIMIT)
-            expect(first, "delivery_result", _CHECKPOINT_LIMIT)
+            deadline = phase_deadline("checkpoint_observed", _CHECKPOINT_LIMIT)
+            first.expect(trace, "commit_observed", remaining(deadline))
+            first.expect(trace, "delivery_result", remaining(deadline))
             if omit_checkpoint:
                 # Drop the observation while the real worker stays parked.
-                expect(first, "checkpoint_observed", _CHECKPOINT_LIMIT, record=False)
-                expect(first, "checkpoint_observed", 0.25)
-            checkpoint = expect(first, "checkpoint_observed", _CHECKPOINT_LIMIT)
+                first.expect(trace, "checkpoint_observed", remaining(deadline), record=False)
+                deadline = min(deadline, monotonic() + 0.25)
+            checkpoint = first.expect(trace, "checkpoint_observed", remaining(deadline))
             if checkpoint["name"] != _POSTCOMMIT or checkpoint["preceding"] != "outer_commit":
                 raise IncompleteRun(f"The postcommit barrier did not witness the outer commit. {_INSPECT_FIRST}")
             readback("at_checkpoint")
@@ -379,5 +380,10 @@ def run_to_output(spec: RunSpec, output: Path, *, root: Path | None = None) -> d
     root = (root or Path.cwd()).resolve()
     prepared = _load_fixture(root, spec)
     output = create_output(Path(output), root)
-    lab = LabEnvironment(root).get(spec.project)
+    try:
+        lab = LabEnvironment(root).get(spec.project)
+    except EnvironmentTimeout as error:
+        trace = Trace(spec)
+        trace.append("run_finished", {"status": "incomplete", "phase": "service_readiness", "reason": str(error)})
+        return write_run(output, RunReport(spec, RunStatus.INCOMPLETE, tuple(trace.events), reason=str(error)))
     return write_run(output, _observe_run(spec, root, lab, prepared=prepared))

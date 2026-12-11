@@ -273,12 +273,17 @@ def _checkpoint_timeout_reason(manifest: dict, rows: list[dict]) -> str | None:
 def _recorded_deadline(manifest: dict, rows: list[dict]) -> tuple[str, str] | None:
     # The finish has already been tied to the manifest and hashed trace.
     phase = rows[-1]["details"].get("phase")
-    if not isinstance(phase, str) or phase not in _DEADLINE_PHASES or phase == "checkpoint_observed":
+    if not isinstance(phase, str) or phase not in _DEADLINE_PHASES:
         return None
     reason = manifest["reason"]
-    event = "delivery_received" if phase == "redelivery" else phase
-    if reason in (f"Deadline expired during {phase}. {_INSPECT_FIRST}",
-                  f"Timed out awaiting {event}. {_INSPECT_FIRST}"):
+    if phase == "checkpoint_observed":
+        # The checkpoint timeout itself has stricter validation in _checkpoint_timeout_reason.
+        waiting_for = ("commit_observed", "delivery_result")
+    else:
+        waiting_for = ("delivery_received" if phase == "redelivery" else phase,)
+    if reason == f"Deadline expired during {phase}. {_INSPECT_FIRST}" or any(
+        reason == f"Timed out awaiting {event}. {_INSPECT_FIRST}" for event in waiting_for
+    ):
         return phase, reason
     if phase == "worker_exit" and reason == f"Worker exit could not be confirmed before the deadline. {_INSPECT_FIRST}":
         return phase, reason
@@ -355,8 +360,9 @@ def _causal_evidence(rows: list[dict], manifest: dict, *, live: bool = False) ->
                  and isinstance(readback.get("state"), dict),
                  "An independent PostgreSQL readback is missing, substituted or out of phase.")
     for row in (result, result_next):
-        _require(isinstance(row["details"].get("result"), dict) and isinstance(row["details"].get("disposition"), str),
-                 "A recorded delivery result is missing.")
+        _require(isinstance(row["details"].get("result"), dict)
+                 and _matches(_ID, row["details"].get("disposition")),
+                 "A recorded delivery result or disposition is missing.")
     return event, readbacks, [result["details"], result_next["details"]]
 
 
@@ -426,6 +432,15 @@ def _scheduling(before: dict, after: dict, operation_id: str) -> tuple[bool, dic
     return matching, payload, appointment_id, appointment_id
 
 
+def _validate_result_fields(result: dict) -> None:
+    status = result.get("status")
+    _require(_matches(_ID, status), "An application result is missing its status.")
+    for _, identifier, success in _SCENARIOS.values():
+        if status == success:
+            _require(_matches(_ID, result.get(identifier)),
+                     "A successful application result is missing its record ID.")
+
+
 def _verify_effect(
     manifest: dict, event: dict, readbacks: list[dict], results: list[dict],
 ) -> tuple[bool, dict | None]:
@@ -436,6 +451,8 @@ def _verify_effect(
                          operation_type=str, logical_consumer_id=str) for state in (before, after)]
     stored = [_records(state, "results", operation_id=str, operation_type=str, result=dict)
               for state in (before, after)]
+    for row in (*results, *stored[0], *stored[1]):
+        _validate_result_fields(row["result"])
 
     if scenario == "inventory":
         effect_ok, payload, original_id, recovered_id = _inventory(before, after, mode, event["operation_id"])

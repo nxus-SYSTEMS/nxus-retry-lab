@@ -49,7 +49,7 @@ def supervised(monkeypatch):
                    comparison_id=manifest["comparison_id"])
     lab = SimpleNamespace(db_dsn="local", images=started["images"])
     data = SimpleNamespace(now=100.0, reads=[], cleanup=[], initialization=None, initialize_timeout=False,
-                           read_timeout=False)
+                           read_timeout=False, delays={})
     monkeypatch.setattr(runner, "monotonic", lambda: data.now)
     monkeypatch.setattr(runner, "source_identity", lambda _: started["source"])
     monkeypatch.setattr(runner, "dependency_identity", lambda _: started["dependencies"])
@@ -76,6 +76,10 @@ def supervised(monkeypatch):
             self.closed = False
 
         def expect(self, trace, kind, wait, *, record=True):
+            delay = data.delays.get((self.worker_id, kind), 0)
+            data.now += min(delay, wait)
+            if delay > wait:
+                raise runner.IncompleteRun(f"Timed out awaiting {kind}. Inspect the retained evidence before retrying.")
             row = next(r["details"] for r in rows
                        if r["details"].get("worker_id") == self.worker_id and r["event_type"] == kind)
             if record:
@@ -153,3 +157,13 @@ def test_pair_mismatch_does_not_claim_an_observed_contradiction(tmp_path):
     result = write_comparison(tmp_path, "inventory", "pair", reports)
     assert result["status"] == "incomplete"
     assert any("do not match" in reason for reason in result["reasons"])
+
+
+def test_commit_result_and_checkpoint_share_the_named_checkpoint_deadline(supervised):
+    spec, lab, _, data = supervised
+    data.delays.update({("worker-1", "commit_observed"): 10, ("worker-1", "delivery_result"): 6})
+    report = runner._observe_run(spec, ROOT, lab)
+    assert report.status == "incomplete"
+    assert report.observations[-1]["details"]["phase"] == "checkpoint_observed"
+    assert "deadline" in report.reason or "Timed out" in report.reason
+    assert not report.readback_refs

@@ -146,3 +146,28 @@ def test_first_progress_is_flushed_before_a_timeout(tmp_path, monkeypatch, capsy
         context.setattr(sys, "stderr", Stderr())
         assert cli.main(args) == 2
     assert "deadline expired" in capsys.readouterr().err
+
+
+def test_standalone_readiness_timeout_preserves_incomplete_run(tmp_path, monkeypatch, capsys):
+    import json
+    from retry_lab import __main__ as cli
+    from retry_lab import runner
+    from retry_lab.environment import EnvironmentTimeout
+
+    def unavailable(self, project):
+        raise EnvironmentTimeout(
+            "Local service readiness deadline expired. Check Docker and reset this exact project if needed."
+        )
+
+    monkeypatch.setattr(runner.LabEnvironment, "get", unavailable)
+    out = tmp_path / "standalone"
+    args = ["run", "--project", "owned-lab", "--scenario", "inventory", "--mode", "protected",
+            "--output", str(out)]
+    assert cli.main(args) == 2
+    observed = json.loads(capsys.readouterr().out)
+    assert observed["status"] == "incomplete"
+    assert observed["incomplete_phase"] == "service_readiness"
+    trace, = (out / "protected.jsonl").read_text().splitlines()
+    assert json.loads(trace)["details"]["phase"] == "service_readiness"
+    manifest = json.loads((out / "protected.manifest.json").read_text())
+    assert manifest["started"] == {} and not manifest["readback_refs"]

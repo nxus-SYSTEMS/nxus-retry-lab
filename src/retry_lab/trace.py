@@ -109,6 +109,8 @@ def write_run(root: Path, report: RunReport) -> dict:
         for row in report.observations
     )
     trace_ref = _artifact(root, f"{mode}.jsonl", trace_data)
+    observations = report.observations
+    started = observations[0]["details"] if observations and observations[0]["event_type"] == "run_started" else {}
     info = {
         "schema_version": 1,
         "scenario": report.spec.scenario,
@@ -119,10 +121,17 @@ def write_run(root: Path, report: RunReport) -> dict:
         "reason": report.reason,
         "trace": trace_ref,
         "readback_refs": report.readback_refs,
-        "started": report.observations[0]["details"] if report.observations else {},
+        "started": started,
     }
+    finish = observations[-1] if observations and observations[-1]["event_type"] == "run_finished" else {}
+    phase = finish.get("details", {}).get("phase")
+    if phase:
+        info["incomplete_phase"] = phase
     manifest = _artifact(root, f"{mode}.manifest.json", _json_bytes(info))
-    return {"status": info["status"], "reason": report.reason, "manifest": manifest, "trace": trace_ref}
+    result = {"status": info["status"], "reason": report.reason, "manifest": manifest, "trace": trace_ref}
+    if phase:
+        result["incomplete_phase"] = phase
+    return result
 
 
 def write_comparison(

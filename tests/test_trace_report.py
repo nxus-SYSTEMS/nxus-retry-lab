@@ -308,3 +308,34 @@ def test_recorded_sql_timeout_keeps_its_phase_and_next_action(tmp_path):
     assert report["incomplete_phase"] == "at_checkpoint"
     assert report["committed_effect"] == "unknown"
     assert any(reason in item for item in report["reasons"])
+
+
+@pytest.mark.parametrize(("field", "value", "verdict"), [
+    ("status", None, "incomplete"),
+    ("reservation_id", None, "incomplete"),
+    ("reservation_id", "wrong-reservation", "failed"),
+])
+def test_missing_result_evidence_differs_from_an_observed_wrong_id(tmp_path, field, value, verdict):
+    root = bundle(tmp_path)
+
+    def change(rows):
+        replay = next(row for row in reversed(rows) if row["event_type"] == "delivery_result")
+        result = replay["details"]["result"]
+        if value is None:
+            result.pop(field)
+        else:
+            result[field] = value
+
+    rewrite_trace(root, "protected", change)
+    assert read_report(root)["status"] == verdict
+
+
+def test_missing_id_in_independently_read_stored_result_is_incomplete(tmp_path):
+    root = bundle(tmp_path)
+
+    def change(rows):
+        snapshot = next(row for row in reversed(rows) if row["event_type"] == "readback_observed")
+        snapshot["details"]["state"]["results"][0]["result"].pop("reservation_id")
+
+    rewrite_trace(root, "protected", change)
+    assert read_report(root)["status"] == "incomplete"
