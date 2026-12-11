@@ -9,6 +9,7 @@ A headless local lab for reproducing a worker crash after a PostgreSQL commit an
 - [Recovery and scoped cleanup](docs/user/recovery.md)
 - [Inventory evidence](evidence/inventory/report.md), [scheduling evidence](evidence/scheduling/report.md), and [clean-checkout reproduction](evidence/qualification/clean-checkout.json)
 - [Producer script and capture cues](media/shot-list.md)
+- [Acknowledgments and design references](ACKNOWLEDGMENTS.md)
 
 The live suite was exercised on macOS ARM64 with CPython 3.11 and the two pinned local Docker images. The offline reader can inspect retained evidence after teardown.
 
