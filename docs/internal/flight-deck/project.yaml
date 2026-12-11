@@ -218,7 +218,8 @@
         "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/flight-deck-runtime.json"
+        "evidence/broker-comparison/flight-deck-runtime.json",
+        "evidence/broker-comparison/flight-deck-training.json"
       ]
     },
     {
@@ -277,7 +278,8 @@
         "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/flight-deck-runtime.json"
+        "evidence/broker-comparison/flight-deck-runtime.json",
+        "evidence/broker-comparison/flight-deck-training.json"
       ]
     },
     {
@@ -309,7 +311,8 @@
         "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/flight-deck-runtime.json"
+        "evidence/broker-comparison/flight-deck-runtime.json",
+        "evidence/broker-comparison/flight-deck-training.json"
       ]
     }
   ],

@@ -1,0 +1,63 @@
+{
+  "artifacts": [
+    {
+      "path": "docs/user/walkthroughs/catalog.json",
+      "sha256": "4e30aa5ee9053ae64850861bf286792d6b431d0871c5eb714e26a261b28c22e1"
+    },
+    {
+      "path": "assets/ui/walkthroughs/manifest.json",
+      "sha256": "9b37231b9f4e7832eb0569b3c71a480b2895db7ed511fb7f25fc930633d925d9"
+    }
+  ],
+  "executed_at": "2026-12-11T03:06:09.240102+00:00",
+  "kind": "qualification",
+  "result": "PASS",
+  "schema_version": 1,
+  "scope": [
+    "FR-006",
+    "FR-008",
+    "FR-009"
+  ],
+  "scope_hashes": {
+    "assets/ui/walkthroughs/broker-comparison/ac-01.png": "258f958cc0e1c7e6b744d1e48a386b4831242fca7e263e021acae322c539b78c",
+    "assets/ui/walkthroughs/broker-comparison/ac-02.png": "355ada6e1e862865f753d280eee94db6c701bb337c053479df4e77d243d2c649",
+    "assets/ui/walkthroughs/broker-comparison/ac-03.png": "93da14939d2e203ab09c4c259398b56efbcb9ebc733c2c7a20f5cdcdbdafa53f",
+    "assets/ui/walkthroughs/broker-comparison/ac-04-annotation.svg": "10684f377fa21daf75758dca58f4616a2290e8109e057e58325015db78a8900c",
+    "assets/ui/walkthroughs/broker-comparison/ac-04.png": "9e5ec0c7ae7ee3ad479a5d84a7ed18195a256711be1627e1589fad230f558376",
+    "assets/ui/walkthroughs/broker-comparison/ac-05-annotation.svg": "4ee4f391c44a7e451ef001032512443fa64daccfec0a0ce11ab3e10f15c9a0d2",
+    "assets/ui/walkthroughs/broker-comparison/ac-05.png": "4b52c662a1b156f7d593d8bc91b71bd30826590c1b2b6a7601973bdb921aae94",
+    "assets/ui/walkthroughs/broker-comparison/ac-06.png": "71bf4de66c8252d150c0772ffce9b74d7e22ad9cc19b78ba3de5e7d779b13b04",
+    "assets/ui/walkthroughs/broker-comparison/ac-07.png": "ebf692798b07a0bfee9cd03385bb3662eaee2d337ccfbf80806e401954565e01",
+    "assets/ui/walkthroughs/broker-comparison/ac-08-annotation.svg": "babc5da6dc7df57aaf9d1cee1cb966f571c1e70f52cd098caca76685b58c31c5",
+    "assets/ui/walkthroughs/broker-comparison/ac-08.png": "b00ce6ab671d0a4e5b675878aeef4489c8a71c416d11177771a616d71d9ff755",
+    "docs/demo-runbook.md": "761357f6516586085a1fb439a952ab8d6e54a9d438f3da74e71f743a045b4162",
+    "docs/internal/as-built/architecture.md": "9f11fe37b990a6bb28cec18687874a3a0b63ba130462a76908b619e9f0954b6b",
+    "docs/internal/as-built/code-walkthrough.md": "6e4a7a02557c5c1c245fb20428271b3ae1fca2c13fab1b4f0050a054a3735d31",
+    "docs/internal/ui-assets.md": "848ab953b73671631f2972acab2ee67f08e34d3012b6ae7e73fbd2d7bf372567",
+    "docs/internal/video-notes.md": "798a7c70fd36c9d0c4211fa875e8b2412a3fa80b059092391033c183ebbb63fe",
+    "docs/user/walkthroughs/a01-inventory-negative-control.md": "b69c272f848754e78dd03e528d19c995935d83db930d2c6e42b88ec5c8dda832",
+    "docs/user/walkthroughs/a02-protected-replay.md": "46845706941c320fdd3ceedc668b7789d7b213bbce98b8a0b45ff9339ff4b6d2",
+    "docs/user/walkthroughs/a03-fresh-intent.md": "b8aa267bf1dc6bf3d6c88e885c46b58565496b1d9027e42216adbc13947a1a07",
+    "docs/user/walkthroughs/a04-identity-conflict.md": "f65b3f115320970dca75163c73188b9ee42b1cac6dc30038b642b7b08575da37",
+    "docs/user/walkthroughs/a05-rollback.md": "83ba9f6be92ef3623770f4dc9707e110171739b7c891c8e883f3e581eaedffc9",
+    "docs/user/walkthroughs/a06-operation-race.md": "fa597e0a6282fe1d628978eb331cec6c1e74d196befe9b19b34a07052289d547",
+    "docs/user/walkthroughs/a07-scheduling-replay.md": "55c049526bd8161c6dc067c31141234d1ddc9f96555b00b7f14db579a5b1ad6c",
+    "docs/user/walkthroughs/a08-resource-contention.md": "4af0f3e41464e401fbe5364c34a01e520295fb2a3d79a2e805bc30f2eaf8607b",
+    "docs/user/walkthroughs/a09-changed-slot.md": "6f58a87bc1d75d4ff46ae4aec4402de0bce1638c2b0364ce93d4a5dcf9ef4b46",
+    "docs/user/walkthroughs/a10-clean-checkout-evidence.md": "dbfe707589dcda43a81b78986e8bf437299b8c63a2c931ea4e5b3fb763de786c",
+    "docs/user/walkthroughs/ac-01-shared-checkpoint.md": "b84e5f2840a0a4b3f20a6223113006e051766825122e88d94d260f69fdac20f4",
+    "docs/user/walkthroughs/ac-02-protected-recovery.md": "dbce6df530bd38fc08f07033a235a3c65330e8f1c68b82bbce57a5011726a9d0",
+    "docs/user/walkthroughs/ac-03-naive-control.md": "359423b4f79144a945faeaef9c92c9d3fd56b783c0bfc9fe98b6f17602c4ddda",
+    "docs/user/walkthroughs/ac-04-four-slot-report.md": "0250639e34daedb7895d85baf43844ceace8fcdb8a303939be727e260a21afbd",
+    "docs/user/walkthroughs/ac-05-offline-review.md": "608effd4b8f4898f29b914a4c3196b17ff9d1c3f2d9991e5bbd164fe42c1b550",
+    "docs/user/walkthroughs/ac-06-incomplete-trial.md": "e10830247195c7cb350bc92b8456bf68ab4ef227d5cf81e25444d4c663af68e6",
+    "docs/user/walkthroughs/ac-07-contradiction.md": "477474202bfee51535a6a523f3018ad586a8a18f4427b5e24a52957872ddb52f",
+    "docs/user/walkthroughs/ac-08-scoped-reset.md": "0eb92b62c56f1e5c8881db423e0a48cdd48061141e162daf1df47e84d825fb33",
+    "docs/user/walkthroughs/catalog.json": "4e30aa5ee9053ae64850861bf286792d6b431d0871c5eb714e26a261b28c22e1",
+    "docs/user/walkthroughs/controls.md": "c68a3a1065338608eee0a1414d13cd7842dd0fc58ab1afc5c45183c6ce09c7b5",
+    "tests/fixtures/supplied_scenarios.json": "01b19814fdb526e987f9ac29d27ef036e27cdedd25ef333ab30beb6e28036b8c",
+    "tests/test_retry_walkthrough_coverage.py": "703d96d4416eaadff3c37d69982fe0b8f17077f31e56af6769b817b5b4f1bdeb",
+    "tools/poc-docs/check_walkthroughs.py": "5a1c127e657c6d44176e6aa6d36cca5f7ad4ded58fe106022eeab16624bb5b85"
+  },
+  "source_revision": "319593b449211a96d77f239acc19b07095490690"
+}

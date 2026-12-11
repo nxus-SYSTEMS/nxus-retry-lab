@@ -1,4 +1,10 @@
-# Alpha work increment
+# Retry Lab work increments
+
+## Inventory broker comparison
+
+The current increment comprises the matched inventory experiment, offline proof, and source-linked walkthroughs. Its acceptance cases, implementation state, and retained evidence are linked from the native feature artifacts. [Spec](../../specs/002-compare-broker-recovery/spec.md) · [Plan](../../specs/002-compare-broker-recovery/plan.md) · [Tasks](../../specs/002-compare-broker-recovery/tasks.md) · [Clean evidence](../../evidence/broker-comparison/qualification.json)
+
+## Alpha work increment
 
 The Alpha increment covers real crash and redelivery in inventory and synthetic scheduling, protected identity and transaction handling, offline evidence verification, and the producer package.
 
