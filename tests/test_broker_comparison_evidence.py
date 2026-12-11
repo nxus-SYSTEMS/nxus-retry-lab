@@ -921,7 +921,9 @@ def test_v2_source_drift_during_fixture_or_artifact_write_is_diagnostic(
 
     monkeypatch.setattr(evidence.os, "fsync", sync_index)
     monkeypatch.setattr(runner.LabEnvironment, "comparison", session)
+    digest = sha256((checkout / "scenarios/inventory.json").read_bytes()).hexdigest()
     monkeypatch.setattr(runner, "source_identity", lambda _: source)
+    monkeypatch.setattr(runner, "committed_inventory_fixture_digest", lambda *_: digest)
     monkeypatch.setattr(runner, "_load_fixture", load)
     monkeypatch.setattr(runner, "_observe_run", observe)
     monkeypatch.setattr(runner, "uuid4", lambda: SimpleNamespace(hex=next(identities)))
@@ -944,3 +946,78 @@ def test_v2_source_drift_during_fixture_or_artifact_write_is_diagnostic(
         assert len(observed_trials) == 4
         assert slot["status"] == "verified"
         assert slot["proof"]["readbacks"]["after_recovery"]["stock"] == 9
+
+
+@pytest.mark.parametrize("revision_fixture", ("matches", "different_bytes", "absent"))
+def test_v2_checks_loaded_fixture_against_the_recorded_revision(
+    revision_fixture, tmp_path, monkeypatch, capsys,
+):
+    from contextlib import contextmanager
+    import subprocess
+    from types import SimpleNamespace
+
+    from retry_lab import runner
+
+    checkout = tmp_path / "checkout"
+    fixture = checkout / "scenarios" / "inventory.json"
+    fixture.parent.mkdir(parents=True)
+    baseline = (Path(__file__).resolve().parents[1] / "scenarios/inventory.json").read_bytes()
+    canonical = baseline.replace(b'"event-1"', b'"event"').replace(b'"intent-1"', b'"intent"')
+    fixture.write_bytes(canonical)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=checkout, env=env, check=True, capture_output=True)
+
+    git("init", "-q")
+    if revision_fixture == "absent":
+        (checkout / ".gitignore").write_text("/scenarios/inventory.json\n")
+        git("add", ".gitignore")
+    else:
+        git("add", "scenarios/inventory.json")
+    git("-c", "user.name=Fixture Test", "-c", "user.email=fixture@example.test",
+        "-c", "core.hooksPath=/dev/null", "commit", "--no-gpg-sign", "-qm", "Record synthetic fixture")
+    identity = runner.source_identity(checkout)
+    assert identity["working_tree"] == "clean"
+    loaded = canonical + b"\n" if revision_fixture == "different_bytes" else canonical
+    read_bytes = Path.read_bytes
+    trials = []
+    identities = iter(["comparison", *(f"{broker}-{mode.value}" for broker, mode in _SLOTS)])
+
+    @contextmanager
+    def session(self, project):
+        yield SimpleNamespace(ready=lambda: None)
+
+    def observe(spec, _root, _lab, *, prepared, comparison_source, **_options):
+        trials.append(spec)
+        trial = _report(spec.transport, spec.mode, run_id=spec.run_id)
+        started = trial.observations[0]["details"]
+        started["fixture_sha256"] = sha256(prepared[0]).hexdigest()
+        started["source"] = comparison_source
+        return trial
+
+    monkeypatch.setattr(Path, "read_bytes", lambda path: loaded if path == fixture else read_bytes(path))
+    monkeypatch.setattr(runner.LabEnvironment, "comparison", session)
+    monkeypatch.setattr(runner, "_observe_run", observe)
+    monkeypatch.setattr(runner, "uuid4", lambda: SimpleNamespace(hex=next(identities)))
+
+    target = tmp_path / "export"
+    live = runner.run_broker_comparison("fixture-project", target, root=checkout)
+    code, replay = _replay_cli(target, capsys)
+    assert runner.source_identity(checkout) == identity
+    assert live["source"] == replay["source"] == identity
+    assert live["fixture_sha256"] == sha256(loaded).hexdigest()
+    if revision_fixture == "matches":
+        assert code == 0 and live["status"] == replay["status"] == "verified"
+        assert live["source_scope"] == replay["source_scope"] == "committed"
+        assert len(trials) == 4
+    else:
+        assert code == 2 and live["status"] == replay["status"] == "incomplete"
+        assert live["source_scope"] == replay["source_scope"] == "diagnostic"
+        assert replay["incomplete_phase"] == "source_identity"
+        assert not trials
+        for result in (live, replay):
+            slot = result["slots"]["rabbitmq"]["protected"]
+            assert slot["status"] == "unstarted"
+            assert any("fixture" in gap and "revision" in gap for gap in slot["gaps"])
+        assert not any("disagrees" in gap for gap in replay["gaps"])

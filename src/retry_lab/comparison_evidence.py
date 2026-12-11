@@ -20,6 +20,10 @@ MODES = ("naive", "protected")
 SLOTS = frozenset((broker, mode) for broker in BROKERS for mode in MODES)
 FAULT = "postcommit-preack"
 SOURCE_CHANGED = "The checkout source changed during the comparison. Preserve the evidence and use a fresh reviewed checkout."
+FIXTURE_SOURCE_UNVERIFIED = (
+    "The loaded inventory fixture could not be verified against the recorded revision. "
+    "Preserve the evidence and use a fresh reviewed checkout."
+)
 VERDICT_REASONS = {
     "verified": None,
     "failed": "One or more trials contradict the expected results.",

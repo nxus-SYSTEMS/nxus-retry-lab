@@ -1041,8 +1041,8 @@ def _incomplete_broker_phase(checked: dict, rows: list[dict]) -> str | None:
 
 def _read_v2_comparison(root: Path, index: dict) -> dict:
     from .comparison_evidence import (
-        BROKERS, MODES, VERDICT_REASONS, EvidenceError, broker_source_scope, load_broker_trial,
-        read_broker_report, render_broker_report, validate_broker_index,
+        BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, VERDICT_REASONS, EvidenceError, broker_source_scope,
+        load_broker_trial, read_broker_report, render_broker_report, validate_broker_index,
     )
 
     try:
@@ -1092,15 +1092,17 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
                 integrity.append("The recorded comparison report disagrees with recomputed evidence.")
 
     phases = {"source_identity"} if "source_after" in index else set()
+    unstarted_phases = {_READINESS_TIMEOUT: "service_readiness", FIXTURE_SOURCE_UNVERIFIED: "source_identity"}
     for broker in BROKERS:
         for mode in MODES:
             key = broker, mode
             saved, checked = index["slots"][broker][mode], summary["slots"][broker][mode]
             checked.update(run_id=saved["run_id"], manifest=None, trace=None, readback_refs=[])
             if key not in trials:
-                if saved["status"] == "unstarted" and saved["reason"] == _READINESS_TIMEOUT:
-                    checked["incomplete_phase"] = "service_readiness"
-                    phases.add("service_readiness")
+                phase = unstarted_phases.get(saved["reason"])
+                if saved["status"] == "unstarted" and phase is not None:
+                    checked["incomplete_phase"] = phase
+                    phases.add(phase)
                 continue
             manifest, rows = trials[key]
             checked.update(manifest=saved["manifest"]["path"], trace=saved["trace"]["path"],

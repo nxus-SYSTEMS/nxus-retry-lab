@@ -14,7 +14,7 @@ from time import monotonic
 from uuid import uuid4
 
 from . import report as proof
-from .comparison_evidence import BROKERS, MODES, SOURCE_CHANGED, write_broker_comparison
+from .comparison_evidence import BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, SOURCE_CHANGED, write_broker_comparison
 from .contracts import (
     ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus,
     matches_inventory_seed,
@@ -22,7 +22,8 @@ from .contracts import (
 from .environment import EnvironmentError, EnvironmentTimeout, LabEndpoints, LabEnvironment
 from .store import Store
 from .trace import (
-    Trace, create_output, dependency_identity, source_identity, validate_output, write_comparison, write_run,
+    Trace, committed_inventory_fixture_digest, create_output, dependency_identity, source_identity,
+    validate_output, write_comparison, write_run,
 )
 from .transports.rabbitmq import RabbitTransport
 
@@ -568,6 +569,10 @@ def run_broker_comparison(
             or type(seed["stock"]) is not int or exemplar.payload["quantity"] != 1):
         raise ContractError("The comparison requires the ten-unit inventory seed and a one-unit request.")
     fixture_digest = sha256(raw).hexdigest()
+    fixture_source_unverified = (
+        source_after is None and source["working_tree"] == "clean"
+        and committed_inventory_fixture_digest(root, source["revision"]) != fixture_digest
+    )
 
     reports = []
     unstarted = {}
@@ -596,6 +601,8 @@ def run_broker_comparison(
     with LabEnvironment(root).comparison(project) as session:
         output_root = create_output(destination, root)
         unavailable = check_source()
+        if unavailable is None and fixture_source_unverified:
+            unavailable = FIXTURE_SOURCE_UNVERIFIED
         if unavailable is None:
             try:
                 lab = session.ready()

@@ -365,6 +365,7 @@ def test_comparison_continues_only_while_its_owned_scope_is_usable(monkeypatch, 
 @pytest.mark.parametrize(("drift_slot", "final_only"), ((2, False), (4, False), (4, True)))
 def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, drift_slot, final_only):
     from contextlib import contextmanager
+    from hashlib import sha256
     from retry_lab import runner
     from retry_lab.contracts import RunReport, RunStatus
 
@@ -400,7 +401,9 @@ def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, dr
     def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted, source_after, check_source):
         return reports, unstarted
 
+    digest = sha256((ROOT / "scenarios/inventory.json").read_bytes()).hexdigest()
     monkeypatch.setattr(runner, "source_identity", source_identity)
+    monkeypatch.setattr(runner, "committed_inventory_fixture_digest", lambda *_: digest)
     monkeypatch.setattr(runner.LabEnvironment, "comparison", comparison)
     monkeypatch.setattr(runner, "_observe_run", observe)
     monkeypatch.setattr(runner, "write_broker_comparison", write)

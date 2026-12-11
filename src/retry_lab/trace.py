@@ -43,24 +43,39 @@ def create_output(requested: Path, root: Path) -> Path:
     return target
 
 
-def source_identity(root: Path) -> dict:
+_GIT_REVISION = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def _git_output(root: Path, *args: str) -> bytes:
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    env["GIT_OPTIONAL_LOCKS"] = "0"
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_NO_REPLACE_OBJECTS="1",
+               GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0")
+    return subprocess.run(
+        ["git", *args], cwd=root, env=env, capture_output=True, timeout=5, check=True,
+    ).stdout
 
-    def git(*args: str) -> bytes:
-        return subprocess.run(
-            ["git", *args], cwd=root, env=env, capture_output=True, timeout=5, check=True,
-        ).stdout
 
+def source_identity(root: Path) -> dict:
     try:
-        checkout = Path(os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\n")))
-        revision = git("rev-parse", "--verify", "HEAD").strip()
-        if checkout.resolve() != root.resolve() or not re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", revision):
+        checkout = Path(os.fsdecode(_git_output(root, "rev-parse", "--show-toplevel").rstrip(b"\n")))
+        revision = _git_output(root, "rev-parse", "--verify", "HEAD").strip().decode("ascii", "replace")
+        if checkout.resolve() != root.resolve() or not _GIT_REVISION.fullmatch(revision):
             return {"revision": None, "working_tree": "unknown"}
-        changes = git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")
+        changes = _git_output(root, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")
     except (OSError, subprocess.SubprocessError):
         return {"revision": None, "working_tree": "unknown"}
-    return {"revision": revision.decode("ascii"), "working_tree": "dirty" if changes else "clean"}
+    return {"revision": revision, "working_tree": "dirty" if changes else "clean"}
+
+
+def committed_inventory_fixture_digest(root: Path, revision: str) -> str | None:
+    """Hash the inventory blob stored at the exact revision, straight from Git."""
+    if not _GIT_REVISION.fullmatch(revision):
+        return None
+    try:
+        committed = _git_output(root, "cat-file", "blob", f"{revision}:scenarios/inventory.json")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return sha256(committed).hexdigest()
 
 
 def dependency_identity(root: Path, *, broker: str | None = None) -> dict:
