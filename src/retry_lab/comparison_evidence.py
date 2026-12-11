@@ -54,7 +54,7 @@ _WORKER_MESSAGE = _MESSAGE_IDS | {"worker_id"}
 _PUBLISH = _MESSAGE_IDS | {"attempt_id", "destination"}
 _EVENT_FIELDS = {
     "run_started": (_START_FIELDS, set()),
-    "run_finished": ({"status", "reason"}, {"phase"}),
+    "run_finished": ({"status", "reason"}, {"phase", "deadline_exceeded"}),
     "publish_attempted": (_PUBLISH, set()),
     "publish_confirmed": (_PUBLISH | {"status", "native"}, set()),
     "publish_failed": (_PUBLISH | {"status"}, {"error_type", "native"}),
@@ -319,6 +319,10 @@ def _validate_event(event: str, details: dict, manifest: dict) -> None:
         _require(details["status"] == manifest["status"] and details["reason"] == manifest["reason"]
                  and ("phase" not in details or _identifier(details["phase"])),
                  "The trial finish disagrees with its manifest.")
+        if "deadline_exceeded" in details:
+            _require(details["deadline_exceeded"] is True and details["status"] == "incomplete"
+                     and "phase" in details and _bounded_text(details["reason"]),
+                     "The deadline observation needs an incomplete finish and a named phase.")
     elif event.startswith("publish_"):
         _require(details["destination"] == manifest["destination"], "A publication is in the wrong trial context.")
         if event == "publish_confirmed":
@@ -414,8 +418,10 @@ def _validate_index(index: dict) -> None:
     for broker in BROKERS:
         for mode in MODES:
             slot = slots[broker][mode]
-            _require(_fields(slot, _SLOT_FIELDS)
-                     and _explanations(slot["gaps"]) and _explanations(slot["contradictions"]),
+            _require(_fields(slot, _SLOT_FIELDS, {"incomplete_phase"})
+                     and _explanations(slot["gaps"]) and _explanations(slot["contradictions"])
+                     and ("incomplete_phase" not in slot or slot["status"] == "incomplete"
+                          and _identifier(slot["incomplete_phase"])),
                      "A comparison slot has invalid fields.")
             if slot["status"] == "unstarted":
                 _require(all(slot[key] is None for key in ("run_id", "destination", "manifest", "trace"))
@@ -626,6 +632,8 @@ def write_broker_comparison(
             slot, checked = index["slots"][broker][mode], summary["slots"][broker][mode]
             slot["gaps"] = checked["gaps"]
             slot["contradictions"] = checked["contradictions"]
+            if "incomplete_phase" in checked:
+                slot["incomplete_phase"] = checked["incomplete_phase"]
             if slot["status"] != checked["status"]:
                 gap = f"The recorded {broker} {mode} trial verdict disagrees with its observations."
                 slot["gaps"].append(gap)

@@ -741,14 +741,13 @@ def _broker_effects(manifest, rows, proof, contradictions):
 
     _require(all(len(pair) == 2 for pair in paired),
              "Expected exactly two worker readiness, delivery, commit and result observations.")
-    _require(len(events["worker_exited"]) == 2, "Expected independently confirmed original and replacement exits.")
-    stopped, exited = events["worker_exited"]
+    stopped = _one([row for row in events["worker_exited"] if row["details"]["worker_id"] == original_worker],
+                   "confirmed original worker exit")
     replacement_ready, replay, replay_commit, replay_result = (pair[1] for pair in paired)
     replacement = replacement_ready["details"]["worker_id"]
     _require(replacement != original_worker
-             and _same_fields({"worker_id": original_worker, "exit_code": -SIGKILL, "forced": True}, stopped["details"])
-             and _same_fields({"worker_id": replacement, "exit_code": 0, "forced": False}, exited["details"]),
-             "The forced original exit or the distinct normal replacement exit was not confirmed.")
+             and _same_fields({"exit_code": -SIGKILL, "forced": True}, stopped["details"]),
+             "The forced original exit or distinct replacement was not confirmed.")
     _require(replay_commit["details"]["boundary"] == "outer_transaction",
              "The replacement outer commit was not observed.")
     _require(replay["details"]["body_sha256"] == body_digest,
@@ -777,22 +776,34 @@ def _broker_effects(manifest, rows, proof, contradictions):
     }
 
     recovered = _broker_readback(events, "after_recovery")
-    _in_order((ack, *receipts, recovered, exited, *events["run_finished"]))
-    _require(not (events["terminal_reject_attempted"] or events["worker_error"]),
-             "An unexpected terminal rejection or worker error occurred during recovery.")
+    _in_order((ack, *receipts, recovered, *events["run_finished"]))
     _record_broker_readback(proof, recovered)
     contradictions.extend(_inventory_values(False, recovered, payload, manifest["mode"], envelope.operation_id))
     original = parked["details"]["state"]["reservations"]
     final = recovered["details"]["state"]["reservations"]
     if len(original) == 1 and original[0] not in final:
         contradictions.append("Recovery did not retain the original committed reservation.")
-    if not contradictions:
+    if contradictions:
+        # A business contradiction cannot fill a gap in the required result evidence.
+        for row in (original_result["details"], replay_result["details"],
+                    *parked["details"]["state"]["results"], *recovered["details"]["state"]["results"]):
+            _validate_result_fields(row["result"])
+    else:
         matches, observed_payload = _verify_effect(
             manifest, identities, [parked["details"], recovered["details"]],
             [original_result["details"], replay_result["details"]],
         )
         if not matches or observed_payload != payload:
             contradictions.append("Recovery application result or durable receipt did not match the expected reservation.")
+
+    # Cleanup happens after the readback and cannot erase already-attributed facts.
+    exited = _one([row for row in events["worker_exited"] if row is not stopped],
+                  "confirmed replacement worker exit")
+    _require(_same_fields({"worker_id": replacement, "exit_code": 0, "forced": False}, exited["details"]),
+             "The normal replacement exit was not confirmed.")
+    _in_order((recovered, exited, *events["run_finished"]))
+    _require(not (events["terminal_reject_attempted"] or events["worker_error"]),
+             "An unexpected terminal rejection or worker error occurred during recovery.")
 
 
 def _broker_trial(manifest, rows, *, live=False):
@@ -810,9 +821,16 @@ def _broker_trial(manifest, rows, *, live=False):
     except (ValueError, KeyError, TypeError) as error:
         gap = str(error) if isinstance(error, _InvalidEvidence) else "A trial observation could not be verified."
         result["gaps"].append(gap)
-        return result, True
-    result["status"] = "failed" if result["contradictions"] else "verified"
-    result["committed_effect"] = "observed"
+    if not live:
+        deadline_failure = _recorded_broker_deadline(manifest, rows)
+        if deadline_failure:
+            phase, reason = deadline_failure
+            result["incomplete_phase"] = phase
+            if reason not in result["gaps"]:
+                result["gaps"].append(reason)
+    if not result["gaps"]:
+        result["status"] = "failed" if result["contradictions"] else "verified"
+        result["committed_effect"] = "observed"
     return result, True
 
 
@@ -930,9 +948,30 @@ def _recorded_broker_phase(rows: list[dict]) -> str | None:
     return None
 
 
+def _recorded_broker_deadline(manifest: dict, rows: list[dict]) -> tuple[str, str] | None:
+    phase = _recorded_broker_phase(rows)
+    if phase is None:
+        return None
+    finish = rows[-1]["details"]
+    reason = finish["reason"]
+    if finish.get("deadline_exceeded"):
+        return phase, reason
+
+    # Earlier v2 runs recorded a verification timeout as text only. Check the
+    # elapsed trial budget before accepting it as a timeout rather than a verdict mismatch.
+    limit = manifest["started"]["deadlines_seconds"].get("run")
+    if (phase == "verification"
+            and reason == "Deadline expired during verification. Inspect the retained evidence before retrying."
+            and limit is not None and rows[-1]["elapsed_ms"] - rows[0]["elapsed_ms"] >= limit * 1000):
+        return phase, reason
+    return None
+
+
 def _incomplete_broker_phase(checked: dict, rows: list[dict]) -> str | None:
     if checked["status"] != "incomplete":
         return None
+    if "incomplete_phase" in checked:
+        return checked["incomplete_phase"]
     for gap in checked["gaps"]:
         for phrase, phase in (
             ("postcommit checkpoint observation", "checkpoint"),
@@ -984,8 +1023,9 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
         for mode in MODES:
             key = broker, mode
             saved, checked = index["slots"][broker][mode], summary["slots"][broker][mode]
-            if key not in unavailable and not _same_fields(
-                {name: checked[name] for name in ("status", "gaps", "contradictions")}, saved,
+            if key not in unavailable and (
+                not _same_fields({name: checked[name] for name in ("status", "gaps", "contradictions")}, saved)
+                or ("incomplete_phase" in saved and saved["incomplete_phase"] != checked.get("incomplete_phase"))
             ):
                 integrity.append(f"The recorded {broker} {mode} summary disagrees with recomputed evidence.")
 

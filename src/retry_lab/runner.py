@@ -47,6 +47,10 @@ class IncompleteRun(RuntimeError):
     """The supervisor could not establish the required causal sequence."""
 
 
+class _DeadlineExpired(IncompleteRun):
+    """The supervisor reached a required phase deadline."""
+
+
 def _transport(broker: str, endpoint: str, destination: str):
     if broker == "jetstream":
         from .transports.jetstream import JetStreamTransport
@@ -155,7 +159,7 @@ class Worker:
         if not self._reader.poll(wait):
             if not required:
                 return None
-            raise IncompleteRun(f"Timed out awaiting {kind}. {_INSPECT_FIRST}")
+            raise _DeadlineExpired(f"Timed out awaiting {kind}. {_INSPECT_FIRST}")
         try:
             observed, details = self._reader.recv()
         except EOFError as error:
@@ -180,7 +184,7 @@ class Worker:
             self._process.kill()
         self._process.join(wait)
         if self._process.exitcode is None:
-            raise IncompleteRun(f"Worker exit could not be confirmed before the deadline. {_INSPECT_FIRST}")
+            raise _DeadlineExpired(f"Worker exit could not be confirmed before the deadline. {_INSPECT_FIRST}")
         code = self._process.exitcode
         forced = requested and code == -signal.SIGKILL
         unexpected = False
@@ -292,7 +296,7 @@ def _observe_run(
     def remaining(deadline: float) -> float:
         wait = deadline - monotonic()
         if wait <= 0:
-            raise IncompleteRun(f"Deadline expired during {phase}. {_INSPECT_FIRST}")
+            raise _DeadlineExpired(f"Deadline expired during {phase}. {_INSPECT_FIRST}")
         return wait
 
     def expect(worker: Worker, event: str, cap: float, *, record: bool = True) -> dict:
@@ -339,6 +343,7 @@ def _observe_run(
     store = Store(lab.db_dsn)
     queue = spec.destination
     status, reason = RunStatus.INCOMPLETE, None
+    deadline_exceeded = False
 
     def readback(name: str) -> dict:
         options = {"include_inventory_item": True} if broker_comparison else {}
@@ -391,6 +396,8 @@ def _observe_run(
                 reason = "Publisher confirmation is unknown."
             else:
                 reason = "Broker setup stopped before the publisher call."
+            if isinstance(error, TimeoutError):
+                raise _DeadlineExpired(f"{reason} {_INSPECT_FIRST}") from error
             raise IncompleteRun(f"{reason} {_INSPECT_FIRST}") from error
         if result.status != PublishStatus.CONFIRMED:
             trace.append("publish_failed", {**published, "status": result.status.value})
@@ -484,8 +491,10 @@ def _observe_run(
             reason = "Independent committed results differ from the scenario fixture expectations."
     except IncompleteRun as error:
         reason = str(error)
+        deadline_exceeded = isinstance(error, _DeadlineExpired)
     except TimeoutError:
         reason = f"Deadline expired during {phase}. {_INSPECT_FIRST}"
+        deadline_exceeded = True
     except Exception as error:
         reason = f"Execution stopped during {phase} ({type(error).__name__}). {_INSPECT_FIRST}"
     finally:
@@ -501,6 +510,8 @@ def _observe_run(
     finish_details = {"status": status.value, "reason": reason}
     if status == RunStatus.INCOMPLETE:
         finish_details["phase"] = phase
+        if broker_comparison and deadline_exceeded:
+            finish_details["deadline_exceeded"] = True
     trace.append("run_finished", finish_details)
     return RunReport(spec, status, tuple(trace.events), tuple(readbacks), reason)
 

@@ -734,3 +734,63 @@ def test_v2_earlier_presentation_without_application_result_lines_still_verifies
     code, result = _replay_cli(tmp_path, capsys)
     assert code == 0 and result["status"] == "verified"
     assert result["slots"]["rabbitmq"]["protected"]["proof"]["application_results"][1]["disposition"] == "replayed"
+
+
+@pytest.mark.parametrize("later_cleanup", ("missing-exit", "abnormal-exit"))
+def test_recovery_readback_survives_unconfirmed_replacement_cleanup(later_cleanup):
+    trial = _report(final_stock=7)
+    rows = list(trial.observations)
+    cleanup = _events(trial, "worker_exited")[-1]
+    if later_cleanup == "missing-exit":
+        rows.remove(cleanup)
+    else:
+        cleanup["details"]["exit_code"] = 1
+
+    result = _verified_trial(_with_observations(trial, rows))
+    assert result["status"] == "incomplete"
+    assert result["committed_effect"] == "unknown"
+    assert result["proof"]["readbacks"]["after_recovery"]["stock"] == 7
+    assert "Recovery stock was 7. Expected 9." in result["contradictions"]
+    assert any("exit" in gap.lower() for gap in result["gaps"])
+
+
+def test_missing_protected_return_id_stays_incomplete_with_wrong_stock():
+    trial = _report(final_stock=7)
+    result = _events(trial, "delivery_result")[-1]["details"]["result"]
+    del result["reservation_id"]
+
+    checked = _verified_trial(trial)
+    assert checked["status"] == "incomplete"
+    assert checked["proof"]["readbacks"]["after_recovery"]["stock"] == 7
+    assert "Recovery stock was 7. Expected 9." in checked["contradictions"]
+    assert any("record ID" in gap for gap in checked["gaps"])
+
+
+@pytest.mark.parametrize("witness", ("recorded", "legacy", "summary-only"))
+def test_v2_late_verification_deadline_preserves_slot_status_and_phase(witness, tmp_path, capsys):
+    trials = [_report(broker, mode) for broker, mode in _SLOTS]
+    trial = trials[0]
+    finish = trial.observations[-1]
+    reason = "Deadline expired during verification. Inspect the retained evidence before retrying."
+    finish["details"] = {"status": "incomplete", "reason": reason, "phase": "verification"}
+    if witness == "recorded":
+        finish["details"]["deadline_exceeded"] = True
+    elif witness == "legacy":
+        finish["elapsed_ms"] = 150_001
+    trials[0] = replace(trial, status=RunStatus.INCOMPLETE, reason=reason)
+
+    live = _write(tmp_path, trials)
+    code, replay = _replay_cli(tmp_path, capsys)
+    identity = trial.spec.mode.value
+    live_slot = live["slots"]["rabbitmq"][identity]
+    replay_slot = replay["slots"]["rabbitmq"][identity]
+    assert code == 2 and live["status"] == replay["status"] == "incomplete"
+    if witness == "summary-only":
+        assert replay_slot["status"] == "verified"
+        assert any("disagrees" in gap for gap in replay["gaps"])
+    else:
+        assert replay_slot["status"] == live_slot["status"] == "incomplete"
+        assert live_slot["incomplete_phase"] == replay_slot["incomplete_phase"] == "verification"
+        assert reason in live_slot["gaps"] and reason in replay_slot["gaps"]
+        assert not any("disagrees" in gap for gap in replay["gaps"])
+        assert replay_slot["proof"]["readbacks"]["after_recovery"]["stock"] in (8, 9)
