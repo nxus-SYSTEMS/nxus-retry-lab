@@ -1,6 +1,6 @@
 # As-built architecture
 
-Broker comparison reviewed on 2026-12-10 against clean execution revision `087694e380544bde45a803f9e8055bc105ba52ff`. The qualification binds the four inventory trials, scoped reset and offline review to that revision. [Broker comparison qualification](../../../evidence/broker-comparison/qualification.json)
+Broker comparison reviewed on 2026-12-11 against clean execution revision `50c8c182b5079931e1516a3a2df5eb8a4fdc813f`. The follow-up records the cold NATS pull, four inventory trials, scoped reset and offline replay. [Follow-up qualification](../../../evidence/broker-comparison/follow-up/qualification.json) · [Original qualification](../../../evidence/broker-comparison/qualification.json)
 
 Reviewed on 2026-12-10 against clean execution revision `9425cabb99d1cda3738346fcef20d8e5d617b65f`. The A10 record binds the clean-checkout comparisons, scoped reset, and offline reports to that revision. [Clean-checkout evidence](../../../evidence/qualification/clean-checkout.json)
 
@@ -11,6 +11,8 @@ The opt-in `broker-comparison` profile adds a NATS JetStream service and data vo
 `run_broker_comparison` runs four separate inventory slots over the same request, PostgreSQL schema and supervised worker path. RabbitMQ uses a run-scoped durable classic queue and a manual-ack consumer. JetStream uses a run-scoped file-backed stream with a named, explicit-ack pull consumer. The JetStream replacement binds the existing durable after the original worker exits. The same stream sequence and delivery counts 1 then 2 identify the redelivery, while RabbitMQ supplies its redelivery flag after the connection closes. Each broker records one accepted publisher call per trial. [Shared supervisor](../../../src/retry_lab/runner.py) · [RabbitMQ transport](../../../src/retry_lab/transports/rabbitmq.py) · [JetStream transport](../../../src/retry_lab/transports/jetstream.py)
 
 The worker commits through `Store` and reports over a private pipe. The supervisor reads independent PostgreSQL snapshots at the start, while the original worker is parked after commit, and after replacement. Protected mode retains one effect and returns the original result. Naïve mode commits two effects across the same two deliveries. The replacement acknowledgment attempt and any broker confirmation are separate observations. The clean capture recorded confirmation for JetStream and unknown receipt for RabbitMQ. [Store](../../../src/retry_lab/store.py) · [Clean four-slot report](../../../evidence/broker-comparison/complete/report.md)
+
+The runner checks checkout identity before and after fixture loading and immediately before publishing the evidence index. An export-time source change leaves the trial observations intact and makes the comparison diagnostic. The verifier checks protected return identity even when the independently observed stock is wrong. [Evidence contract](../../../specs/002-compare-broker-recovery/contracts/comparison-evidence.md)
 
 ### Broker comparison data flow
 

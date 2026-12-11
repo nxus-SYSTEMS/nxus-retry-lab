@@ -1,0 +1,89 @@
+{
+  "bundles": {
+    "complete": {
+      "offline_exit_code": 0,
+      "sha256": {
+        "evidence/broker-comparison/follow-up/complete/comparison.json": "2bba0118e64d64405402a609ea955506c4125e4b1be742c3dfdf0db088d208c6",
+        "evidence/broker-comparison/follow-up/complete/report.md": "d9c622e143e7438d659076453a018f43b27063d7d53644f37891a9cd6822ae51",
+        "evidence/broker-comparison/follow-up/complete/trials/jetstream/naive.jsonl": "12f55fe2cf703e5ab001caa83fc7d0056ed76cfb284da81ec98fe41806b41083",
+        "evidence/broker-comparison/follow-up/complete/trials/jetstream/naive.manifest.json": "c9ba2a3427413af8ac371653d60fc7bc7881ff3dc0cc17958e5491fcfbcf04ab",
+        "evidence/broker-comparison/follow-up/complete/trials/jetstream/protected.jsonl": "153375f4a49f11bb6a950ed92105cb83e0be759fbb00fcfcd66e2ded2dc5cb8f",
+        "evidence/broker-comparison/follow-up/complete/trials/jetstream/protected.manifest.json": "9124e38d59280d21d97c2b62dd5b21d6d209060ebfb12470569215f4caa8709d",
+        "evidence/broker-comparison/follow-up/complete/trials/rabbitmq/naive.jsonl": "d0c7b0fe5cc59247c2d4ee6ed79f1f4cf2476ee69ff5c23c49f14f448c571c74",
+        "evidence/broker-comparison/follow-up/complete/trials/rabbitmq/naive.manifest.json": "c6861454ef93fc85c3f61bc6cf71046104c7d947d0477e0c04ea8586c6256bdf",
+        "evidence/broker-comparison/follow-up/complete/trials/rabbitmq/protected.jsonl": "99c4311e39fb78b9cb9cfff50926770fc2ea40ca1b59c81eae9d2616709b2207",
+        "evidence/broker-comparison/follow-up/complete/trials/rabbitmq/protected.manifest.json": "4bf970c5e0fd8e4f2c3e51a6e655504c9280ac5f00aba8bce02b9c353a2e6cde"
+      },
+      "status": "verified"
+    },
+    "incomplete": {
+      "offline_exit_code": 2,
+      "sha256": {
+        "evidence/broker-comparison/follow-up/incomplete/comparison.json": "8d6bb3ef36f74ea9cf9e78bd1c92748629c0f667e157ac9309284d7a5c6cbf94",
+        "evidence/broker-comparison/follow-up/incomplete/report.md": "7d4817aaffdc61bc5a4ed93ed3e3d0373e9f3049d7e6a61742676306a8a8e507",
+        "evidence/broker-comparison/follow-up/incomplete/trials/jetstream/protected.jsonl": "f4d95e67097db4650b01da024a15cce4dd830a37f35c3194af6babc1f9e01574",
+        "evidence/broker-comparison/follow-up/incomplete/trials/jetstream/protected.manifest.json": "1b81cb40d9c9e695f567ba6ebe14621ab18c6361fc93dc1229efad02ae5b825f"
+      },
+      "status": "incomplete"
+    }
+  },
+  "checks": [
+    {
+      "command": "start",
+      "duration_ms": 9423.3,
+      "exit_code": 0,
+      "first_stderr_ms": 335.9,
+      "status": "ready"
+    },
+    {
+      "command": "compare-brokers",
+      "duration_ms": 63715.8,
+      "exit_code": 0,
+      "first_stderr_ms": 32.1,
+      "status": "verified"
+    },
+    {
+      "command": "reset",
+      "duration_ms": 1861.2,
+      "exit_code": 0,
+      "first_stderr_ms": 32.8,
+      "status": "removed"
+    },
+    {
+      "command": "report",
+      "duration_ms": 64.8,
+      "exit_code": 0,
+      "status": "verified"
+    }
+  ],
+  "cold_setup": {
+    "all_images_linux_arm64": true,
+    "exact_name_reset_removed_project_scope": true,
+    "image_set_unchanged_by_reset": true,
+    "nats_downloaded_by_docker": true,
+    "nats_present_before_pull": false
+  },
+  "environment": {
+    "compose": "5.5.1",
+    "compute": "Temporary Lima 2.3.1 VZ Ubuntu ARM64 VM without host mounts; separate Docker engine",
+    "docker": "29.10.2 linux/arm64",
+    "host": "Darwin arm64",
+    "images": [
+      "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+      "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+      "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+    ],
+    "python": "CPython 3.11.13"
+  },
+  "executed_at": "2026-12-11T16:31:48.282585+00:00",
+  "schema_version": 1,
+  "source_revision": "50c8c182b5079931e1516a3a2df5eb8a4fdc813f",
+  "test_counts": {
+    "live_acceptance": 46,
+    "optional_tests_skipped_without_extra": 13,
+    "service_free_with_extra": 290,
+    "service_free_without_extra": 277,
+    "starter_unittest": 48
+  },
+  "working_tree": "clean"
+}
