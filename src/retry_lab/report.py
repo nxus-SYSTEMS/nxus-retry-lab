@@ -807,7 +807,7 @@ def _broker_effects(manifest, rows, proof, contradictions):
 
 
 def _broker_trial(manifest, rows, *, live=False):
-    from .comparison_evidence import EvidenceError, validate_broker_trace
+    from .comparison_evidence import SOURCE_CHANGED, EvidenceError, validate_broker_trace
 
     result = _broker_result()
     try:
@@ -828,6 +828,10 @@ def _broker_trial(manifest, rows, *, live=False):
             result["incomplete_phase"] = phase
             if reason not in result["gaps"]:
                 result["gaps"].append(reason)
+        if "source_after" in rows[-1]["details"]:
+            result["gaps"].append(SOURCE_CHANGED)
+            if _recorded_broker_phase(rows) == "source_identity":
+                result["incomplete_phase"] = "source_identity"
     if not result["gaps"]:
         result["status"] = "failed" if result["contradictions"] else "verified"
         result["committed_effect"] = "observed"
@@ -926,6 +930,7 @@ _BROKER_INCOMPLETE_PHASES = {
     "at_checkpoint": "checkpoint_readback", "worker_exit": "worker_exit", "redelivery": "redelivery",
     "ack_attempted": "acknowledgment", "after_recovery": "recovery_readback",
     "replacement_handling": "replacement_handling", "verification": "verification",
+    "source_identity": "source_identity",
 }
 
 
@@ -987,8 +992,8 @@ def _incomplete_broker_phase(checked: dict, rows: list[dict]) -> str | None:
 
 def _read_v2_comparison(root: Path, index: dict) -> dict:
     from .comparison_evidence import (
-        BROKERS, MODES, VERDICT_REASONS, EvidenceError, load_broker_trial, read_broker_report,
-        render_broker_report, validate_broker_index,
+        BROKERS, MODES, VERDICT_REASONS, EvidenceError, broker_source_scope, load_broker_trial,
+        read_broker_report, render_broker_report, validate_broker_index,
     )
 
     try:
@@ -1009,11 +1014,7 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
                 if trial is not None:
                     trials[key] = trial
     summary = verify_broker_comparison(index, trials, unavailable=unavailable)
-    source_scope = "diagnostic"
-    if trials and not unavailable and index["source"]["working_tree"] == "clean" and all(
-        manifest["started"]["source"] == index["source"] for manifest, _ in trials.values()
-    ):
-        source_scope = "committed"
+    source_scope = "diagnostic" if unavailable else broker_source_scope(index["source"], trials)
 
     integrity = []
     if (index["status"] != summary["status"] or index["source_scope"] != source_scope

@@ -14,7 +14,7 @@ from time import monotonic
 from uuid import uuid4
 
 from . import report as proof
-from .comparison_evidence import BROKERS, MODES, write_broker_comparison
+from .comparison_evidence import BROKERS, MODES, SOURCE_CHANGED, write_broker_comparison
 from .contracts import (
     ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus,
     matches_inventory_seed,
@@ -569,6 +569,23 @@ def run_broker_comparison(
 
     reports = []
     unstarted = {}
+
+    def check_source() -> str | None:
+        observed = source_identity(root)
+        if observed == source:
+            return None
+        if reports:
+            latest = reports[-1]
+            finish = latest.observations[-1]
+            details = finish["details"]
+            if "source_after" not in details:
+                details = {**details, "source_after": observed}
+                if latest.status is not RunStatus.INCOMPLETE:
+                    details.update(status="incomplete", phase="source_identity", reason=SOURCE_CHANGED)
+                reports[-1] = replace(latest, status=RunStatus.INCOMPLETE, reason=details["reason"],
+                                      observations=(*latest.observations[:-1], {**finish, "details": details}))
+        return SOURCE_CHANGED
+
     with LabEnvironment(root).comparison(project) as session:
         output_root = create_output(destination, root)
         unavailable = None
@@ -577,8 +594,8 @@ def run_broker_comparison(
         except EnvironmentTimeout as error:
             unavailable = str(error)
         for index, spec in enumerate(specs):
-            if unavailable is None and source_identity(root) != source:
-                unavailable = "The checkout source changed during the comparison."
+            if unavailable is None:
+                unavailable = check_source()
             if unavailable is not None:
                 unstarted[spec.transport, spec.mode.value] = unavailable
                 continue
@@ -590,13 +607,16 @@ def run_broker_comparison(
                 broker_comparison=True, comparison_source=source,
             )
             reports.append(result)
+            unavailable = check_source()
+            result = reports[-1]
             if progress:
                 progress(f"{spec.transport} {spec.mode.value} trial {result.status.value}.")
-            if result.status is RunStatus.INCOMPLETE and index < len(specs) - 1:
+            if unavailable is None and result.status is RunStatus.INCOMPLETE and index < len(specs) - 1:
                 try:
                     lab = session.ready()
                 except EnvironmentError as error:
                     unavailable = str(error)
+        check_source()
         return write_broker_comparison(
             output_root, comparison_id, reports, fixture_sha256=fixture_digest,
             source=source, unstarted=unstarted,

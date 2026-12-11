@@ -8,9 +8,10 @@ from pathlib import Path
 import sys
 from uuid import uuid4
 
-from .contracts import ContractError, ProtectionMode, RunSpec
-from .environment import EnvironmentError, EnvironmentTimeout, LabEnvironment
-from .runner import run_broker_comparison, run_comparison, run_to_output
+from .contracts import (
+    ContractError, EnvironmentError, EnvironmentTimeout, ProtectionMode, RunSpec,
+    validate_project_name,
+)
 
 
 class InputError(ValueError):
@@ -67,7 +68,10 @@ def main(argv: list[str] | None = None) -> int:
 
             outcome = read_comparison(args.input)
         elif args.command == "start":
+            validate_project_name(args.project)
             _progress(f"Checking local ownership and readiness for {args.project}.")
+            from .environment import LabEnvironment
+
             manager = LabEnvironment(root)
             if args.profile:
                 lab = manager.start(args.project, profile=args.profile)
@@ -77,16 +81,28 @@ def main(argv: list[str] | None = None) -> int:
             if args.profile:
                 outcome["profile"] = args.profile
         elif args.command == "reset":
+            if args.project != args.confirm:
+                raise EnvironmentError("Reset requires an exact project-name confirmation.")
+            validate_project_name(args.project)
+            _progress(f"Checking local ownership before resetting {args.project}.")
+            from .environment import LabEnvironment
+
             scope = LabEnvironment(root).reset(args.project, args.confirm, on_scope=_scope)
             outcome = {"status": "removed", "project": scope.project}
         elif args.command == "compare-brokers":
             _progress("Comparing RabbitMQ and JetStream on the owned local lab.")
+            from .runner import run_broker_comparison
+
             outcome = run_broker_comparison(args.project, args.output, root=root, progress=_progress)
         elif args.command == "compare":
             _progress("Comparing two runs against the owned local lab.")
+            from .runner import run_comparison
+
             outcome = run_comparison(args.project, args.scenario, args.output, root=root)
         else:
             _progress("Starting a run against the owned local lab.")
+            from .runner import run_to_output
+
             spec = RunSpec(args.project, uuid4().hex, args.scenario, args.mode, args.fault)
             outcome = run_to_output(spec, args.output, root=root)
         print(json.dumps(outcome, indent=2, sort_keys=True))

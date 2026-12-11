@@ -1,10 +1,10 @@
-# Quickstart · Planned end-to-end validation
+# Quickstart · End-to-end validation
 
-These commands describe the planned Stage 3 interface. Use them after the comparison profile and command have been implemented. [CLI contract](contracts/runner-cli.md) · [Evidence contract](contracts/comparison-evidence.md)
+Run the four inventory trials with the opt-in broker comparison profile, then verify their evidence after teardown. [CLI contract](contracts/runner-cli.md) · [Evidence contract](contracts/comparison-evidence.md)
 
 ## Prepare a reviewed local checkout
 
-Use a clean reviewed revision with CPython 3.11, `uv`, Git, and the local Docker Engine and Compose plugin. Use the reviewed checkout throughout the run and reset. Provision the pinned RabbitMQ, PostgreSQL and NATS images from its Compose file onto the same local engine. Verify digests and platform before launch, and stop if the cleanliness or interpreter check fails. [Existing local image setup procedure](../../docs/demo-runbook.md#prepare-the-worktree-and-local-images)
+Use a clean reviewed revision with CPython 3.11, `uv`, Git, and the local Docker Engine and Compose plugin. Use the reviewed checkout throughout the run and reset. Provision the pinned RabbitMQ, PostgreSQL and NATS images from its Compose file onto the same local engine. Verify digests and platform before launch, and stop if the cleanliness or interpreter check fails. [Broker comparison image setup](../../docs/demo-runbook.md#compare-rabbitmq-and-jetstream)
 
 ```sh
 test -z "$(git status --porcelain --untracked-files=all)"
@@ -30,7 +30,7 @@ For each broker, follow the independent initial read of ten units and zero reser
 
 ## Exercise incomplete proof and existing flows
 
-The test-only harness runs one protected trial against real JetStream and PostgreSQL in its own project. It withholds the checkpoint observation, preserves the trace in a v2 comparison bundle, records the other three slots as intentionally unstarted, and resets its owned resources. A regular CLI run uses the full four-slot matrix. Use the planned test selector and external export path after implementation.
+The test-only harness runs one protected trial against real JetStream and PostgreSQL in its own project. It withholds the checkpoint observation, preserves the trace in a v2 comparison bundle, records the other three slots as intentionally unstarted, and resets its owned resources. A regular CLI run uses the full four-slot matrix. Use this test selector and an export path outside the checkout.
 
 ```sh
 RETRY_LAB_COMPARISON_EVIDENCE_DIR="$LAB_EXPORT/incomplete" \

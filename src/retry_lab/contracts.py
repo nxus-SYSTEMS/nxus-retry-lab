@@ -16,6 +16,7 @@ JSONValue = (
     | tuple["JSONValue", ...] | Mapping[str, "JSONValue"]
 )
 _SCHEMA_VERSION = 1
+_PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 _ENVELOPE_FIELDS = frozenset({
     "schema_version", "run_id", "scenario", "event_id", "operation_id",
@@ -34,6 +35,19 @@ _PAYLOAD_VALUE = {"inventory": "quantity", "scheduling": "slot_start_utc"}
 
 class ContractError(ValueError):
     """A message or input violates the retry-lab contract."""
+
+
+class EnvironmentError(RuntimeError):
+    """A safe diagnostic about project ownership, configuration, or Docker."""
+
+
+class EnvironmentTimeout(EnvironmentError):
+    """A bounded environment phase ended before confirmation."""
+
+
+def validate_project_name(project: str) -> None:
+    if not _PROJECT.fullmatch(project):
+        raise EnvironmentError("Use a local project slug of 1–40 lowercase letters, digits, dashes, or underscores.")
 
 
 class ProtectionMode(StrEnum):

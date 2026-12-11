@@ -18,6 +18,7 @@ BROKERS = ("rabbitmq", "jetstream")
 MODES = ("naive", "protected")
 SLOTS = frozenset((broker, mode) for broker in BROKERS for mode in MODES)
 FAULT = "postcommit-preack"
+SOURCE_CHANGED = "The checkout source changed during the comparison. Preserve the evidence and use a fresh reviewed checkout."
 VERDICT_REASONS = {
     "verified": None,
     "failed": "One or more trials contradict the expected results.",
@@ -54,7 +55,7 @@ _WORKER_MESSAGE = _MESSAGE_IDS | {"worker_id"}
 _PUBLISH = _MESSAGE_IDS | {"attempt_id", "destination"}
 _EVENT_FIELDS = {
     "run_started": (_START_FIELDS, set()),
-    "run_finished": ({"status", "reason"}, {"phase", "deadline_exceeded"}),
+    "run_finished": ({"status", "reason"}, {"phase", "deadline_exceeded", "source_after"}),
     "publish_attempted": (_PUBLISH, set()),
     "publish_confirmed": (_PUBLISH | {"status", "native"}, set()),
     "publish_failed": (_PUBLISH | {"status"}, {"error_type", "native"}),
@@ -323,6 +324,10 @@ def _validate_event(event: str, details: dict, manifest: dict) -> None:
             _require(details["deadline_exceeded"] is True and details["status"] == "incomplete"
                      and "phase" in details and _bounded_text(details["reason"]),
                      "The deadline observation needs an incomplete finish and a named phase.")
+        if "source_after" in details:
+            _require(details["status"] == "incomplete" and _source(details["source_after"])
+                     and details["source_after"] != manifest["started"]["source"],
+                     "The observed checkout change is invalid or disagrees with the trial finish.")
     elif event.startswith("publish_"):
         _require(details["destination"] == manifest["destination"], "A publication is in the wrong trial context.")
         if event == "publish_confirmed":
@@ -571,6 +576,15 @@ def render_broker_report(index: dict, summary: dict, *, include_application_resu
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
+def broker_source_scope(source: dict, trials: dict) -> str:
+    if trials and source["working_tree"] == "clean" and all(
+        manifest["started"]["source"] == source and "source_after" not in rows[-1]["details"]
+        for manifest, rows in trials.values()
+    ):
+        return "committed"
+    return "diagnostic"
+
+
 def write_broker_comparison(
     root: Path, comparison_id: str, reports: list[RunReport], *,
     fixture_sha256: str, source: dict, unstarted: dict[tuple[str, str], str] | None = None,
@@ -641,10 +655,7 @@ def write_broker_comparison(
                 summary["status"] = "incomplete"
     index["status"] = summary["status"]
     index["reason"] = VERDICT_REASONS[index["status"]]
-    if trials and source["working_tree"] == "clean" and all(
-        manifest["started"]["source"] == source for manifest, _ in trials.values()
-    ):
-        index["source_scope"] = "committed"
+    index["source_scope"] = broker_source_scope(source, trials)
 
     report_data = render_broker_report(index, summary)
     index["report"] = _reference("report.md", report_data)

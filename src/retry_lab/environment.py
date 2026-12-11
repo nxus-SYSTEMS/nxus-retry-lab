@@ -23,10 +23,11 @@ from typing import Callable, Iterator
 import aio_pika
 import psycopg
 
+from .contracts import EnvironmentError, EnvironmentTimeout, validate_project_name
+
 
 _OWNER = "systems.nxus.retry-lab.owner"
 _COMPOSE_LABEL = "com.docker.compose."
-_PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 _RESOURCE_ID = re.compile(r"[a-f0-9]{64}")
 _DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
 _BASE_PROFILE = "lab"
@@ -44,14 +45,6 @@ _PROFILE = "RETRY_LAB_PROFILE"
 _STATE_VERSION = "RETRY_LAB_STATE_VERSION"
 _LEGACY_KEYS = frozenset((*_USER_KEYS, *_SECRET_KEYS, _FINGERPRINT))
 
-
-
-class EnvironmentError(RuntimeError):
-    """A safe diagnostic about project ownership, configuration, or Docker."""
-
-
-class EnvironmentTimeout(EnvironmentError):
-    """A bounded environment phase ended before confirmation."""
 
 
 @dataclass(frozen=True)
@@ -522,8 +515,7 @@ class LabEnvironment:
         self.teardown_timeout = teardown_timeout
 
     def _config(self, project: str) -> Path:
-        if not _PROJECT.fullmatch(project):
-            raise EnvironmentError("Use a local project slug of 1–40 lowercase letters, digits, dashes, or underscores.")
+        validate_project_name(project)
         return self.state / f"{project}.env"
 
     @staticmethod

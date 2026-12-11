@@ -794,3 +794,22 @@ def test_v2_late_verification_deadline_preserves_slot_status_and_phase(witness, 
         assert reason in live_slot["gaps"] and reason in replay_slot["gaps"]
         assert not any("disagrees" in gap for gap in replay["gaps"])
         assert replay_slot["proof"]["readbacks"]["after_recovery"]["stock"] in (8, 9)
+
+
+def test_source_drift_keeps_v2_readbacks_but_prevents_committed_qualification(tmp_path, capsys):
+    trials = [_report(broker, mode) for broker, mode in _SLOTS]
+    trial = trials[-1]
+    reason = evidence.SOURCE_CHANGED
+    _events(trial, "run_finished")[0]["details"] = {
+        "status": "incomplete", "reason": reason, "phase": "source_identity",
+        "source_after": {"revision": "1" * 40, "working_tree": "dirty"},
+    }
+    trials[-1] = replace(trial, status=RunStatus.INCOMPLETE, reason=reason)
+    live = _write(tmp_path, trials)
+    _, replay = _replay_cli(tmp_path, capsys)
+    assert live["source_scope"] == replay["source_scope"] == "diagnostic"
+    assert live["status"] == replay["status"] == "incomplete"
+    slot = replay["slots"][trial.spec.transport][trial.spec.mode.value]
+    assert slot["status"] == "incomplete" and slot["incomplete_phase"] == "source_identity"
+    assert reason in slot["gaps"] and slot["proof"]["readbacks"]["after_recovery"]["stock"] in (8, 9)
+    assert replay["slots"]["rabbitmq"]["protected"]["status"] == "verified"

@@ -40,6 +40,49 @@ def test_reset_requires_matching_confirmation_before_service_access():
     assert "confirm" in response.stderr.lower()
 
 
+@pytest.mark.parametrize(("command", "extra", "phase"), (
+    ("start", ("--profile", "broker-comparison"), "readiness"),
+    ("reset", ("--confirm", "proof"), "ownership"),
+))
+def test_local_progress_precedes_service_dependency_loading(command, extra, phase):
+    stop_at_service_import = """
+import builtins
+import runpy
+import sys
+
+original_import = builtins.__import__
+
+def instrumented_import(name, *args, **kwargs):
+    if name in ("aio_pika", "psycopg"):
+        print("loading service dependencies", file=sys.stderr, flush=True)
+        raise SystemExit(0)
+    return original_import(name, *args, **kwargs)
+
+builtins.__import__ = instrumented_import
+runpy.run_module("retry_lab", run_name="__main__")
+"""
+    response = subprocess.run(
+        [sys.executable, "-B", "-c", stop_at_service_import, command, "--project", "proof", *extra],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        capture_output=True, text=True, timeout=20,
+    )
+    assert response.returncode == 0
+    assert response.stdout == ""
+    first, second = response.stderr.splitlines()
+    assert phase in first and "proof" in first
+    assert second == "loading service dependencies"
+
+
+@pytest.mark.parametrize(("command", "extra"), (("start", ()), ("reset", ("--confirm", "proof\nunsafe"))))
+def test_invalid_local_project_is_never_included_in_progress(command, extra):
+    response = invoke(command, "--project", "proof\nunsafe", *extra)
+    assert response.returncode == 1
+    assert "project slug" in response.stderr
+    assert "unsafe" not in response.stderr
+    assert response.stdout == ""
+
+
 def test_compare_refuses_existing_output_before_service_access(tmp_path):
     destination = tmp_path / "proof"
     destination.mkdir()
@@ -54,6 +97,7 @@ def test_compare_refuses_existing_output_before_service_access(tmp_path):
 def test_successful_start_returns_structured_status(monkeypatch, capsys):
     import json
     from retry_lab import __main__ as cli
+    from retry_lab import environment
     from retry_lab.environment import LabEndpoints
 
     class OwnLab:
@@ -63,7 +107,7 @@ def test_successful_start_returns_structured_status(monkeypatch, capsys):
         def start(self, project):
             return LabEndpoints(project, 56729, 54329, "private-broker", "private-database", {})
 
-    monkeypatch.setattr(cli, "LabEnvironment", OwnLab)
+    monkeypatch.setattr(environment, "LabEnvironment", OwnLab)
     assert cli.main(["start", "--project", "proof"]) == 0
     stdout = capsys.readouterr().out
     result = json.loads(stdout)
@@ -118,7 +162,7 @@ def test_ownership_failure_still_exits_one(tmp_path, monkeypatch, capsys):
 @pytest.mark.parametrize("command", ["run", "compare"])
 def test_first_progress_is_flushed_before_a_timeout(tmp_path, monkeypatch, capsys, command):
     import sys
-    from retry_lab import __main__ as cli
+    from retry_lab import __main__ as cli, runner
     from retry_lab.environment import EnvironmentTimeout
 
     progress = []
@@ -137,7 +181,7 @@ def test_first_progress_is_flushed_before_a_timeout(tmp_path, monkeypatch, capsy
         raise EnvironmentTimeout("Local service readiness deadline expired.")
 
     entry = "run_to_output" if command == "run" else "run_comparison"
-    monkeypatch.setattr(cli, entry, waits)
+    monkeypatch.setattr(runner, entry, waits)
     args = [command, "--project", "owned-lab", "--scenario", "inventory",
             "--output", str(tmp_path / "fresh")]
     if command == "run":
@@ -185,14 +229,14 @@ def test_compare_brokers_offers_fixed_inventory_help_and_refuses_in_checkout_out
 def test_comparison_profile_is_selected_explicitly(monkeypatch, capsys):
     import json
     from retry_lab import __main__ as cli
-    from retry_lab.environment import LabEndpoints
+    from retry_lab.environment import LabEndpoints, LabEnvironment
 
     def start(self, project, *, profile):
         assert profile == "broker-comparison"
         return LabEndpoints(project, 45672, 45432, "private-broker", "private-database", {},
                             nats_port=44222, profile=profile, nats_url="private-nats")
 
-    monkeypatch.setattr(cli.LabEnvironment, "start", start)
+    monkeypatch.setattr(LabEnvironment, "start", start)
     assert cli.main(["start", "--project", "proof", "--profile", "broker-comparison"]) == 0
     captured = capsys.readouterr()
     assert json.loads(captured.out)["profile"] == "broker-comparison"
@@ -250,7 +294,7 @@ def test_wrong_profile_is_refused_without_claiming_an_export(monkeypatch, tmp_pa
 def test_compare_brokers_preserves_stdout_and_verdict_status(monkeypatch, tmp_path, capsys, status, exit_code):
     import json
     import sys
-    from retry_lab import __main__ as cli
+    from retry_lab import __main__ as cli, runner
 
     flushed = []
     stderr = sys.stderr
@@ -267,7 +311,7 @@ def test_compare_brokers_preserves_stdout_and_verdict_status(monkeypatch, tmp_pa
         assert flushed == [True]
         return {"status": status}
 
-    monkeypatch.setattr(cli, "run_broker_comparison", compare)
+    monkeypatch.setattr(runner, "run_broker_comparison", compare)
     with monkeypatch.context() as context:
         context.setattr(sys, "stderr", RecordingStderr())
         assert cli.main(["compare-brokers", "--project", "proof", "--output", str(tmp_path / "out")]) == exit_code
@@ -316,3 +360,56 @@ def test_comparison_continues_only_while_its_owned_scope_is_usable(monkeypatch, 
     assert set(tried).isdisjoint(unstarted) and set(tried) | set(unstarted) == expected
     assert tried[0] == ("rabbitmq", "naive")
     assert len(unstarted) == (3 if loses_ownership else 0)
+
+
+@pytest.mark.parametrize(("drift_slot", "final_only"), ((2, False), (4, False), (4, True)))
+def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, drift_slot, final_only):
+    from contextlib import contextmanager
+    from retry_lab import runner
+    from retry_lab.contracts import RunReport, RunStatus
+
+    initial = {"revision": "1" * 40, "working_tree": "clean"}
+    changed = {"revision": "2" * 40, "working_tree": "dirty"}
+    tried = []
+    reads_after_last = 0
+
+    def source_identity(_):
+        nonlocal reads_after_last
+        if len(tried) < drift_slot:
+            return initial
+        if final_only:
+            reads_after_last += 1
+            if reads_after_last == 1:
+                return initial
+        return changed
+
+    @contextmanager
+    def comparison(self, project):
+        class Session:
+            def ready(self):
+                return self
+        yield Session()
+
+    def observe(spec, root, lab, **options):
+        tried.append(spec)
+        return RunReport(spec, RunStatus.VERIFIED, (
+            {"event_type": "run_started", "details": {"source": options["comparison_source"]}},
+            {"event_type": "run_finished", "details": {"status": "verified", "reason": None}},
+        ))
+
+    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted):
+        return reports, unstarted
+
+    monkeypatch.setattr(runner, "source_identity", source_identity)
+    monkeypatch.setattr(runner.LabEnvironment, "comparison", comparison)
+    monkeypatch.setattr(runner, "_observe_run", observe)
+    monkeypatch.setattr(runner, "write_broker_comparison", write)
+    reports, unstarted = runner.run_broker_comparison("proof", tmp_path / "capture", root=ROOT)
+    assert len(reports) == drift_slot and len(unstarted) == 4 - drift_slot
+    assert all(trial.status is RunStatus.VERIFIED for trial in reports[:-1])
+    affected = reports[-1]
+    assert affected.status is RunStatus.INCOMPLETE
+    assert affected.observations[0]["details"]["source"] == initial
+    finish = affected.observations[-1]["details"]
+    assert finish["phase"] == "source_identity" and finish["source_after"] == changed
+    assert not unstarted or all("checkout" in reason for reason in unstarted.values())
