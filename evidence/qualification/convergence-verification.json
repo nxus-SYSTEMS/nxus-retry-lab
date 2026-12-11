@@ -1,0 +1,500 @@
+{
+  "comparisons": {
+    "inventory": {
+      "comparison_id": "3e34b23ae1834488a04260c1c2ed1c04",
+      "comparison_sha256": "fc483255cdd1c07e9369d90b7542876bfbfd32bcbaaccbe648e4423cb0b6a8d5",
+      "legs": {
+        "naive": {
+          "independent_after": {
+            "conflicts": [],
+            "receipts": [],
+            "reservations": [
+              {
+                "item_id": "stock",
+                "operation_id": "intent-1",
+                "quantity": 1,
+                "reservation_id": "899ca15d203946e0b891971aad3f3260"
+              },
+              {
+                "item_id": "stock",
+                "operation_id": "intent-1",
+                "quantity": 1,
+                "reservation_id": "b81c342176794159a33b875bba5a2d97"
+              }
+            ],
+            "results": [],
+            "stock": 8
+          },
+          "independent_before": {
+            "conflicts": [],
+            "receipts": [],
+            "reservations": [
+              {
+                "item_id": "stock",
+                "operation_id": "intent-1",
+                "quantity": 1,
+                "reservation_id": "899ca15d203946e0b891971aad3f3260"
+              }
+            ],
+            "results": [],
+            "stock": 9
+          },
+          "run_id": "414aaaf43ed44de1a2ffae5297d86d7c",
+          "trace_sha256": "0bad1841708773ba8860ddf087539437c27d42ec30c82ee49c8d997dd66f14d6"
+        },
+        "protected": {
+          "independent_after": {
+            "conflicts": [],
+            "receipts": [
+              {
+                "event_id": "event-1",
+                "logical_consumer_id": "retry-lab",
+                "operation_id": "intent-1",
+                "operation_type": "reserve_inventory"
+              }
+            ],
+            "reservations": [
+              {
+                "item_id": "stock",
+                "operation_id": "intent-1",
+                "quantity": 1,
+                "reservation_id": "96020158a7754da4ad7ccfa0654b1f7d"
+              }
+            ],
+            "results": [
+              {
+                "operation_id": "intent-1",
+                "operation_type": "reserve_inventory",
+                "result": {
+                  "reservation_id": "96020158a7754da4ad7ccfa0654b1f7d",
+                  "status": "reserved"
+                }
+              }
+            ],
+            "stock": 9
+          },
+          "independent_before": {
+            "conflicts": [],
+            "receipts": [
+              {
+                "event_id": "event-1",
+                "logical_consumer_id": "retry-lab",
+                "operation_id": "intent-1",
+                "operation_type": "reserve_inventory"
+              }
+            ],
+            "reservations": [
+              {
+                "item_id": "stock",
+                "operation_id": "intent-1",
+                "quantity": 1,
+                "reservation_id": "96020158a7754da4ad7ccfa0654b1f7d"
+              }
+            ],
+            "results": [
+              {
+                "operation_id": "intent-1",
+                "operation_type": "reserve_inventory",
+                "result": {
+                  "reservation_id": "96020158a7754da4ad7ccfa0654b1f7d",
+                  "status": "reserved"
+                }
+              }
+            ],
+            "stock": 9
+          },
+          "run_id": "d02cbf0dd4fd475e8f3161b6a7506b19",
+          "trace_sha256": "2415aeb595e8b56d70e570cba8eef98ebd7aed9962b3c1ad353a59b766868859"
+        }
+      },
+      "offline": {
+        "comparison_id": "3e34b23ae1834488a04260c1c2ed1c04",
+        "gaps": [],
+        "legs": {
+          "naive": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "414aaaf43ed44de1a2ffae5297d86d7c",
+            "trace": "naive.jsonl"
+          },
+          "protected": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "d02cbf0dd4fd475e8f3161b6a7506b19",
+            "trace": "protected.jsonl"
+          }
+        },
+        "reasons": [],
+        "scenario": "inventory",
+        "source_scope": "committed",
+        "status": "verified",
+        "view": "recorded_replay"
+      }
+    },
+    "scheduling": {
+      "comparison_id": "f1e3c17d9f884324be2a152c727af8e7",
+      "comparison_sha256": "3b94b9c849342b5499d8a68228f42a9f75acd177abf4e7e0a86c85f446ac5ce3",
+      "legs": {
+        "naive": {
+          "independent_after": {
+            "allocations": [
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "equipment-1",
+                "resource_kind": "equipment",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "patient-1",
+                "resource_kind": "patient",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "provider-1",
+                "resource_kind": "provider",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "room-1",
+                "resource_kind": "room",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "appointments": [
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "location_id": "location-1",
+                "operation_id": "booking-intent",
+                "patient_id": "patient-1",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "conflicts": [],
+            "receipts": [],
+            "results": []
+          },
+          "independent_before": {
+            "allocations": [
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "equipment-1",
+                "resource_kind": "equipment",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "patient-1",
+                "resource_kind": "patient",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "provider-1",
+                "resource_kind": "provider",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "resource_id": "room-1",
+                "resource_kind": "room",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "appointments": [
+              {
+                "appointment_id": "bcaa99244bf544b391c6b3573f38051a",
+                "location_id": "location-1",
+                "operation_id": "booking-intent",
+                "patient_id": "patient-1",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "conflicts": [],
+            "receipts": [],
+            "results": []
+          },
+          "run_id": "6534ba953bd1447da7f5732e5e01f00a",
+          "trace_sha256": "197d3cbca3eb4a1c08433bfb871655192aac0be5fae5b9ed54aaf3660f7394e1"
+        },
+        "protected": {
+          "independent_after": {
+            "allocations": [
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "equipment-1",
+                "resource_kind": "equipment",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "patient-1",
+                "resource_kind": "patient",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "provider-1",
+                "resource_kind": "provider",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "room-1",
+                "resource_kind": "room",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "appointments": [
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "location_id": "location-1",
+                "operation_id": "booking-intent",
+                "patient_id": "patient-1",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "conflicts": [],
+            "receipts": [
+              {
+                "event_id": "booking-event",
+                "logical_consumer_id": "retry-lab",
+                "operation_id": "booking-intent",
+                "operation_type": "book_appointment"
+              }
+            ],
+            "results": [
+              {
+                "operation_id": "booking-intent",
+                "operation_type": "book_appointment",
+                "result": {
+                  "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                  "status": "booked"
+                }
+              }
+            ]
+          },
+          "independent_before": {
+            "allocations": [
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "equipment-1",
+                "resource_kind": "equipment",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "patient-1",
+                "resource_kind": "patient",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "provider-1",
+                "resource_kind": "provider",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              },
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "resource_id": "room-1",
+                "resource_kind": "room",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "appointments": [
+              {
+                "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                "location_id": "location-1",
+                "operation_id": "booking-intent",
+                "patient_id": "patient-1",
+                "slot_start_utc": "2030-01-15T14:00:00Z"
+              }
+            ],
+            "conflicts": [],
+            "receipts": [
+              {
+                "event_id": "booking-event",
+                "logical_consumer_id": "retry-lab",
+                "operation_id": "booking-intent",
+                "operation_type": "book_appointment"
+              }
+            ],
+            "results": [
+              {
+                "operation_id": "booking-intent",
+                "operation_type": "book_appointment",
+                "result": {
+                  "appointment_id": "671dfa1511a648fabd20767617b6b18b",
+                  "status": "booked"
+                }
+              }
+            ]
+          },
+          "run_id": "92266baa807f42ef86a9e7cad83e7bf2",
+          "trace_sha256": "eb43a3f96632f75328f192b8c0e5a516126a6752a91c3f607e9f0c0a55ecb171"
+        }
+      },
+      "offline": {
+        "comparison_id": "f1e3c17d9f884324be2a152c727af8e7",
+        "gaps": [],
+        "legs": {
+          "naive": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "6534ba953bd1447da7f5732e5e01f00a",
+            "trace": "naive.jsonl"
+          },
+          "protected": {
+            "readback_refs": [
+              9,
+              16
+            ],
+            "run_id": "92266baa807f42ef86a9e7cad83e7bf2",
+            "trace": "protected.jsonl"
+          }
+        },
+        "reasons": [],
+        "scenario": "scheduling",
+        "source_scope": "committed",
+        "status": "verified",
+        "view": "recorded_replay"
+      }
+    }
+  },
+  "declared_validation": {
+    "a08_targeted_counts": 12,
+    "both_starter_demos": true,
+    "live_pytest": 43,
+    "pure_pytest": 129,
+    "starter_unittest": 33,
+    "walkthrough_checker": true
+  },
+  "executed_at": "2026-12-11T00:43:34.646669+00:00",
+  "host": "macOS ARM64",
+  "incomplete": {
+    "comparison_sha256": "18cac72d719aee49be2a505d24c3ec4ee7f6728c475dbfb00e3827b390fdc7c8",
+    "offline_exit": 2,
+    "offline_report": {
+      "committed_effect": "unknown",
+      "comparison_id": "4bb6dc8182c844749fcd115b41d9c9a2",
+      "gaps": [
+        "naive Missing 1 worker_ready observation(s).",
+        "naive Missing 1 delivery_received observation(s).",
+        "naive Missing 1 commit_observed observation(s).",
+        "naive Missing 1 delivery_result observation(s).",
+        "naive Missing 1 checkpoint_observed observation(s).",
+        "naive Missing 2 readback_observed observation(s).",
+        "naive Missing 1 worker_exited observation(s).",
+        "naive Missing 1 ack_attempted observation(s).",
+        "protected The comparison leg is missing."
+      ],
+      "incomplete_phase": "checkpoint",
+      "legs": {
+        "naive": {
+          "readback_refs": [],
+          "run_id": "bb4c52f855484b449c99c0df0c07b1b5",
+          "trace": "naive.jsonl"
+        }
+      },
+      "reasons": [
+        "naive Timed out awaiting checkpoint_observed. Inspect the retained evidence before retrying.",
+        "protected The comparison leg is missing."
+      ],
+      "scenario": "inventory",
+      "source_scope": "diagnostic",
+      "status": "incomplete",
+      "view": "recorded_replay"
+    }
+  },
+  "interpreter": "3.11.13",
+  "offline_reports_after_reset": true,
+  "result": "PASS",
+  "schema_version": 1,
+  "scope_hashes": {
+    ".github/workflows/ci.yml": "a4cf29ca4bed48ba38bca8dcaaf779e0aef01757d3d463f3154a7a5d323c69d6",
+    ".python-version": "49a506dd32096b010d75205acf3430c9ae6c40351888129499e5a5e487126c93",
+    "assets/ui/walkthroughs/manifest.json": "6312b295a856e7752563c1ef5a95ae090d5e085df7e3e610f23cd27ba5b164e0",
+    "assets/ui/walkthroughs/record-inspection-annotation.svg": "0fdd5c8d8362c884a0c2e2ab9a01eb661f3f131ee12d1c13964a746b6061b0da",
+    "assets/ui/walkthroughs/record-inspection.png": "8c449ccd6f22d0b2e3524a72a12306a291240ed256d0ff9f55a808dc54b5d72b",
+    "assets/ui/walkthroughs/reset-recovery-annotation.svg": "0a397a39d0b82b4ce8f1dea728298f6afc4e24da04c0a97c17e87c9362f8c139",
+    "assets/ui/walkthroughs/reset-recovery.png": "a3b928c2c634bfe60ecea30b16c701bd630627f1d3d9b954c1037e79b8c96530",
+    "assets/ui/walkthroughs/run-controls-annotation.svg": "7287b56fa98593ffc2849a1ca2484f2bb4b9f14a1fe8f3f23f82b65306105458",
+    "assets/ui/walkthroughs/run-controls.png": "6c78d9dd87d9e9bd572bc4503fc3381b32b71822509bb763ba69c1d3be8165b7",
+    "compose.yaml": "094c9b0e18555abba2b3e844226fad1cc3613691cef02a5b5de01c0247124d28",
+    "docs/demo-runbook.md": "fb5fde4cb7654d59985dcaa9b524e895144447fac25217a8e44ee790b0603ad8",
+    "docs/user/walkthroughs/a01-inventory-negative-control.md": "b69c272f848754e78dd03e528d19c995935d83db930d2c6e42b88ec5c8dda832",
+    "docs/user/walkthroughs/a02-protected-replay.md": "46845706941c320fdd3ceedc668b7789d7b213bbce98b8a0b45ff9339ff4b6d2",
+    "docs/user/walkthroughs/a03-fresh-intent.md": "b8aa267bf1dc6bf3d6c88e885c46b58565496b1d9027e42216adbc13947a1a07",
+    "docs/user/walkthroughs/a04-identity-conflict.md": "f65b3f115320970dca75163c73188b9ee42b1cac6dc30038b642b7b08575da37",
+    "docs/user/walkthroughs/a05-rollback.md": "83ba9f6be92ef3623770f4dc9707e110171739b7c891c8e883f3e581eaedffc9",
+    "docs/user/walkthroughs/a06-operation-race.md": "fa597e0a6282fe1d628978eb331cec6c1e74d196befe9b19b34a07052289d547",
+    "docs/user/walkthroughs/a07-scheduling-replay.md": "55c049526bd8161c6dc067c31141234d1ddc9f96555b00b7f14db579a5b1ad6c",
+    "docs/user/walkthroughs/a08-resource-contention.md": "4af0f3e41464e401fbe5364c34a01e520295fb2a3d79a2e805bc30f2eaf8607b",
+    "docs/user/walkthroughs/a09-changed-slot.md": "6f58a87bc1d75d4ff46ae4aec4402de0bce1638c2b0364ce93d4a5dcf9ef4b46",
+    "docs/user/walkthroughs/a10-clean-checkout-evidence.md": "dbfe707589dcda43a81b78986e8bf437299b8c63a2c931ea4e5b3fb763de786c",
+    "docs/user/walkthroughs/catalog.json": "0aa460a63cd53b9caf722248bc6c6dd297b5f9eb42a67bd2cc4ecc2fcad049a7",
+    "docs/user/walkthroughs/controls.md": "866acc6e93d794cfe596262c6fddb7d5dccce503fe7bf3d7bd72a1693ccd4c7e",
+    "pyproject.toml": "8c5a5c773053f93b46b53d24c4775cf31a59d37e2543d43748c4d2892e01cbd4",
+    "scenarios/inventory.json": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "scenarios/scheduling.json": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "e95df7da142cff037477bf1d84542c177dcaf5dff3c36a8bef7ef7dfe095c2dc",
+    "src/retry_lab/contracts.py": "9f2a25018432f6637d577f786a89e5ad066ba5701cf7421a6e64850abf8a684a",
+    "src/retry_lab/environment.py": "f4dba9f008bd449256825674b323f41db08b311fb80db7365275e616a995e7a7",
+    "src/retry_lab/report.py": "8f63139c7e90b92ff5366cce8758f424c3e970f0ccf4efd1d2870a2e5a7eb70c",
+    "src/retry_lab/runner.py": "d1356566c5df0fe2691dc2487c32bd6bcf95c5aae0c6e8e62528ac3d8097a691",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "76a2fdf3649bbb946d2a76193762c301def785b3a42cc85af325b934fb53a393",
+    "src/retry_lab/trace.py": "1fda1b73bd7b5daa52a7fef7d6103c4ef244a0b47f761c7f9a401df0930ac293",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/rabbitmq.py": "abee9e28159fe0f9111cddfc050a040a8f1847c8a3c6079fdb65c53cbff83719",
+    "tests/acceptance/conftest.py": "9dc3279d8817433cbc0687fc4b7b09632c2fb09662ddc74918f5f2d8a43ac103",
+    "tests/acceptance/test_rabbitmq_evidence.py": "1c26ba2873ab37b41691ed8c731b4af16510f863103e1ed2bfe4b5b9cb46f40b",
+    "tests/acceptance/test_rabbitmq_inventory.py": "d3fa1dfc95ed2e09692aabeed02dea5dbc130a237390c8a6643ce49f62e854be",
+    "tests/acceptance/test_rabbitmq_scheduling.py": "865489d67ad8dbf910a8dddd561ab9c1b562daa75ded8ade987c12c437d5f37c",
+    "tests/acceptance/test_rabbitmq_store_contract.py": "a54a5506ddfa509a234239cc4bbcdffc247e4b11b324ab81320a71917f7e846a",
+    "tests/fixtures/incomplete-run.jsonl": "9f59b6eeac1ae743bd29260ab75479add9d317cd56f609cf58787a93691a337d",
+    "tests/fixtures/supplied_scenarios.json": "d86525e5a3726228456cf96d429c8157c82db522ab464fa0520934d66bc817d2",
+    "tests/test_demo.py": "9a929b8dbeab3713f3d0b7840f9786ecc877e0aa6c4935a74a6f211654d6ca5e",
+    "tests/test_retry_cli.py": "cb9b7d6a1772a863f073a7efb977af0197470d3d362fef569b62a053736f1c15",
+    "tests/test_retry_contracts.py": "5e34ab4e1429d76862f82c20b2a3a23144534bd0580f89becd2d4a6f21b34fc5",
+    "tests/test_retry_environment.py": "67fa88b5b4a3590f0e21a8ac1e8a59c2a3e250bc7033e0296e8e5bcd8ddb5adc",
+    "tests/test_retry_identity.py": "b44fbd361bb74a64fea85f4fa91669240866ac779e3c3be2a15ee8d6e44d8d5b",
+    "tests/test_retry_rabbitmq.py": "27317dfe09d2246371685f2232735be1ea3cc052d2a1e90c061cafed5f984ca4",
+    "tests/test_retry_store_deadlines.py": "036508239bb5ed5777ff626a0ddc051533ae46a7e0d573c7a2f0eb3a4fe3c78e",
+    "tests/test_retry_supervisor.py": "8251ebb9234b52c9f3230b5e139dd1238796151a8a0aae98e05e3f7b442f8727",
+    "tests/test_retry_trace_capture.py": "3255a9104171ddf19807b085fb9f78f50e75d462b6314443a8c32d12bcfea4d3",
+    "tests/test_retry_walkthrough_coverage.py": "0021075b51d672807847a4e562be5a3909b3a85f001ab8d3a14a71ab189b5b3f",
+    "tests/test_trace_report.py": "dd6e66b3d215ba0992b60c61776e382d4db7994a377a60926615a7c8c1fe769d",
+    "tools/poc-docs/CONTRACT.md": "eba1b89c371a48aa95b3f0ccf8c052ddfd871f31685c00e4461ae28119530680",
+    "tools/poc-docs/check_walkthroughs.py": "5a1c127e657c6d44176e6aa6d36cca5f7ad4ded58fe106022eeab16624bb5b85",
+    "uv.lock": "85cc2c203e2ce223301436c232bb4828e0b474fb59fac23245a28469deae62ca"
+  },
+  "scoped_reset": {
+    "removed_containers": 2,
+    "removed_networks": 1,
+    "removed_volumes": 2
+  },
+  "source_revision": "b47026e3970ffdc40074c00310d451b15079a17a",
+  "source_working_tree": "clean",
+  "standalone": {
+    "manifest_sha256": "3fa04cd7fa646174b2d00fc9a4cf8ddeec70c7001d68d3231135ee7f5f7d0fb0",
+    "readback_refs": [
+      9,
+      16
+    ],
+    "run_id": "6a83c4d039fa410b8129f2ad5f83aee4",
+    "status": "verified",
+    "trace_sha256": "878ab5014c34313950c96b04228035951d85e0c41aa05b30e3c0a23050d4daac"
+  }
+}

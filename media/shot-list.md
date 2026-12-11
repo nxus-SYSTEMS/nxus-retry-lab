@@ -9,7 +9,7 @@ The [voiceover and captions](script.md) run 3:30. Match each shot to its entry i
 | 01:00–01:36 | `inventory-outcome` | Recorded replay | Compare [inventory after recovery](stills/inventory-after.png) with the checkpoint still. Hold on the two naïve reservation IDs and the single protected ID. Show the recorded ack attempt with broker receipt unknown. |
 | 01:36–02:00 | `scheduling-checkpoint` | Recorded replay | Show [scheduling at the checkpoint](stills/scheduling-before.png). Hold on the appointment ID and four synthetic resource allocations. |
 | 02:00–02:35 | `scheduling-outcome` | Recorded replay | Show [scheduling after recovery](stills/scheduling-after.png). Highlight `resource_conflict` and `booked · replayed` in their separate columns. |
-| 02:35–02:57 | `scheduling-controls` | Recorded replay | Use the [capacity observations](../evidence/scheduling/capacity-verification.json) and the evidence pointers for the capacity and changed-slot tests. Show the two outcomes and committed appointments or allocations. |
+| 02:35–02:57 | `scheduling-controls` | Recorded replay | Use the [source-bound capacity observations](../evidence/qualification/scheduling-controls-a08.json) and the [retained changed-slot case](../evidence/scheduling/capacity-verification.json). Show the two outcomes and committed appointments or allocations. |
 | 02:57–03:30 | `offline-review` | Recorded replay | Show the [clean checkout result](../evidence/qualification/clean-checkout.json) and [incomplete comparison](../evidence/qualification/incomplete/report.md). Hold the missing checkpoint reason and the offline exit code. |
 
 ## Capture a live insert

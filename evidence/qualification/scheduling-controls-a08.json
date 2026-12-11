@@ -1,0 +1,1071 @@
+{
+  "schema_version": 1,
+  "kind": "producer_scene_qualification",
+  "result": "PASS",
+  "task": "T053",
+  "scope": [
+    "FR-011"
+  ],
+  "coverage": "A08 live scheduling run identities and scheduling-control scene ledger pointers",
+  "source_revision": "b47026e3970ffdc40074c00310d451b15079a17a",
+  "clean_checkout": true,
+  "executed_at": "2026-12-11T00:43:34.646669+00:00",
+  "pytest": {
+    "path": "tests/acceptance/test_rabbitmq_scheduling.py",
+    "selection": "test_a08_distinct_bookings_respect_capacity",
+    "passed": 12
+  },
+  "scope_hashes": {
+    ".python-version": "49a506dd32096b010d75205acf3430c9ae6c40351888129499e5a5e487126c93",
+    "compose.yaml": "094c9b0e18555abba2b3e844226fad1cc3613691cef02a5b5de01c0247124d28",
+    "pyproject.toml": "8c5a5c773053f93b46b53d24c4775cf31a59d37e2543d43748c4d2892e01cbd4",
+    "scenarios/scheduling.json": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "specs/001-retry-recovery-lab/spec.md": "4f0f6cd716a378f487d1f41900bb76d7b879ee4ea88f9b1614aa1a5f7939b022",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "e95df7da142cff037477bf1d84542c177dcaf5dff3c36a8bef7ef7dfe095c2dc",
+    "src/retry_lab/contracts.py": "9f2a25018432f6637d577f786a89e5ad066ba5701cf7421a6e64850abf8a684a",
+    "src/retry_lab/environment.py": "f4dba9f008bd449256825674b323f41db08b311fb80db7365275e616a995e7a7",
+    "src/retry_lab/report.py": "8f63139c7e90b92ff5366cce8758f424c3e970f0ccf4efd1d2870a2e5a7eb70c",
+    "src/retry_lab/runner.py": "d1356566c5df0fe2691dc2487c32bd6bcf95c5aae0c6e8e62528ac3d8097a691",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "76a2fdf3649bbb946d2a76193762c301def785b3a42cc85af325b934fb53a393",
+    "src/retry_lab/trace.py": "1fda1b73bd7b5daa52a7fef7d6103c4ef244a0b47f761c7f9a401df0930ac293",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/rabbitmq.py": "abee9e28159fe0f9111cddfc050a040a8f1847c8a3c6079fdb65c53cbff83719",
+    "tests/acceptance/conftest.py": "9dc3279d8817433cbc0687fc4b7b09632c2fb09662ddc74918f5f2d8a43ac103",
+    "tests/acceptance/test_rabbitmq_inventory.py": "d3fa1dfc95ed2e09692aabeed02dea5dbc130a237390c8a6643ce49f62e854be",
+    "tests/acceptance/test_rabbitmq_scheduling.py": "865489d67ad8dbf910a8dddd561ab9c1b562daa75ded8ade987c12c437d5f37c",
+    "uv.lock": "85cc2c203e2ce223301436c232bb4828e0b474fb59fac23245a28469deae62ca"
+  },
+  "capture_hashes": {
+    "a08-naive-adjacent.json": "3e843d1132d5d3bd8094aafd1569f579df2df1472e89bed2bffb69cccbd817b2",
+    "a08-naive-cross_location.json": "063e721d119e31a43787a565d2d859dee2c3dfe49f489167771bf1f7e6904d64",
+    "a08-naive-equipment_id.json": "2b6e21ccc4338cc07947afaeaa35105ba9cc7efb93eedb08498f6d1400e58750",
+    "a08-naive-patient_id.json": "4ba4ed84fd80727d19625aa9494e528cfcc9ddf6780eb46830a50b6e4aeb9e38",
+    "a08-naive-provider_id.json": "15dc46d13cd3e0a6bd28b135ae8723d81c3c206c8c2dd82cbde90a3e2422bdb4",
+    "a08-naive-room_id.json": "9ea519a857b25535cbc87b5710ff2f76d8e7fe7d92cff6d01a3b6debaeff5208",
+    "a08-protected-adjacent.json": "473a58c5bea8835f3a98bd22c7f80456033ce1e83853be73df3f929b0dd0b187",
+    "a08-protected-cross_location.json": "f4c3d3fb49c6df014f04892bbb5cb81ec3ee5a2a0772a7a8197640e8ca5581d7",
+    "a08-protected-equipment_id.json": "e3ef19f8effafca7253ded99298e45f9649ea7027535892ec4cd673125b90e5e",
+    "a08-protected-patient_id.json": "1c4a2dfc6e64965b6b128515923c6e87e566f5003c5a02302c26991a64d6c5aa",
+    "a08-protected-provider_id.json": "133bab9c6b8a75addc2a5fcfec8d6d54a994615033b197679bf93903ffc58811",
+    "a08-protected-room_id.json": "1dc000731dc5c454cb483df50b40c7d8102c739da892f10d29309fb519f352e6"
+  },
+  "cases": {
+    "a08-naive-adjacent": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "appointment_id": "c440098c189f4865b865ecb090d1cc2f",
+          "status": "booked"
+        },
+        {
+          "appointment_id": "b39fed81687d4570a0f403487005ba72",
+          "status": "booked"
+        }
+      ],
+      "run_id": "a19f9cea04584c1a91df42c7a0f45232",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "c440098c189f4865b865ecb090d1cc2f",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "b39fed81687d4570a0f403487005ba72",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          },
+          {
+            "appointment_id": "c440098c189f4865b865ecb090d1cc2f",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "b39fed81687d4570a0f403487005ba72",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          },
+          {
+            "appointment_id": "c440098c189f4865b865ecb090d1cc2f",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "b39fed81687d4570a0f403487005ba72",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          },
+          {
+            "appointment_id": "c440098c189f4865b865ecb090d1cc2f",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "b39fed81687d4570a0f403487005ba72",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "b39fed81687d4570a0f403487005ba72",
+            "location_id": "location-1",
+            "operation_id": "booking-2",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          },
+          {
+            "appointment_id": "c440098c189f4865b865ecb090d1cc2f",
+            "location_id": "location-1",
+            "operation_id": "booking-1",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [],
+        "results": []
+      }
+    },
+    "a08-naive-cross_location": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "appointment_id": "39b1bc9ecf23420995696ba280c12ba2",
+          "status": "booked"
+        },
+        {
+          "status": "resource_conflict"
+        }
+      ],
+      "run_id": "4993676459764941a33de118f2b06059",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "39b1bc9ecf23420995696ba280c12ba2",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "39b1bc9ecf23420995696ba280c12ba2",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "39b1bc9ecf23420995696ba280c12ba2",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "39b1bc9ecf23420995696ba280c12ba2",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "39b1bc9ecf23420995696ba280c12ba2",
+            "location_id": "location-1",
+            "operation_id": "booking-1",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [],
+        "results": []
+      }
+    },
+    "a08-naive-equipment_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "status": "resource_conflict"
+        },
+        {
+          "appointment_id": "785099e612c04bd8af3fb4c90297e1d2",
+          "status": "booked"
+        }
+      ],
+      "run_id": "7cf375a6b7404331af8ecec2b601aa98",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "785099e612c04bd8af3fb4c90297e1d2",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "785099e612c04bd8af3fb4c90297e1d2",
+            "resource_id": "other-patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "785099e612c04bd8af3fb4c90297e1d2",
+            "resource_id": "other-provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "785099e612c04bd8af3fb4c90297e1d2",
+            "resource_id": "other-room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "785099e612c04bd8af3fb4c90297e1d2",
+            "location_id": "other-location-1",
+            "operation_id": "booking-2",
+            "patient_id": "other-patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [],
+        "results": []
+      }
+    },
+    "a08-naive-patient_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "status": "resource_conflict"
+        },
+        {
+          "appointment_id": "0971fcc41d694dff8ce7e8691149f10b",
+          "status": "booked"
+        }
+      ],
+      "run_id": "d925f014b0354ee9b85780bd0781bfa7",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "0971fcc41d694dff8ce7e8691149f10b",
+            "resource_id": "other-equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "0971fcc41d694dff8ce7e8691149f10b",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "0971fcc41d694dff8ce7e8691149f10b",
+            "resource_id": "other-provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "0971fcc41d694dff8ce7e8691149f10b",
+            "resource_id": "other-room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "0971fcc41d694dff8ce7e8691149f10b",
+            "location_id": "other-location-1",
+            "operation_id": "booking-2",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [],
+        "results": []
+      }
+    },
+    "a08-naive-provider_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "appointment_id": "e2e3d55ae1524b79bba352c50ca43058",
+          "status": "booked"
+        },
+        {
+          "status": "resource_conflict"
+        }
+      ],
+      "run_id": "6c453a9760a541388ac62399aa577eae",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "e2e3d55ae1524b79bba352c50ca43058",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "e2e3d55ae1524b79bba352c50ca43058",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "e2e3d55ae1524b79bba352c50ca43058",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "e2e3d55ae1524b79bba352c50ca43058",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "e2e3d55ae1524b79bba352c50ca43058",
+            "location_id": "location-1",
+            "operation_id": "booking-1",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [],
+        "results": []
+      }
+    },
+    "a08-naive-room_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "status": "resource_conflict"
+        },
+        {
+          "appointment_id": "3e5e01e1820c450dbc912196397cc34d",
+          "status": "booked"
+        }
+      ],
+      "run_id": "0393a3fc893f4e309120ba954f71d0f6",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "3e5e01e1820c450dbc912196397cc34d",
+            "resource_id": "other-equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "3e5e01e1820c450dbc912196397cc34d",
+            "resource_id": "other-patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "3e5e01e1820c450dbc912196397cc34d",
+            "resource_id": "other-provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "3e5e01e1820c450dbc912196397cc34d",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "3e5e01e1820c450dbc912196397cc34d",
+            "location_id": "other-location-1",
+            "operation_id": "booking-2",
+            "patient_id": "other-patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [],
+        "results": []
+      }
+    },
+    "a08-protected-adjacent": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "appointment_id": "e9708a915ae341589006ad449b47d3d7",
+          "status": "booked"
+        },
+        {
+          "appointment_id": "f25027ef192d48a797e032997f3b6db9",
+          "status": "booked"
+        }
+      ],
+      "run_id": "2f57689e318240ea8b45ae52a62b0377",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "e9708a915ae341589006ad449b47d3d7",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "f25027ef192d48a797e032997f3b6db9",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          },
+          {
+            "appointment_id": "e9708a915ae341589006ad449b47d3d7",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "f25027ef192d48a797e032997f3b6db9",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          },
+          {
+            "appointment_id": "e9708a915ae341589006ad449b47d3d7",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "f25027ef192d48a797e032997f3b6db9",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          },
+          {
+            "appointment_id": "e9708a915ae341589006ad449b47d3d7",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "f25027ef192d48a797e032997f3b6db9",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "e9708a915ae341589006ad449b47d3d7",
+            "location_id": "location-1",
+            "operation_id": "booking-1",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "f25027ef192d48a797e032997f3b6db9",
+            "location_id": "location-1",
+            "operation_id": "booking-2",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:30:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment"
+          },
+          {
+            "event_id": "event-2",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment",
+            "result": {
+              "appointment_id": "e9708a915ae341589006ad449b47d3d7",
+              "status": "booked"
+            }
+          },
+          {
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment",
+            "result": {
+              "appointment_id": "f25027ef192d48a797e032997f3b6db9",
+              "status": "booked"
+            }
+          }
+        ]
+      }
+    },
+    "a08-protected-cross_location": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "appointment_id": "338002c2ca03428594a421991dce07cb",
+          "status": "booked"
+        },
+        {
+          "status": "resource_conflict"
+        }
+      ],
+      "run_id": "b90fecd383e7477ebe0b298192ebdb4c",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "338002c2ca03428594a421991dce07cb",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "338002c2ca03428594a421991dce07cb",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "338002c2ca03428594a421991dce07cb",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "338002c2ca03428594a421991dce07cb",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "338002c2ca03428594a421991dce07cb",
+            "location_id": "location-1",
+            "operation_id": "booking-1",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment"
+          },
+          {
+            "event_id": "event-2",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment",
+            "result": {
+              "appointment_id": "338002c2ca03428594a421991dce07cb",
+              "status": "booked"
+            }
+          },
+          {
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment",
+            "result": {
+              "status": "resource_conflict"
+            }
+          }
+        ]
+      }
+    },
+    "a08-protected-equipment_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "appointment_id": "63052111898f4a0fa20a6bc82db5b1be",
+          "status": "booked"
+        },
+        {
+          "status": "resource_conflict"
+        }
+      ],
+      "run_id": "cf6b37eb6696403c89b5dea1dd8e0bfc",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "63052111898f4a0fa20a6bc82db5b1be",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "63052111898f4a0fa20a6bc82db5b1be",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "63052111898f4a0fa20a6bc82db5b1be",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "63052111898f4a0fa20a6bc82db5b1be",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "63052111898f4a0fa20a6bc82db5b1be",
+            "location_id": "location-1",
+            "operation_id": "booking-1",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment"
+          },
+          {
+            "event_id": "event-2",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment",
+            "result": {
+              "appointment_id": "63052111898f4a0fa20a6bc82db5b1be",
+              "status": "booked"
+            }
+          },
+          {
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment",
+            "result": {
+              "status": "resource_conflict"
+            }
+          }
+        ]
+      }
+    },
+    "a08-protected-patient_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "appointment_id": "9bada1bd928d4b55a74a701258436321",
+          "status": "booked"
+        },
+        {
+          "status": "resource_conflict"
+        }
+      ],
+      "run_id": "e2b7a2b07c2647589e1a2a6ab45bf35d",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "9bada1bd928d4b55a74a701258436321",
+            "resource_id": "equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "9bada1bd928d4b55a74a701258436321",
+            "resource_id": "patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "9bada1bd928d4b55a74a701258436321",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "9bada1bd928d4b55a74a701258436321",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "9bada1bd928d4b55a74a701258436321",
+            "location_id": "location-1",
+            "operation_id": "booking-1",
+            "patient_id": "patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment"
+          },
+          {
+            "event_id": "event-2",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment",
+            "result": {
+              "appointment_id": "9bada1bd928d4b55a74a701258436321",
+              "status": "booked"
+            }
+          },
+          {
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment",
+            "result": {
+              "status": "resource_conflict"
+            }
+          }
+        ]
+      }
+    },
+    "a08-protected-provider_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "status": "resource_conflict"
+        },
+        {
+          "appointment_id": "380fcb98b1264fca8e348f8a3b18313a",
+          "status": "booked"
+        }
+      ],
+      "run_id": "35e92179cc6b455baf61109a0e5a88de",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "380fcb98b1264fca8e348f8a3b18313a",
+            "resource_id": "other-equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "380fcb98b1264fca8e348f8a3b18313a",
+            "resource_id": "other-patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "380fcb98b1264fca8e348f8a3b18313a",
+            "resource_id": "provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "380fcb98b1264fca8e348f8a3b18313a",
+            "resource_id": "other-room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "380fcb98b1264fca8e348f8a3b18313a",
+            "location_id": "other-location-1",
+            "operation_id": "booking-2",
+            "patient_id": "other-patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment"
+          },
+          {
+            "event_id": "event-2",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment",
+            "result": {
+              "status": "resource_conflict"
+            }
+          },
+          {
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment",
+            "result": {
+              "appointment_id": "380fcb98b1264fca8e348f8a3b18313a",
+              "status": "booked"
+            }
+          }
+        ]
+      }
+    },
+    "a08-protected-room_id": {
+      "gates": [
+        {
+          "event_id": "event-1",
+          "operation_id": "booking-1",
+          "worker_id": "booking-1"
+        },
+        {
+          "event_id": "event-2",
+          "operation_id": "booking-2",
+          "worker_id": "booking-2"
+        }
+      ],
+      "outcomes": [
+        {
+          "status": "resource_conflict"
+        },
+        {
+          "appointment_id": "7ae712bb7dd74b2bb001e5c9580be3dc",
+          "status": "booked"
+        }
+      ],
+      "run_id": "9fd5902aedb9464cb83dacf7ce2fcdbb",
+      "state": {
+        "allocations": [
+          {
+            "appointment_id": "7ae712bb7dd74b2bb001e5c9580be3dc",
+            "resource_id": "other-equipment-1",
+            "resource_kind": "equipment",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "7ae712bb7dd74b2bb001e5c9580be3dc",
+            "resource_id": "other-patient-1",
+            "resource_kind": "patient",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "7ae712bb7dd74b2bb001e5c9580be3dc",
+            "resource_id": "other-provider-1",
+            "resource_kind": "provider",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          },
+          {
+            "appointment_id": "7ae712bb7dd74b2bb001e5c9580be3dc",
+            "resource_id": "room-1",
+            "resource_kind": "room",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "appointments": [
+          {
+            "appointment_id": "7ae712bb7dd74b2bb001e5c9580be3dc",
+            "location_id": "other-location-1",
+            "operation_id": "booking-2",
+            "patient_id": "other-patient-1",
+            "slot_start_utc": "2030-01-15T14:00:00Z"
+          }
+        ],
+        "conflicts": [],
+        "receipts": [
+          {
+            "event_id": "event-1",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment"
+          },
+          {
+            "event_id": "event-2",
+            "logical_consumer_id": "retry-lab",
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment"
+          }
+        ],
+        "results": [
+          {
+            "operation_id": "booking-1",
+            "operation_type": "book_appointment",
+            "result": {
+              "status": "resource_conflict"
+            }
+          },
+          {
+            "operation_id": "booking-2",
+            "operation_type": "book_appointment",
+            "result": {
+              "appointment_id": "7ae712bb7dd74b2bb001e5c9580be3dc",
+              "status": "booked"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "path": "media/scene-evidence.json",
+      "sha256": "481c355bfbdf9365ea9c0455a8facfaaa3b33ea91bf4bb75fbe4dc99dfa23c52"
+    }
+  ]
+}

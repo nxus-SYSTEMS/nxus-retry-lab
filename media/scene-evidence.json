@@ -328,19 +328,21 @@
       "evidence": [
         {
           "scenario": "scheduling",
-          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
-          "artifact": "evidence/scheduling/capacity-verification.json",
+          "source_revision": "b47026e3970ffdc40074c00310d451b15079a17a",
+          "artifact": "evidence/qualification/scheduling-controls-a08.json",
           "case": "a08-protected-patient_id",
           "ledger_query": "/cases/a08-protected-patient_id/state",
-          "outcome_query": "/cases/a08-protected-patient_id/outcomes"
+          "outcome_query": "/cases/a08-protected-patient_id/outcomes",
+          "run_id": "e2b7a2b07c2647589e1a2a6ab45bf35d"
         },
         {
           "scenario": "scheduling",
-          "source_revision": "42ac32f31dd16eca922a5083f90c039b86df95b8",
-          "artifact": "evidence/scheduling/capacity-verification.json",
+          "source_revision": "b47026e3970ffdc40074c00310d451b15079a17a",
+          "artifact": "evidence/qualification/scheduling-controls-a08.json",
           "case": "a08-naive-adjacent",
           "ledger_query": "/cases/a08-naive-adjacent/state",
-          "outcome_query": "/cases/a08-naive-adjacent/outcomes"
+          "outcome_query": "/cases/a08-naive-adjacent/outcomes",
+          "run_id": "a19f9cea04584c1a91df42c7a0f45232"
         },
         {
           "scenario": "scheduling",
