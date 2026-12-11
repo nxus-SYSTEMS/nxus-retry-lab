@@ -92,7 +92,8 @@
         "T023",
         "T027",
         "T028",
-        "T032"
+        "T032",
+        "T051"
       ],
       "capability_ids": [
         "inventory-proof",
@@ -100,7 +101,7 @@
         "owned-lab"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck.json"
+        "evidence/qualification/convergence-runtime.json"
       ]
     },
     {
@@ -115,7 +116,9 @@
         "T021",
         "T022",
         "T024",
-        "T025"
+        "T025",
+        "T050",
+        "T051"
       ],
       "capability_ids": [
         "inventory-proof",
@@ -123,7 +126,7 @@
         "scheduling-proof"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck.json"
+        "evidence/qualification/convergence-runtime.json"
       ]
     },
     {
@@ -145,7 +148,7 @@
         "scheduling-proof"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck.json"
+        "evidence/qualification/convergence-runtime.json"
       ]
     },
     {
@@ -160,7 +163,9 @@
         "T022",
         "T024",
         "T026",
-        "T028"
+        "T028",
+        "T051",
+        "T052"
       ],
       "capability_ids": [
         "inventory-proof",
@@ -168,7 +173,7 @@
         "scheduling-proof"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck.json"
+        "evidence/qualification/convergence-runtime.json"
       ]
     },
     {
@@ -188,7 +193,10 @@
         "T022",
         "T024",
         "T027",
-        "T028"
+        "T028",
+        "T045",
+        "T049",
+        "T052"
       ],
       "capability_ids": [
         "inventory-proof",
@@ -197,7 +205,7 @@
         "owned-lab"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck.json"
+        "evidence/qualification/convergence-runtime.json"
       ]
     },
     {
@@ -207,13 +215,15 @@
         "T010",
         "T012",
         "T014",
-        "T016"
+        "T016",
+        "T049",
+        "T050"
       ],
       "capability_ids": [
         "inventory-proof"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck.json"
+        "evidence/qualification/convergence-runtime.json"
       ]
     },
     {
@@ -224,13 +234,16 @@
         "T025",
         "T026",
         "T027",
-        "T028"
+        "T028",
+        "T049",
+        "T050",
+        "T053"
       ],
       "capability_ids": [
         "scheduling-proof"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck.json"
+        "evidence/qualification/convergence-runtime.json"
       ]
     },
     {
@@ -251,7 +264,11 @@
         "T039",
         "T040",
         "T042",
-        "T043"
+        "T043",
+        "T046",
+        "T047",
+        "T048",
+        "T049"
       ],
       "capability_ids": [
         "inventory-proof",
@@ -260,7 +277,7 @@
         "producer-handoff"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck-evidence.json"
+        "evidence/qualification/convergence-operations.json"
       ]
     },
     {
@@ -280,7 +297,12 @@
         "T034",
         "T038",
         "T042",
-        "T043"
+        "T043",
+        "T046",
+        "T047",
+        "T048",
+        "T049",
+        "T050"
       ],
       "capability_ids": [
         "inventory-proof",
@@ -289,7 +311,7 @@
         "offline-evidence"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck-evidence.json"
+        "evidence/qualification/convergence-operations.json"
       ]
     },
     {
@@ -314,7 +336,10 @@
         "T041",
         "T042",
         "T043",
-        "T044"
+        "T044",
+        "T045",
+        "T046",
+        "T054"
       ],
       "capability_ids": [
         "offline-evidence",
@@ -322,7 +347,7 @@
         "producer-handoff"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck-evidence.json"
+        "evidence/qualification/convergence-operations.json"
       ]
     },
     {
@@ -335,13 +360,14 @@
         "T040",
         "T042",
         "T043",
-        "T044"
+        "T044",
+        "T053"
       ],
       "capability_ids": [
         "producer-handoff"
       ],
       "evidence_refs": [
-        "evidence/qualification/flight-deck-producer.json"
+        "evidence/qualification/convergence-producer.json"
       ]
     }
   ],

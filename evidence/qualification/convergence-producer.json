@@ -1,0 +1,47 @@
+{
+  "artifacts": [
+    {
+      "path": "evidence/qualification/scheduling-controls-a08.json",
+      "sha256": "39af8877d3511e87bb832463f5fb22f380a3680cae5c5d6ed3e50885e3771259"
+    },
+    {
+      "path": "media/scene-evidence.json",
+      "sha256": "481c355bfbdf9365ea9c0455a8facfaaa3b33ea91bf4bb75fbe4dc99dfa23c52"
+    },
+    {
+      "path": "media/script.md",
+      "sha256": "a96e0321716a40da354048ef63cbbb2c8dfe90124e90dbb26d69c2a0a0a12436"
+    },
+    {
+      "path": "media/captions.vtt",
+      "sha256": "6e8926c643b3c88e500143088074c79c31b68d5d5efab469f8740cb962589832"
+    },
+    {
+      "path": "media/shot-list.md",
+      "sha256": "d76738be61f8e52045a1f9c7d50e1b84710a65a2fb4fe6036039074c290ef0af"
+    }
+  ],
+  "executed_at": "2026-12-11T00:45:29.387619+00:00",
+  "kind": "qualification",
+  "result": "PASS",
+  "schema_version": 1,
+  "scope": [
+    "FR-011"
+  ],
+  "scope_hashes": {
+    "docs/demo-runbook.md": "fb5fde4cb7654d59985dcaa9b524e895144447fac25217a8e44ee790b0603ad8",
+    "docs/internal/video-notes.md": "da815652adc5528eb9b8be32cc9f5dde5c3d2ff9a0fb45600aecd98af893bf2d",
+    "media/architecture.md": "75e90f92cd457674ce0fddfb1ab14fc32daebf011b6e88a3999da9271726202c",
+    "media/architecture.svg": "89044c75cf703f0ab967fe3eb15d24197b6e7f7a6c4049cc6aa8e9557e86f87e",
+    "media/captions.vtt": "6e8926c643b3c88e500143088074c79c31b68d5d5efab469f8740cb962589832",
+    "media/observed-timeline.md": "3a15f24ce03a521e9677393c9ef7ba0155eb132612d84969b71f2beed0b0a67c",
+    "media/scene-evidence.json": "481c355bfbdf9365ea9c0455a8facfaaa3b33ea91bf4bb75fbe4dc99dfa23c52",
+    "media/script.md": "a96e0321716a40da354048ef63cbbb2c8dfe90124e90dbb26d69c2a0a0a12436",
+    "media/shot-list.md": "d76738be61f8e52045a1f9c7d50e1b84710a65a2fb4fe6036039074c290ef0af",
+    "media/stills/inventory-after.png": "0c4a7c65c79ccd8d0bf87d4108a272d80ba59af84cb90c5e27759779c408a28d",
+    "media/stills/inventory-before.png": "40251c8af3cd6912d7da7318165e5bffc50a760940f81ddb0a766877607b4507",
+    "media/stills/scheduling-after.png": "133d2e693310a6c120675d40b5d3447787c47fff56e2d99115c08539af36ed6e",
+    "media/stills/scheduling-before.png": "afebd550cace3d9f3b65b783356e815065ebe7061d20d7f36cba7c9852fa2251"
+  },
+  "source_revision": "e45146c18dab1590aea3b916efa493af18c45f7c"
+}
