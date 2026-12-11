@@ -70,3 +70,79 @@ def test_successful_start_returns_structured_status(monkeypatch, capsys):
     assert result["status"] == "ready" and result["project"] == "proof"
     assert "127.0.0.1:56729" in result["summary"]
     assert "private-broker" not in stdout and "private-database" not in stdout
+
+
+def test_readiness_timeout_exports_an_offline_comparison(tmp_path, monkeypatch, capsys):
+    import json
+    from retry_lab import __main__ as cli
+    from retry_lab import runner
+    from retry_lab.environment import EnvironmentTimeout
+
+    def unavailable(self, project):
+        observed = capsys.readouterr()
+        assert "Comparing two runs" in observed.err
+        raise EnvironmentTimeout(
+            "Local service readiness deadline expired. Check Docker and reset this exact project if needed."
+        )
+
+    monkeypatch.setattr(runner.LabEnvironment, "get", unavailable)
+    out = tmp_path / "comparison"
+    args = ["compare", "--project", "owned-lab", "--scenario", "inventory", "--output", str(out)]
+    assert cli.main(args) == 2
+    observed = json.loads(capsys.readouterr().out)
+    assert observed["status"] == "incomplete" and not observed["legs"]
+    assert observed["incomplete_phase"] == "service_readiness"
+    assert (out / "comparison.json").is_file() and (out / "report.md").is_file()
+    assert cli.main(["report", "--input", str(out)]) == 2
+    replay = json.loads(capsys.readouterr().out)
+    assert replay["incomplete_phase"] == "service_readiness"
+    assert any("service readiness deadline" in reason for reason in replay["reasons"])
+
+
+def test_ownership_failure_still_exits_one(tmp_path, monkeypatch, capsys):
+    from retry_lab import __main__ as cli
+    from retry_lab import runner
+    from retry_lab.environment import EnvironmentError
+
+    def not_owned(self, project):
+        raise EnvironmentError("Project ownership could not be confirmed.")
+
+    monkeypatch.setattr(runner.LabEnvironment, "get", not_owned)
+    out = tmp_path / "comparison"
+    args = ["compare", "--project", "foreign", "--scenario", "inventory", "--output", str(out)]
+    assert cli.main(args) == 1
+    assert "ownership" in capsys.readouterr().err
+    assert not (out / "comparison.json").exists()
+
+
+@pytest.mark.parametrize("command", ["run", "compare"])
+def test_first_progress_is_flushed_before_a_timeout(tmp_path, monkeypatch, capsys, command):
+    import sys
+    from retry_lab import __main__ as cli
+    from retry_lab.environment import EnvironmentTimeout
+
+    progress = []
+    original = sys.stderr
+
+    class Stderr:
+        def write(self, text):
+            original.write(text)
+
+        def flush(self):
+            progress.append("flushed")
+            original.flush()
+
+    def waits(*args, **kwargs):
+        assert progress == ["flushed"]
+        raise EnvironmentTimeout("Local service readiness deadline expired.")
+
+    entry = "run_to_output" if command == "run" else "run_comparison"
+    monkeypatch.setattr(cli, entry, waits)
+    args = [command, "--project", "owned-lab", "--scenario", "inventory",
+            "--output", str(tmp_path / "fresh")]
+    if command == "run":
+        args += ["--mode", "protected"]
+    with monkeypatch.context() as context:
+        context.setattr(sys, "stderr", Stderr())
+        assert cli.main(args) == 2
+    assert "deadline expired" in capsys.readouterr().err

@@ -3,26 +3,41 @@
 from collections.abc import Callable, Mapping
 from hashlib import sha256
 import json
+from time import monotonic
 from typing import cast
 from uuid import uuid4
 
 import psycopg
-from psycopg.errors import UniqueViolation
+from psycopg import generators, waiting
+from psycopg.conninfo import make_conninfo
+from psycopg.errors import UniqueViolation, _WaitTimeout
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .contracts import ContractError, Disposition, Envelope, JSONValue, Outcome, ProtectionMode
-from .scenarios import inventory
 
 
 _CONSUMER_ID = "retry-lab"
+_SQL_LIMIT = 5.0
 _BOOKING_RESOURCES = ("equipment", "patient", "provider", "room")
 _SCHEMA = """
 CREATE SCHEMA IF NOT EXISTS retry_lab;
 CREATE TABLE IF NOT EXISTS retry_lab.runs (
     run_id text PRIMARY KEY,
-    scenario text NOT NULL
+    scenario text NOT NULL,
+    mode text NOT NULL CHECK (mode IN ('naive', 'protected'))
 );
+-- Runs from older lab versions remain inspectable without assuming their original mode.
+DO $mode_migration$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_attribute
+        WHERE attrelid = 'retry_lab.runs'::regclass AND attname = 'mode' AND NOT attisdropped
+    ) THEN
+        ALTER TABLE retry_lab.runs ADD COLUMN mode text CHECK (mode IN ('naive', 'protected'));
+    END IF;
+END;
+$mode_migration$;
 CREATE TABLE IF NOT EXISTS retry_lab.stock (
     run_id text REFERENCES retry_lab.runs,
     item_id text,
@@ -99,6 +114,37 @@ class _IdentityConflict(Exception):
         self.accepted_operation = accepted_operation
 
 
+def _sql_deadline(deadline: float | None, timeout: float = _SQL_LIMIT) -> float:
+    limit = monotonic() + min(timeout, _SQL_LIMIT)
+    return limit if deadline is None else min(limit, deadline)
+
+
+def _remaining(deadline: float, operation: str) -> float:
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise TimeoutError(f"PostgreSQL {operation} deadline expired.")
+    return remaining
+
+
+class _DeadlineConnection(psycopg.Connection):
+    """Use the remaining deadline for every libpq wait, including commit."""
+
+    def __init__(self, pgconn, deadline: float | None):
+        super().__init__(pgconn, row_factory=dict_row)
+        self._deadline = deadline
+
+    def wait(self, gen, interval: float = 0.1, timeout: float | None = None):
+        limit = _sql_deadline(self._deadline, _SQL_LIMIT if timeout is None else timeout)
+        try:
+            result = super().wait(gen, interval=interval, timeout=_remaining(limit, "query"))
+            _remaining(limit, "query")
+            return result
+        except (_WaitTimeout, TimeoutError):
+            # A timed-out wait can leave libpq mid-command. Do not block on rollback.
+            self.close()
+            raise TimeoutError("PostgreSQL query deadline expired.") from None
+
+
 class Store:
     """Scope each run to its own rows in the owned database."""
 
@@ -112,7 +158,36 @@ class Store:
             options="-c lock_timeout=5000 -c statement_timeout=10000",
         )
 
-    def initialize(self, run_id: str, scenario: str, seed: Mapping[str, JSONValue]) -> None:
+    def _connect_with_deadline(self, deadline: float | None) -> _DeadlineConnection:
+        limit = _sql_deadline(deadline)
+        _remaining(limit, "connection")
+        conninfo = make_conninfo(self._dsn, options="-c lock_timeout=5000 -c statement_timeout=10000")
+        # Integer connect_timeout cannot represent the supervisor's fractional remainder.
+        try:
+            pgconn = waiting.wait_conn(
+                generators.connect(conninfo), interval=0.1, timeout=_remaining(limit, "connection"),
+            )
+        except _WaitTimeout:
+            raise TimeoutError("PostgreSQL connection deadline expired.") from None
+        try:
+            _remaining(limit, "connection")
+            connection = _DeadlineConnection(pgconn, deadline)
+            connection.autocommit = True
+            return connection
+        except BaseException:
+            pgconn.finish()
+            raise
+
+    def initialize(
+        self,
+        run_id: str,
+        scenario: str,
+        seed: Mapping[str, JSONValue],
+        *,
+        mode: ProtectionMode,
+        deadline: float | None = None,
+    ) -> None:
+        mode = ProtectionMode(mode)
         if not isinstance(seed, Mapping):
             raise ContractError("store seed must be an object")
         if scenario == "inventory":
@@ -127,11 +202,14 @@ class Store:
                 raise ContractError("scheduling starts with an empty seed")
         else:
             raise ContractError("unsupported store scenario")
-        with self._connect() as connection, connection.transaction():
+        with self._connect_with_deadline(deadline) as connection, connection.transaction():
             # IF NOT EXISTS alone does not arbitrate concurrent first-time schema creation.
             connection.execute("SELECT pg_advisory_xact_lock(hashtext('retry_lab.schema'))")
             connection.execute(_SCHEMA + _CONFLICT_SCHEMA)
-            connection.execute("INSERT INTO retry_lab.runs VALUES (%s, %s)", (run_id, scenario))
+            connection.execute(
+                "INSERT INTO retry_lab.runs (run_id, scenario, mode) VALUES (%s, %s, %s)",
+                (run_id, scenario, mode.value),
+            )
             if scenario == "inventory":
                 connection.execute(
                     "INSERT INTO retry_lab.stock VALUES (%s, %s, %s)", (run_id, item_id, stock)
@@ -144,16 +222,13 @@ class Store:
         *,
         before_commit: Callable[[], None] | None = None,
     ) -> Outcome:
-        if envelope.scenario == "inventory":
-            inventory.validate(envelope)
-        # Scheduling validation also normalizes the UTC slot in the operation projection.
         semantics = envelope.operation_semantics()
         mode = ProtectionMode(mode)
         with self._connect() as connection:
             try:
                 with connection.transaction():
                     connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
-                    self._require_run(connection, envelope.run_id, envelope.scenario)
+                    self._require_run(connection, envelope.run_id, envelope.scenario, mode=mode)
                     if mode == ProtectionMode.PROTECTED:
                         outcome = self._apply_protected(connection, envelope, semantics)
                     else:
@@ -167,11 +242,22 @@ class Store:
         return outcome
 
     @staticmethod
-    def _require_run(connection: psycopg.Connection, run_id: str, scenario: str) -> None:
-        if connection.execute(
-            "SELECT 1 FROM retry_lab.runs WHERE run_id = %s AND scenario = %s", (run_id, scenario)
-        ).fetchone() is None:
+    def _require_run(
+        connection: psycopg.Connection, run_id: str, scenario: str, *, mode: ProtectionMode | None = None,
+    ) -> None:
+        # The row projection also reads a pre-migration table where mode is absent.
+        run = connection.execute(
+            """SELECT to_jsonb(stored)->>'mode' AS mode FROM retry_lab.runs AS stored
+                WHERE run_id = %s AND scenario = %s""",
+            (run_id, scenario),
+        ).fetchone()
+        if run is None:
             raise ContractError("store run does not belong to the scenario")
+        if mode is not None:
+            if run["mode"] is None:
+                raise ContractError("store run has no protection mode binding. Create a fresh run.")
+            if run["mode"] != mode.value:
+                raise ContractError("store run does not belong to the requested protection mode")
 
     def _apply_business(
         self, connection: psycopg.Connection, envelope: Envelope, semantics: Mapping[str, JSONValue]
@@ -327,11 +413,13 @@ class Store:
             Disposition.TERMINAL_REJECT,
         )
 
-    def readback(self, run_id: str, scenario: str) -> dict[str, JSONValue]:
+    def readback(
+        self, run_id: str, scenario: str, *, deadline: float | None = None,
+    ) -> dict[str, JSONValue]:
         if scenario not in {"inventory", "scheduling"}:
             raise ContractError("unsupported store scenario")
         # One independent, read-only snapshot keeps counts and records in the same committed view.
-        with self._connect() as connection, connection.transaction():
+        with self._connect_with_deadline(deadline) as connection, connection.transaction():
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             self._require_run(connection, run_id, scenario)
             if scenario == "inventory":

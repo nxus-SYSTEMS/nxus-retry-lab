@@ -51,6 +51,20 @@ uv run --locked retry-lab start --project "$LAB_PROJECT"
 
 Continue when start reports the project as `ready` and displays two resolved loopback endpoints. It generates private, disposable credentials for this project. Keep its ignored ownership configuration in place until reset completes.
 
+### Run one leg
+
+After start reports `ready`, run the protected inventory leg with the named post-commit, pre-acknowledgment checkpoint. Use a fresh child path under the existing output parent outside the checkout.
+
+```sh
+uv run --locked retry-lab run --project "$LAB_PROJECT" --scenario inventory   --mode protected --fault postcommit-preack --output "$REVIEW_OUT/inventory-protected-leg"
+```
+
+The standalone output directory contains `protected.jsonl`, the ordered trace with the checkpoint and readbacks, and `protected.manifest.json`, which records the run ID, result, readback references, and trace SHA-256. Review those two files directly. Use a matched `compare` directory as input to the offline `report` command.
+
+If you ran only this leg, proceed to [scoped reset](#reset-the-owned-project). The two files remain available for review after reset.
+
+### Run both matched comparisons
+
 ```sh
 uv run --locked retry-lab compare --project "$LAB_PROJECT" --scenario inventory \
   --output "$REVIEW_OUT/inventory"
@@ -76,7 +90,11 @@ RETRY_LAB_EVIDENCE_DIR="$REVIEW_OUT/incomplete" \
   uv run --locked pytest tests/acceptance/test_rabbitmq_evidence.py -q -k test_incomplete_live_run
 ```
 
-Keep the partial comparison even if the test fails. Once the runs finish, reset the successful-run project by typing its exact name in both arguments. Review the printed project and the list of containers, network, and volumes. The ownership check limits removal to that project and the exports remain under `$REVIEW_OUT`.
+Keep the partial comparison even if the test fails.
+
+### Reset the owned project
+
+Once the runs finish, reset the project from that worktree by passing its exact name in both arguments. Review the printed project and the list of containers, network, and volumes. The ownership check limits removal to that project and the exports remain under `$REVIEW_OUT`.
 
 ```sh
 uv run --locked retry-lab reset --project "$LAB_PROJECT" --confirm "$LAB_PROJECT"

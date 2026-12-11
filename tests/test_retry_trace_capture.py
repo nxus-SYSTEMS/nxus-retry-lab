@@ -40,7 +40,7 @@ def test_ambient_git_variables_cannot_change_source_identity(tmp_path, monkeypat
 def test_comparison_cannot_pass_with_mismatched_fixtures(tmp_path):
     reports = [make_report(ProtectionMode.NAIVE), make_report(ProtectionMode.PROTECTED, digest="b" * 64)]
     result = write_comparison(tmp_path, "inventory", "comparison", reports)
-    assert result["status"] == "failed"
+    assert result["status"] == "incomplete"
     assert any("fixture" in reason.lower() for reason in result["reasons"])
 
 

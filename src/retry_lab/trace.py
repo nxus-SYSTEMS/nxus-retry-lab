@@ -126,12 +126,14 @@ def write_run(root: Path, report: RunReport) -> dict:
 
 
 def write_comparison(
-    root: Path, scenario: str, comparison_id: str, reports: list[RunReport],
+    root: Path, scenario: str, comparison_id: str, reports: list[RunReport], *,
+    incomplete_phase: str | None = None, initial_reason: str | None = None,
 ) -> dict:
     legs = {report.spec.mode.value: write_run(root, report) for report in reports}
     statuses = {report.status.value for report in reports}
     missing = sorted({"naive", "protected"} - legs.keys())
-    reasons = [report.reason for report in reports if report.reason]
+    reasons = [initial_reason] if initial_reason else []
+    reasons.extend(report.reason for report in reports if report.reason)
     starts = [report.observations[0]["details"] if report.observations else {} for report in reports]
     run_ids = {report.spec.run_id for report in reports}
     paired = (
@@ -141,19 +143,21 @@ def write_comparison(
         and all(row.get("namespace") == report.spec.run_id
                 for row, report in zip(starts, reports))
         and all(starts[0].get(key) and starts[0].get(key) == starts[1].get(key)
-                for key in ("fixture_sha256", "fault"))
+                for key in ("fixture_sha256", "fault", "source", "dependencies", "images", "deadlines_seconds"))
     )
     if missing or "incomplete" in statuses:
         status = "incomplete"
     elif not paired:
-        status = "failed"
-        reasons.append("Comparison identities, fixture or fault schedule do not match.")
+        status = "incomplete"
+        reasons.append("Comparison identities, fixture or required execution context do not match.")
     else:
         status = "failed" if "failed" in statuses else "verified"
     if missing:
         reasons.append("Absent comparison legs: " + ", ".join(missing) + ".")
-    diagnostic = any(row.get("source", {}).get("working_tree") != "clean" for row in starts)
+    diagnostic = not starts or any(row.get("source", {}).get("working_tree") != "clean" for row in starts)
     lines = ["# Retry lab comparison", "", f"Scenario: {scenario}", f"Run status: {status}", ""]
+    if incomplete_phase:
+        lines.extend((f"Incomplete phase: {incomplete_phase}", ""))
     if scenario == "inventory":
         lines.extend(("Expected from fixture: stock 8 and two naïve reservations, "
                       "stock 9 and one protected reservation with the original ID.", ""))
@@ -185,5 +189,7 @@ def write_comparison(
         "status": status, "reasons": reasons, "legs": legs, "report": report_ref,
         "source_scope": "diagnostic" if diagnostic else "committed",
     }
+    if incomplete_phase:
+        index["incomplete_phase"] = incomplete_phase
     _artifact(root, "comparison.json", _json_bytes(index))
     return index

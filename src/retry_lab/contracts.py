@@ -162,6 +162,9 @@ class Envelope:
 
             payload = scheduling.validate(self)
         else:
+            from .scenarios import inventory
+
+            inventory.validate(self)
             payload = _wire_value(self.payload)
         return {
             "operation_type": self.operation_type,

@@ -2,6 +2,7 @@
 import hashlib
 import importlib
 import json
+import signal
 from pathlib import Path
 
 import pytest
@@ -85,7 +86,7 @@ def test_apply_delivery_reuses_its_durable_result(lab):
     envelope = Envelope(run_id, "inventory", "event", "intent",
                         "reserve_inventory", {"item_id": "stock", "quantity": 1})
     store = store_module.Store(lab.db_dsn)
-    store.initialize(run_id, "inventory", {"item_id": "stock", "stock": 10})
+    store.initialize(run_id, "inventory", {"item_id": "stock", "stock": 10}, mode=ProtectionMode.PROTECTED)
     first = store.apply_delivery(envelope, ProtectionMode.PROTECTED)
     replay = store.apply_delivery(envelope, ProtectionMode.PROTECTED)
     assert first.result == replay.result
@@ -93,6 +94,25 @@ def test_apply_delivery_reuses_its_durable_result(lab):
     state = store.readback(run_id, "inventory")
     assert state["stock"] == 9
     assert len(state["reservations"]) == len(state["results"]) == len(state["receipts"]) == 1
+
+@pytest.mark.parametrize("mode", list(ProtectionMode))
+@pytest.mark.parametrize("quantity", [0, 1.25])
+def test_invalid_inventory_delivery_leaves_the_seed_unchanged(lab, mode, quantity):
+    from uuid import uuid4
+    from retry_lab.store import Store
+
+    store = Store(lab.db_dsn)
+    run_id = uuid4().hex
+    store.initialize(run_id, "inventory", {"item_id": "stock", "stock": 10}, mode=mode)
+    before = store.readback(run_id, "inventory")
+    envelope = Envelope(run_id, "inventory", "event", "intent", "reserve_inventory",
+                        {"item_id": "stock", "quantity": quantity})
+    with pytest.raises(ContractError, match="positive integer"):
+        store.apply_delivery(envelope, mode)
+    assert store.readback(run_id, "inventory") == before
+    assert before["stock"] == 10
+    assert not any(before[key] for key in ("reservations", "receipts", "results", "conflicts"))
+
 
 def _record(case, facts):
     import os
@@ -122,7 +142,8 @@ class _InventoryHarness:
         self.workers = []
 
     def seed(self):
-        self.store.initialize(self.spec.run_id, "inventory", {"item_id": "stock", "stock": 10})
+        self.store.initialize(self.spec.run_id, "inventory", {"item_id": "stock", "stock": 10},
+                              mode=self.spec.mode)
 
     def publish(self, event, operation, quantity=1):
         import asyncio
@@ -230,15 +251,23 @@ def test_a05_rollback_is_seen_after_exit_before_restart(lab):
     events = report.observations
     checkpoint, = [row for row in events if row["event_type"] == "checkpoint_observed"]
     assert checkpoint["details"]["preceding"] == "writes_staged"
-    before, after = [row["details"] for row in events if row["event_type"] == "readback_observed"]
-    assert before["phase"] == "after_exit_before_restart"
-    assert before["state"]["stock"] == 10
-    assert not any(before["state"][key] for key in ("receipts", "results", "reservations"))
-    assert after["state"]["stock"] == 9
-    assert all(len(after["state"][key]) == 1 for key in ("receipts", "results", "reservations"))
+    before, after = [row for row in events if row["event_type"] == "readback_observed"]
+    assert before["details"]["phase"] == "after_exit_before_restart"
+    [forced] = [row for row in events if row["event_type"] == "worker_exited" and row["details"]["forced"]]
+    [replacement] = [row for row in events if row["event_type"] == "worker_ready"
+                     and row["details"]["worker_id"] != forced["details"]["worker_id"]]
+    assert forced["details"]["exit_code"] == -signal.SIGKILL
+    assert checkpoint["seq"] < forced["seq"] < before["seq"] < replacement["seq"]
+    before_state, after_state = before["details"]["state"], after["details"]["state"]
+    assert before_state["stock"] == 10
+    assert not any(before_state[key] for key in ("receipts", "results", "reservations"))
+    assert after_state["stock"] == 9
+    assert all(len(after_state[key]) == 1 for key in ("receipts", "results", "reservations"))
     delivered = [row for row in events if row["event_type"] == "delivery_received"]
     assert len(delivered) == 2 and delivered[1]["details"]["redelivered"]
-    assert delivered[0]["details"]["body_sha256"] == delivered[1]["details"]["body_sha256"]
+    assert delivered[1]["details"]["worker_id"] == replacement["details"]["worker_id"]
+    for field in ("event_id", "operation_id", "body_sha256"):
+        assert delivered[0]["details"][field] == delivered[1]["details"][field]
     assert sum(row["event_type"] == "publish_attempted" for row in events) == 1
     _record("a05", {"observations": list(events)})
 

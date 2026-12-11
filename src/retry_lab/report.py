@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 from hashlib import sha256
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import re
@@ -16,6 +17,22 @@ _STATUSES = ("verified", "failed", "incomplete")
 _HASH = re.compile(r"[a-f0-9]{64}")
 _REVISION = re.compile(r"[a-f0-9]{40}|[a-f0-9]{64}")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+_PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+_VERSION = re.compile(r"[0-9][0-9A-Za-z.!+_-]{0,79}")
+_IMAGE_ID = re.compile(r"sha256:[a-f0-9]{64}")
+_IMAGE_PLATFORM = re.compile(r"[a-z0-9]+/[a-z0-9_]+")
+_DEADLINES = {"run", "publish", "worker_ready", "checkpoint", "redelivery", "worker_exit"}
+_EXTRA_DEADLINES = {"initialize", "sql", "cleanup"}
+_CHECKPOINT_TIMEOUT = "Timed out awaiting checkpoint_observed."
+_INSPECT_FIRST = "Inspect the retained evidence before retrying."
+_CHECKPOINT_REASONS = (_CHECKPOINT_TIMEOUT, f"{_CHECKPOINT_TIMEOUT} {_INSPECT_FIRST}")
+_DEADLINE_PHASES = {
+    "initialize", "publish", "worker_ready", "delivery_received", "commit_observed",
+    "delivery_result", "checkpoint_observed", "at_checkpoint", "after_exit_before_restart",
+    "worker_exit", "redelivery", "ack_attempted", "after_recovery", "verification",
+}
+_READINESS_TIMEOUT = "Local service readiness deadline expired. Check Docker and reset this exact project if needed."
 _SCENARIOS = {
     "inventory": ("reserve_inventory", "reservation_id", "reserved"),
     "scheduling": ("book_appointment", "appointment_id", "booked"),
@@ -113,6 +130,57 @@ def _timestamp(value) -> bool:
         return False
 
 
+def _has_keys(value, keys: set[str]) -> bool:
+    return isinstance(value, dict) and value.keys() == keys
+
+
+def _valid_image(service: str, image) -> bool:
+    if not _has_keys(image, {"reference", "image_id", "platform"}):
+        return False
+    reference = re.compile(rf"docker\.io/library/{service}:[0-9A-Za-z_][0-9A-Za-z._-]{{0,127}}@sha256:[a-f0-9]{{64}}")
+    return (_matches(reference, image["reference"]) and _matches(_IMAGE_ID, image["image_id"])
+            and _matches(_IMAGE_PLATFORM, image["platform"]))
+
+
+def _validate_start(start: dict, manifest: dict) -> None:
+    invocation = start.get("invocation")
+    _require(_has_keys(invocation, {"command", "arguments"}) and invocation["command"] == "retry-lab compare",
+             "A sanitized comparison invocation is missing.")
+    arguments = invocation["arguments"]
+    _require(_has_keys(arguments, {"project", "scenario", "mode", "output"})
+             and _matches(_PROJECT, arguments["project"])
+             and arguments["output"] == "<fresh-output>"
+             and _same_fields({"scenario": manifest["scenario"], "mode": manifest["mode"]}, arguments),
+             "The sanitized comparison arguments are invalid.")
+
+    source = start.get("source")
+    _require(_has_keys(source, {"revision", "working_tree"}), "The source revision and working-tree state are missing.")
+    state, revision = source["working_tree"], source["revision"]
+    _require((state == "unknown" and revision is None)
+             or (state in ("clean", "dirty") and _matches(_REVISION, revision)),
+             "The source revision and working-tree state are invalid.")
+
+    dependencies = start.get("dependencies")
+    _require(_has_keys(dependencies, {"python", "interpreter", "platform", "architecture", "packages", "uv_lock_sha256"})
+             and _matches(_VERSION, dependencies["python"])
+             and all(_matches(_NAME, dependencies[name]) for name in ("interpreter", "platform", "architecture"))
+             and _matches(_HASH, dependencies["uv_lock_sha256"])
+             and _has_keys(dependencies["packages"], {"aio-pika", "aiormq", "psycopg"})
+             and all(_matches(_VERSION, version) for version in dependencies["packages"].values()),
+             "The Python platform, dependency versions or lock digest are missing or invalid.")
+
+    images = start.get("images")
+    _require(_has_keys(images, {"postgres", "rabbitmq"})
+             and all(_valid_image(service, image) for service, image in images.items()),
+             "The verified service image tags, digests or platforms are missing or invalid.")
+
+    deadlines = start.get("deadlines_seconds")
+    _require(isinstance(deadlines, dict) and _DEADLINES <= deadlines.keys() <= _DEADLINES | _EXTRA_DEADLINES
+             and all(type(seconds) in (int, float) and isfinite(seconds) and seconds > 0
+                     for seconds in deadlines.values()),
+             "The recorded phase deadlines are missing or invalid.")
+
+
 def _load_trace(index: dict, leg: dict, mode: str, root: Path) -> tuple[dict, list[dict]]:
     manifest = _object(_artifact(root, leg.get("manifest"), "run manifest"))
     _require(_matches(_ID, manifest.get("run_id")), "The run ID is missing or invalid.")
@@ -145,6 +213,11 @@ def _load_trace(index: dict, leg: dict, mode: str, root: Path) -> tuple[dict, li
     _require(manifest.get("started") == start and start.get("namespace") == manifest["run_id"]
              and start.get("fault") == "postcommit-preack" and _matches(_HASH, start.get("fixture_sha256")),
              "The run identity, fixture digest or failure window is inconsistent.")
+    _validate_start(start, manifest)
+    refs = manifest.get("readback_refs")
+    _require(isinstance(refs, list) and all(type(ref) is int for ref in refs)
+             and refs == [row["seq"] for row in rows if row["event_type"] == "readback_observed"],
+             "The manifest does not cite the recorded readback observations.")
     _require(finish.get("status") in _STATUSES
              and finish["status"] == leg.get("status") == manifest.get("status")
              and finish.get("reason") == leg.get("reason") == manifest.get("reason"),
@@ -152,16 +225,81 @@ def _load_trace(index: dict, leg: dict, mode: str, root: Path) -> tuple[dict, li
     return manifest, rows
 
 
-def _causal_evidence(rows: list[dict], manifest: dict) -> tuple[dict, list[dict], list[dict]]:
+def _publish_identity(attempt: dict, confirm: dict, run_id: str) -> dict:
+    _require(attempt.keys() == {"event_id", "operation_id", "attempt_id", "destination"}
+             and all(_matches(_ID, attempt.get(key)) for key in ("event_id", "operation_id", "attempt_id"))
+             and attempt["destination"] == f"retry-lab-{run_id}"
+             and confirm == {**attempt, "status": "confirmed"},
+             "The routed confirmation does not match the only publisher attempt.")
+    return {key: attempt[key] for key in ("event_id", "operation_id")}
+
+
+def _observation_gaps(rows: list[dict]) -> list[str]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        kind = row["event_type"]
+        counts[kind] = counts.get(kind, 0) + 1
+    return [f"Missing {count - counts.get(kind, 0)} {kind} observation(s)."
+            for kind, count in _REQUIRED_EVENTS if counts.get(kind, 0) < count]
+
+
+def _checkpoint_timeout_reason(manifest: dict, rows: list[dict]) -> str | None:
+    reason = manifest.get("reason")
+    if reason not in _CHECKPOINT_REASONS:
+        return None
+
+    # The legacy A10 trace recorded the primary failure as its finish reason.
+    # The retained prefix and forced exit corroborate an unwitnessed checkpoint.
+    prefix = ("run_started", "publish_attempted", "publish_confirmed", "worker_ready",
+              "delivery_received", "commit_observed", "delivery_result", "worker_exited", "run_finished")
+    if tuple(row["event_type"] for row in rows) != prefix:
+        return None
+    _, attempt, confirm, ready, delivery, commit, result, exited, _ = (row["details"] for row in rows)
+    event = _publish_identity(attempt, confirm, manifest["run_id"])
+    worker = ready.get("worker_id")
+    observed = (
+        _matches(_ID, worker)
+        and all(_same_fields({**event, "worker_id": worker}, row) for row in (delivery, commit, result))
+        and delivery.get("redelivered") is False and _matches(_HASH, delivery.get("body_sha256"))
+        and type(delivery.get("channel_tag")) is int and delivery["channel_tag"] > 0
+        and commit.get("boundary") == "outer_transaction"
+        and isinstance(result.get("result"), dict) and isinstance(result.get("disposition"), str)
+        and exited.get("worker_id") == worker and exited.get("forced") is True
+        and type(exited.get("exit_code")) is int and exited["exit_code"] == -9
+    )
+    return reason if observed else None
+
+
+def _recorded_deadline(manifest: dict, rows: list[dict]) -> tuple[str, str] | None:
+    # The finish has already been tied to the manifest and hashed trace.
+    phase = rows[-1]["details"].get("phase")
+    if not isinstance(phase, str) or phase not in _DEADLINE_PHASES or phase == "checkpoint_observed":
+        return None
+    reason = manifest["reason"]
+    event = "delivery_received" if phase == "redelivery" else phase
+    if reason in (f"Deadline expired during {phase}. {_INSPECT_FIRST}",
+                  f"Timed out awaiting {event}. {_INSPECT_FIRST}"):
+        return phase, reason
+    if phase == "worker_exit" and reason == f"Worker exit could not be confirmed before the deadline. {_INSPECT_FIRST}":
+        return phase, reason
+    return None
+
+
+def _causal_evidence(rows: list[dict], manifest: dict, *, live: bool = False) -> tuple[dict, list[dict], list[dict]]:
     by_kind: dict[str, list[dict]] = {}
     for row in rows:
         by_kind.setdefault(row["event_type"], []).append(row)
-    for kind, count in _REQUIRED_EVENTS:
+    required = _REQUIRED_EVENTS[:-1] if live else _REQUIRED_EVENTS
+    if live:
+        _require("run_finished" not in by_kind, "The supervisor outcome was already recorded.")
+    for kind, count in required:
         _require(len(by_kind.get(kind, [])) == count,
                  f"Expected {count} {kind} observation(s).")
-    _require(len(by_kind) == len(_REQUIRED_EVENTS), "The trace contains unsupported or conflicting observations.")
-    _require(manifest["status"] != "incomplete",
-             "The recorded run ended before verification was complete.")
+    _require(len(by_kind) == len(required), "The trace contains unsupported or conflicting observations.")
+    _require(rows[0]["event_type"] == "run_started", "The first observation must identify the run start.")
+    if not live:
+        _require(manifest["status"] != "incomplete",
+                 "The recorded run ended before verification was complete.")
 
     attempt, = by_kind["publish_attempted"]
     confirm, = by_kind["publish_confirmed"]
@@ -178,13 +316,7 @@ def _causal_evidence(rows: list[dict], manifest: dict) -> tuple[dict, list[dict]
     _require(all(a["seq"] < b["seq"] for a, b in zip(chain, chain[1:])),
              "The publish, checkpoint, forced exit and recovery observations are out of order.")
 
-    pub = attempt["details"]
-    _require(pub.keys() == {"event_id", "operation_id", "attempt_id", "destination"}
-             and all(_matches(_ID, pub.get(key)) for key in ("event_id", "operation_id", "attempt_id"))
-             and pub["destination"] == f"retry-lab-{manifest['run_id']}"
-             and confirm["details"] == {**pub, "status": "confirmed"},
-             "The routed confirmation does not match the only publisher attempt.")
-    event = {key: pub[key] for key in ("event_id", "operation_id")}
+    event = _publish_identity(attempt["details"], confirm["details"], manifest["run_id"])
     old_worker = ready["details"].get("worker_id")
     new_worker = ready_next["details"].get("worker_id")
     _require(_matches(_ID, old_worker) and _matches(_ID, new_worker) and old_worker != new_worker,
@@ -309,6 +441,12 @@ def _verify_effect(
         effect_ok, payload, original_id, recovered_id = _inventory(before, after, mode, event["operation_id"])
     else:
         effect_ok, payload, original_id, recovered_id = _scheduling(before, after, event["operation_id"])
+    # PostgreSQL normalizes booking timestamps. The two captured delivery
+    # digests establish byte identity; this projection compares semantic inputs.
+    if payload:
+        envelope = Envelope(run_id=manifest["run_id"], scenario=scenario, operation_type=operation_type,
+                            payload=payload, **event)
+        payload = envelope.operation_semantics()["payload"]
     if not effect_ok:
         return False, None
     _require(_matches(_ID, original_id) and _matches(_ID, recovered_id),
@@ -324,10 +462,6 @@ def _verify_effect(
     else:
         expected_receipts, expected_stored = [], []
 
-    # PostgreSQL normalizes booking timestamps. The captured delivery digests
-    # establish byte identity, while this projection compares semantic inputs.
-    Envelope(run_id=manifest["run_id"], scenario=scenario, operation_type=operation_type,
-             payload=payload, **event)
     valid = (
         receipts == [expected_receipts, expected_receipts] and stored == [expected_stored, expected_stored]
         and _same_fields({"result": original_result, "disposition": "applied"}, results[0])
@@ -337,11 +471,25 @@ def _verify_effect(
     return valid, payload
 
 
+def verify_complete_leg(
+    manifest: dict, rows: list[dict], expected_payload: dict | None = None, *, live: bool = False,
+) -> tuple[dict, bool, dict | None]:
+    """Check postcommit proof, before the verdict when invoked by the supervisor."""
+    event, readbacks, results = _causal_evidence(rows, manifest, live=live)
+    matches, payload = _verify_effect(manifest, event, readbacks, results)
+    if matches and expected_payload is not None:
+        scenario = manifest["scenario"]
+        envelope = Envelope(run_id=manifest["run_id"], scenario=scenario,
+                            operation_type=_SCENARIOS[scenario][0], payload=expected_payload, **event)
+        matches = payload == envelope.operation_semantics()["payload"]
+    return event, matches, payload
+
+
 def read_comparison(path: Path) -> dict:
     """Read a v1 replay bundle without opening service connections."""
     report = {"status": "incomplete", "view": "recorded_replay",
               "scenario": None, "comparison_id": None, "source_scope": "diagnostic",
-              "reasons": [], "legs": {}}
+              "reasons": [], "gaps": [], "legs": {}}
     try:
         target = path.expanduser()
         index_path = target / "comparison.json" if target.is_dir() else target
@@ -356,6 +504,15 @@ def read_comparison(path: Path) -> dict:
         legs = index.get("legs")
         _require(isinstance(legs, dict) and set(legs) <= set(_MODES),
                  "The index does not contain valid comparison legs.")
+        if not legs and index.get("incomplete_phase") == "service_readiness":
+            reasons = index.get("reasons")
+            _require(index["status"] == "incomplete" and index.get("source_scope") == "diagnostic"
+                     and isinstance(reasons, list) and _READINESS_TIMEOUT in reasons,
+                     "The recorded service-readiness timeout is inconsistent.")
+            report.update(incomplete_phase="service_readiness", committed_effect="unknown",
+                          reasons=[_READINESS_TIMEOUT],
+                          gaps=[f"{mode} comparison leg did not start." for mode in _MODES])
+            return report
     except (OSError, RuntimeError, _InvalidEvidence) as error:
         report["reasons"].append(str(error) if isinstance(error, _InvalidEvidence)
                                  else "The comparison directory is unavailable.")
@@ -365,16 +522,31 @@ def read_comparison(path: Path) -> dict:
     for mode in _MODES:
         try:
             leg = legs.get(mode)
-            _require(isinstance(leg, dict), "The comparison leg is missing.")
+            if leg is None:
+                gap = f"{mode} The comparison leg is missing."
+                report["gaps"].append(gap)
+                incomplete.append(gap)
+                continue
+            _require(isinstance(leg, dict), "The comparison leg is invalid.")
             manifest, rows = _load_trace(index, leg, mode, root)
             manifests.append(manifest)
             report["legs"][mode] = {
                 "run_id": manifest["run_id"], "trace": leg["trace"]["path"],
                 "readback_refs": manifest.get("readback_refs"),
             }
-            event, readbacks, results = _causal_evidence(rows, manifest)
+            if manifest["status"] == "incomplete":
+                report["gaps"].extend(f"{mode} {gap}" for gap in _observation_gaps(rows))
+                reason = _checkpoint_timeout_reason(manifest, rows)
+                diagnostic = ("checkpoint", reason) if reason else _recorded_deadline(manifest, rows)
+                if diagnostic is None:
+                    incomplete.append(f"{mode} The recorded run ended before verification was complete.")
+                else:
+                    phase, reason = diagnostic
+                    report.update(incomplete_phase=phase, committed_effect="unknown")
+                    incomplete.append(f"{mode} {reason}")
+                continue
+            event, valid, payload = verify_complete_leg(manifest, rows)
             identities.append(event)
-            valid, payload = _verify_effect(manifest, event, readbacks, results)
             if payload is not None:
                 payloads.append(payload)
             if not valid:
@@ -390,19 +562,24 @@ def read_comparison(path: Path) -> dict:
             or (len(payloads) == 2 and payloads[0] != payloads[1])):
         incomplete.append("The legs do not contain matching recorded request identities and inputs.")
     if len(manifests) == 2:
-        original, recovered = manifests
-        if original["run_id"] == recovered["run_id"] or any(
-            original["started"][key] != recovered["started"][key] for key in ("fixture_sha256", "fault")
-        ):
-            incomplete.append("Comparison legs do not have distinct runs with the same fixture and failure window.")
-        sources = [manifest["started"].get("source") for manifest in manifests]
-        if all(isinstance(source, dict) and source.get("working_tree") == "clean"
-               and _matches(_REVISION, source.get("revision"))
-               for source in sources) and sources[0] == sources[1]:
+        naive, protected = manifests
+        start, next_start = naive["started"], protected["started"]
+        if naive["run_id"] == protected["run_id"]:
+            incomplete.append("Comparison legs do not have distinct run namespaces.")
+        for key, label in (("fixture_sha256", "fixture digest"), ("fault", "failure window"),
+                           ("dependencies", "dependency and lock identity"), ("images", "service images"),
+                           ("deadlines_seconds", "phase deadlines"), ("source", "source identity")):
+            if start[key] != next_start[key]:
+                incomplete.append(f"Comparison legs disagree on the recorded {label}.")
+        if start["invocation"]["arguments"]["project"] != next_start["invocation"]["arguments"]["project"]:
+            incomplete.append("Comparison legs use different owned projects.")
+        if start["source"] == next_start["source"] and start["source"]["working_tree"] == "clean":
             report["source_scope"] = "committed"
     if not incomplete and (index["status"] == "incomplete"
                            or (index["status"] == "failed" and not failed)):
         incomplete.append("The recorded comparison status is inconsistent with its observations.")
     report["status"] = "incomplete" if incomplete else "failed" if failed else "verified"
     report["reasons"] = incomplete + failed
+    if incomplete:
+        report["committed_effect"] = "unknown"
     return report

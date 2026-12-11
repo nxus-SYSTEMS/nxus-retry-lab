@@ -52,7 +52,7 @@ def test_a07_replay_uses_shared_crash_harness(lab, tmp_path):
 
 class _SchedulingHarness(_InventoryHarness):
     def seed(self):
-        self.store.initialize(self.spec.run_id, self.spec.scenario, {})
+        self.store.initialize(self.spec.run_id, self.spec.scenario, {}, mode=self.spec.mode)
 
     def publish_booking(self, event, operation, **changes):
         import asyncio
@@ -101,14 +101,26 @@ def test_a08_distinct_bookings_respect_capacity(lab, mode, shared):
         assert len(state["appointments"]) == expected_count
         assert len(state["allocations"]) == 4 * expected_count
         winners = {appointment["appointment_id"] for appointment in state["appointments"]}
-        assert {entry["appointment_id"] for entry in state["allocations"]} == winners
+        requests = {"booking-1": ORIGINAL, "booking-2": {**ORIGINAL, **alternative}}
+        expected_allocations = set()
+        for appointment in state["appointments"]:
+            payload = requests[appointment["operation_id"]]
+            for field in ("location_id", "patient_id", "slot_start_utc"):
+                assert appointment[field] == payload[field]
+            expected_allocations.update(
+                (appointment["appointment_id"], kind, payload[f"{kind}_id"], payload["slot_start_utc"])
+                for kind in ("patient", "provider", "room", "equipment")
+            )
+        assert {(row["appointment_id"], row["resource_kind"], row["resource_id"], row["slot_start_utc"])
+                for row in state["allocations"]} == expected_allocations
         if shared != "adjacent":
             [loser] = [outcome for outcome in outcomes if outcome["status"] == "resource_conflict"]
             [winner] = [outcome for outcome in outcomes if outcome["status"] != "resource_conflict"]
             assert winner["appointment_id"] in winners and "appointment_id" not in loser
         else:
             assert {outcome["appointment_id"] for outcome in outcomes} == winners
-        _record(f"a08-{mode.value}-{shared}", {"gates": gates, "outcomes": outcomes, "state": state})
+        _record(f"a08-{mode.value}-{shared}", {"run_id": harness.spec.run_id, "gates": gates,
+                                             "outcomes": outcomes, "state": state})
     finally:
         harness.close()
 
@@ -140,6 +152,21 @@ def test_booking_slot_must_be_aligned_and_include_offset(start):
     scheduling = importlib.import_module("retry_lab.scenarios.scheduling")
     with pytest.raises(ContractError, match="slot"):
         scheduling.validate(_booking("trial", "event", "intent", slot_start_utc=start))
+
+
+@pytest.mark.parametrize("mode", list(ProtectionMode))
+@pytest.mark.parametrize("start", ("2030-01-15T14:00:00", "2030-01-15T14:01:00Z"))
+def test_invalid_booking_leaves_the_run_without_effects(lab, mode, start):
+    from retry_lab.store import Store
+
+    store = Store(lab.db_dsn)
+    run_id = uuid4().hex
+    store.initialize(run_id, "scheduling", {}, mode=mode)
+    before = store.readback(run_id, "scheduling")
+    with pytest.raises(ContractError, match="slot"):
+        store.apply_delivery(_booking(run_id, "event", "intent", slot_start_utc=start), mode)
+    assert store.readback(run_id, "scheduling") == before
+    assert not any(before[key] for key in ("appointments", "allocations", "receipts", "results", "conflicts"))
 
 
 def test_booking_offsets_normalize_to_the_same_utc_slot():

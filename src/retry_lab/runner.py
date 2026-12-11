@@ -11,14 +11,23 @@ from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
+from . import report as proof
 from .contracts import ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus
-from .environment import LabEndpoints, LabEnvironment
+from .environment import EnvironmentTimeout, LabEndpoints, LabEnvironment
 from .store import Store
 from .trace import Trace, create_output, dependency_identity, source_identity, write_comparison, write_run
 from .transports.rabbitmq import RabbitTransport
 
 
 _RUN_LIMIT = 120.0
+_SQL_LIMIT = 5.0
+_EXIT_LIMIT = 5.0
+_CLEANUP_LIMIT = 5.0
+_PUBLISH_LIMIT = 10.0
+_WORKER_LIMIT = 15.0
+_CHECKPOINT_LIMIT = 15.0
+_REDELIVERY_LIMIT = 15.0
+_INSPECT_FIRST = "Inspect the retained evidence before retrying."
 _POSTCOMMIT = "postcommit-preack"
 _PRECOMMIT = "precommit"
 
@@ -105,7 +114,7 @@ class Worker:
 
     def expect(self, trace: Trace, kind: str, wait: float, *, record: bool = True) -> dict:
         if not self._reader.poll(wait):
-            raise IncompleteRun(f"Timed out awaiting {kind}.")
+            raise IncompleteRun(f"Timed out awaiting {kind}. {_INSPECT_FIRST}")
         try:
             observed, details = self._reader.recv()
         except EOFError as error:
@@ -128,7 +137,7 @@ class Worker:
             self._process.kill()
         self._process.join(wait)
         if self._process.exitcode is None:
-            raise IncompleteRun("Worker exit could not be confirmed before the deadline.")
+            raise IncompleteRun(f"Worker exit could not be confirmed before the deadline. {_INSPECT_FIRST}")
         code = self._process.exitcode
         forced = requested and code == -signal.SIGKILL
         trace.append("worker_exited", {"worker_id": self.worker_id,
@@ -136,6 +145,8 @@ class Worker:
         self._reader.close()
         self._process.close()
         self.closed = True
+        if not force and code != 0:
+            raise IncompleteRun(f"Replacement worker exited abnormally. {_INSPECT_FIRST}")
         return forced
 
 
@@ -154,6 +165,7 @@ def _load_fixture(root: Path, spec: RunSpec) -> tuple[bytes, dict, Envelope]:
             raise ValueError("scenario mismatch")
         seed = parsed["seed"]
         envelope = Envelope(run_id=spec.run_id, scenario=spec.scenario, **request)
+        envelope.operation_semantics()
     except (OSError, ValueError, KeyError, TypeError):
         raise ContractError("scenario fixture is missing or invalid") from None
     return data, seed, envelope
@@ -166,48 +178,31 @@ async def _publish(lab: LabEndpoints, queue: str, envelope: Envelope,
             return await broker.publish(envelope, attempt_id=attempt, timeout=wait)
 
 
-def _matches_expected(spec: RunSpec, original: dict, final: dict,
-                      first_result: dict, next_result: dict) -> bool:
-    if spec.scenario == "scheduling":
-        same_booking = (
-            len(original["appointments"]) == len(final["appointments"]) == 1
-            and original["appointments"] == final["appointments"]
-            and len(original["allocations"]) == len(final["allocations"]) == 4
-            and original["allocations"] == final["allocations"]
-        )
-        if spec.mode == ProtectionMode.NAIVE:
-            return same_booking and next_result["result"]["status"] == "resource_conflict"
-        return (
-            same_booking and len(final["receipts"]) == len(final["results"]) == 1
-            and first_result["result"] == next_result["result"] == final["results"][0]["result"]
-            and next_result["result"]["appointment_id"] == final["appointments"][0]["appointment_id"]
-            and next_result["disposition"] == "replayed"
-        )
-    if original["stock"] != 9 or len(original["reservations"]) != 1:
-        return False
-    if spec.mode == ProtectionMode.NAIVE:
-        return (final["stock"] == 8
-                and len({row["reservation_id"] for row in final["reservations"]}) == 2)
-    return (
-        final["stock"] == 9 and final["reservations"] == original["reservations"]
-        and len(final["receipts"]) == len(final["results"]) == 1
-        and first_result["result"] == next_result["result"] == final["results"][0]["result"]
-        and next_result["disposition"] == "replayed"
-    )
-
-
-def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints, *, omit_checkpoint: bool = False) -> RunReport:
-    raw, seed, envelope = _load_fixture(root, spec)
+def _observe_run(
+    spec: RunSpec, root: Path, lab: LabEndpoints, *,
+    omit_checkpoint: bool = False, prepared: tuple[bytes, dict, Envelope] | None = None,
+) -> RunReport:
+    limit = monotonic() + _RUN_LIMIT
+    raw, seed, envelope = prepared if prepared is not None else _load_fixture(root, spec)
+    expected_payload = dict(envelope.operation_semantics()["payload"])
     trace = Trace(spec)
     worker_set = []
     readbacks = []
-    limit = monotonic() + _RUN_LIMIT
+    phase = "initialize"
 
-    def budget(cap: float) -> float:
-        remaining = min(cap, limit - monotonic())
-        if remaining <= 0:
-            raise IncompleteRun("Run budget expired.")
-        return remaining
+    def phase_deadline(name: str, cap: float) -> float:
+        nonlocal phase
+        phase = name
+        return min(limit, monotonic() + cap)
+
+    def remaining(deadline: float) -> float:
+        wait = deadline - monotonic()
+        if wait <= 0:
+            raise IncompleteRun(f"Deadline expired during {phase}. {_INSPECT_FIRST}")
+        return wait
+
+    def expect(worker: Worker, event: str, cap: float, *, record: bool = True) -> dict:
+        return worker.expect(trace, event, remaining(phase_deadline(event, cap)), record=record)
 
     trace.append("run_started", {
         "source": source_identity(root), "dependencies": dependency_identity(root),
@@ -218,82 +213,93 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints, *, omit_checkpoin
             "arguments": {"project": spec.project, "scenario": spec.scenario,
                           "mode": spec.mode.value, "output": "<fresh-output>"},
         },
-        "deadlines_seconds": {"publish": 10, "worker_ready": 15, "checkpoint": 15,
-                              "redelivery": 15, "worker_exit": 5, "run": 120},
+        "deadlines_seconds": {"initialize": _SQL_LIMIT, "sql": _SQL_LIMIT, "publish": _PUBLISH_LIMIT,
+                              "worker_ready": _WORKER_LIMIT, "checkpoint": _CHECKPOINT_LIMIT,
+                              "redelivery": _REDELIVERY_LIMIT, "worker_exit": _EXIT_LIMIT,
+                              "run": _RUN_LIMIT, "cleanup": _CLEANUP_LIMIT},
     })
     store = Store(lab.db_dsn)
     queue = f"retry-lab-{spec.run_id}"
     status, reason = RunStatus.INCOMPLETE, None
 
-    def readback(phase: str) -> dict:
-        budget(5)
-        state = store.readback(spec.run_id, spec.scenario)
+    def readback(name: str) -> dict:
+        state = store.readback(spec.run_id, spec.scenario, deadline=phase_deadline(name, _SQL_LIMIT))
         trace.append("readback_observed", {
-            "phase": phase, "state": state, "provenance": "independent_postgresql",
+            "phase": name, "state": state, "provenance": "independent_postgresql",
         })
         readbacks.append(len(trace.events))
         return state
 
     def start_worker(worker_id: str, fault: str | None = None) -> Worker:
+        deadline = phase_deadline("worker_ready", _WORKER_LIMIT)
+        remaining(deadline)
         worker = Worker(lab, spec, queue, worker_id, fault=fault)
         worker_set.append(worker)
-        worker.expect(trace, "worker_ready", budget(15))
+        worker.expect(trace, "worker_ready", remaining(deadline))
         return worker
 
+    def finish(worker: Worker, *, force: bool) -> bool:
+        return worker.finish(trace, force=force, wait=remaining(phase_deadline("worker_exit", _EXIT_LIMIT)))
+
     try:
-        store.initialize(spec.run_id, spec.scenario, seed)
+        store.initialize(spec.run_id, spec.scenario, seed, mode=spec.mode,
+                         deadline=phase_deadline("initialize", _SQL_LIMIT))
         attempt = uuid4().hex
         published = {"attempt_id": attempt, "event_id": envelope.event_id,
                      "operation_id": envelope.operation_id, "destination": queue}
         trace.append("publish_attempted", published)
         try:
-            result = asyncio.run(_publish(lab, queue, envelope, attempt, budget(10)))
+            wait = remaining(phase_deadline("publish", _PUBLISH_LIMIT))
+            result = asyncio.run(_publish(lab, queue, envelope, attempt, wait))
         except Exception as error:
             trace.append("publish_failed", {**published, "status": "unknown",
                                             "error_type": type(error).__name__})
-            raise IncompleteRun("Publisher confirmation is unknown. The request was not republished.") from error
+            raise IncompleteRun(f"Publisher confirmation is unknown. {_INSPECT_FIRST}") from error
         if result.status != PublishStatus.CONFIRMED:
             trace.append("publish_failed", {**published, "status": result.status.value})
-            raise IncompleteRun("A routed persistent publish was not confirmed.")
+            raise IncompleteRun(f"A routed persistent publish was not confirmed. {_INSPECT_FIRST}")
         trace.append("publish_confirmed", {**published, "status": result.status.value})
 
         first = start_worker("worker-1", spec.fault)
-        delivery = first.expect(trace, "delivery_received", budget(15))
+        delivery = expect(first, "delivery_received", _WORKER_LIMIT)
         if delivery["redelivered"] or delivery["body_sha256"] != sha256(envelope.to_bytes()).hexdigest():
-            raise IncompleteRun("First broker delivery does not match the confirmed publish.")
-        first_result = None
+            raise IncompleteRun(f"First broker delivery does not match the confirmed publish. {_INSPECT_FIRST}")
         if spec.fault == _PRECOMMIT:
-            checkpoint = first.expect(trace, "checkpoint_observed", budget(15))
+            checkpoint = expect(first, "checkpoint_observed", _CHECKPOINT_LIMIT)
             if checkpoint["name"] != _PRECOMMIT or checkpoint["preceding"] != "writes_staged":
-                raise IncompleteRun("The precommit barrier did not witness staged writes.")
-            if not first.finish(trace, force=True, wait=budget(5)):
-                raise IncompleteRun("The supervisor did not observe the intended forced worker exit.")
+                raise IncompleteRun(f"The precommit barrier did not witness staged writes. {_INSPECT_FIRST}")
+            if not finish(first, force=True):
+                raise IncompleteRun(f"The supervisor did not observe the intended forced worker exit. {_INSPECT_FIRST}")
             original = readback("after_exit_before_restart")
         else:
-            first.expect(trace, "commit_observed", budget(15))
-            first_result = first.expect(trace, "delivery_result", budget(15))
+            expect(first, "commit_observed", _CHECKPOINT_LIMIT)
+            expect(first, "delivery_result", _CHECKPOINT_LIMIT)
             if omit_checkpoint:
-                # The test-only observer drops the event while the real worker stays parked.
-                first.expect(trace, "checkpoint_observed", budget(15), record=False)
-                first.expect(trace, "checkpoint_observed", budget(0.25))
-            checkpoint = first.expect(trace, "checkpoint_observed", budget(15))
+                # Drop the observation while the real worker stays parked.
+                expect(first, "checkpoint_observed", _CHECKPOINT_LIMIT, record=False)
+                expect(first, "checkpoint_observed", 0.25)
+            checkpoint = expect(first, "checkpoint_observed", _CHECKPOINT_LIMIT)
             if checkpoint["name"] != _POSTCOMMIT or checkpoint["preceding"] != "outer_commit":
-                raise IncompleteRun("The postcommit barrier did not witness the outer commit.")
-            original = readback("at_checkpoint")
-            if not first.finish(trace, force=True, wait=budget(5)):
-                raise IncompleteRun("The supervisor did not observe the intended forced worker exit.")
+                raise IncompleteRun(f"The postcommit barrier did not witness the outer commit. {_INSPECT_FIRST}")
+            readback("at_checkpoint")
+            if not finish(first, force=True):
+                raise IncompleteRun(f"The supervisor did not observe the intended forced worker exit. {_INSPECT_FIRST}")
 
         replacement = start_worker("worker-2")
-        replay = replacement.expect(trace, "delivery_received", budget(15))
+        deadline = phase_deadline("redelivery", _REDELIVERY_LIMIT)
+        replay = replacement.expect(trace, "delivery_received", remaining(deadline))
         if not replay["redelivered"] or any(
             replay[key] != delivery[key] for key in ("event_id", "operation_id", "body_sha256")
         ):
-            raise IncompleteRun("Replacement did not receive the matching broker redelivery.")
-        replacement.expect(trace, "commit_observed", budget(15))
-        next_result = replacement.expect(trace, "delivery_result", budget(15))
-        replacement.expect(trace, "ack_attempted", budget(15))
+            raise IncompleteRun(f"Replacement did not receive the matching broker redelivery. {_INSPECT_FIRST}")
+        expect(replacement, "commit_observed", _REDELIVERY_LIMIT)
+        next_result = expect(replacement, "delivery_result", _REDELIVERY_LIMIT)
+        expect(replacement, "ack_attempted", _REDELIVERY_LIMIT)
         final = readback("after_recovery")
-        replacement.finish(trace, force=False, wait=budget(5))
+        finish(replacement, force=False)
+
+        phase = "verification"
+        remaining(limit)
         if spec.fault == _PRECOMMIT:
             valid = (
                 original["stock"] == 10
@@ -304,29 +310,43 @@ def _observe_run(spec: RunSpec, root: Path, lab: LabEndpoints, *, omit_checkpoin
                 and next_result["result"] == final["results"][0]["result"]
             )
         else:
-            valid = _matches_expected(spec, original, final, first_result, next_result)
+            manifest = {"run_id": spec.run_id, "mode": spec.mode.value, "scenario": spec.scenario,
+                        "status": "verified", "readback_refs": readbacks}
+            try:
+                _, valid, _ = proof.verify_complete_leg(manifest, trace.events, expected_payload, live=True)
+            except ValueError as error:
+                raise IncompleteRun(f"{error} {_INSPECT_FIRST}") from error
+        remaining(limit)
         status = RunStatus.VERIFIED if valid else RunStatus.FAILED
         if status == RunStatus.FAILED:
             reason = "Independent committed results differ from the scenario fixture expectations."
     except IncompleteRun as error:
         reason = str(error)
+    except TimeoutError:
+        reason = f"Deadline expired during {phase}. {_INSPECT_FIRST}"
     except Exception as error:
-        reason = f"Execution stopped before complete proof ({type(error).__name__})."
+        reason = f"Execution stopped during {phase} ({type(error).__name__}). {_INSPECT_FIRST}"
     finally:
+        cleanup_deadline = monotonic() + _CLEANUP_LIMIT
         for worker in worker_set:
             if not worker.closed:
                 try:
-                    worker.finish(trace, force=True, wait=5)
+                    worker.finish(trace, force=True, wait=max(0.0, cleanup_deadline - monotonic()))
                 except IncompleteRun:
-                    status, reason = RunStatus.INCOMPLETE, "Owned worker cleanup could not be confirmed."
-    trace.append("run_finished", {"status": status.value, "reason": reason})
+                    status = RunStatus.INCOMPLETE
+                    cleanup_reason = "Owned worker cleanup could not be confirmed. Check this exact project before retrying."
+                    reason = f"{reason} {cleanup_reason}" if reason else cleanup_reason
+    finish_details = {"status": status.value, "reason": reason}
+    if status == RunStatus.INCOMPLETE:
+        finish_details["phase"] = phase
+    trace.append("run_finished", finish_details)
     return RunReport(spec, status, tuple(trace.events), tuple(readbacks), reason)
 
 
 def run_scenario(spec: RunSpec, *, root: Path | None = None) -> RunReport:
     root = (root or Path.cwd()).resolve()
-    _load_fixture(root, spec)
-    return _observe_run(spec, root, LabEnvironment(root).get(spec.project))
+    prepared = _load_fixture(root, spec)
+    return _observe_run(spec, root, LabEnvironment(root).get(spec.project), prepared=prepared)
 
 
 def run_comparison(
@@ -339,12 +359,16 @@ def run_comparison(
         RunSpec(project, uuid4().hex, scenario, mode, comparison_id=comparison_id)
         for mode in ProtectionMode
     ]
-    _load_fixture(root, specs[0])
+    prepared = [_load_fixture(root, spec) for spec in specs]
     output = create_output(Path(output), root)
-    lab = LabEnvironment(root).get(project)
+    try:
+        lab = LabEnvironment(root).get(project)
+    except EnvironmentTimeout as error:
+        return write_comparison(output, scenario, comparison_id, [],
+                                incomplete_phase="service_readiness", initial_reason=str(error))
     reports = []
-    for spec in specs:
-        report = _observe_run(spec, root, lab, omit_checkpoint=_omit_checkpoint)
+    for spec, fixture in zip(specs, prepared):
+        report = _observe_run(spec, root, lab, omit_checkpoint=_omit_checkpoint, prepared=fixture)
         reports.append(report)
         if report.status == RunStatus.INCOMPLETE:
             break
@@ -353,6 +377,7 @@ def run_comparison(
 
 def run_to_output(spec: RunSpec, output: Path, *, root: Path | None = None) -> dict:
     root = (root or Path.cwd()).resolve()
-    _load_fixture(root, spec)
+    prepared = _load_fixture(root, spec)
     output = create_output(Path(output), root)
-    return write_run(output, run_scenario(spec, root=root))
+    lab = LabEnvironment(root).get(spec.project)
+    return write_run(output, _observe_run(spec, root, lab, prepared=prepared))
