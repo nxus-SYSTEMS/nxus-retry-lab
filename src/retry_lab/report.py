@@ -670,7 +670,52 @@ def _native_broker_delivery(broker, accepted, delivery, destination, number):
         _require(_same_fields(expected, native), "JetStream delivery did not match the accepted stream and durable consumer.")
 
 
-def _broker_effects(manifest, rows, proof, contradictions):
+def _check_protected_inventory_results(envelope, payload, snapshots, deliveries, gaps, contradictions):
+    original = snapshots[0]["reservations"]
+    request = {"operation_id": envelope.operation_id, "operation_type": envelope.operation_type}
+    expected_receipt = {**request, "event_id": envelope.event_id, "logical_consumer_id": "retry-lab"}
+    original_id = None
+    if len(original) == 1 and _same_fields({**payload, "operation_id": envelope.operation_id}, original[0]):
+        original_id = original[0]["reservation_id"]
+
+    def compare_result(result, label):
+        try:
+            _validate_result_fields(result)
+        except _InvalidEvidence as error:
+            gaps.append(f"{label}: {error}")
+            return
+        if result["status"] != "reserved":
+            contradictions.append(f"{label} reported {result['status']}. Expected reserved.")
+        elif original_id is not None and result["reservation_id"] != original_id:
+            contradictions.append(f"{label} recorded a different reservation ID from the original.")
+        elif set(result) != {"status", "reservation_id"}:
+            contradictions.append(f"{label} included unexpected fields for a reserved result.")
+
+    for label, disposition, delivery in zip(
+        ("Original protected application result", "Protected replay application result"),
+        ("applied", "replayed"),
+        deliveries,
+    ):
+        compare_result(delivery["result"], label)
+        if delivery["disposition"] != disposition:
+            contradictions.append(f"{label} had disposition {delivery['disposition']}. Expected {disposition}.")
+
+    for phase, snapshot in zip(("Checkpoint", "Recovery"), snapshots):
+        if snapshot["receipts"] != [expected_receipt]:
+            contradictions.append(f"{phase} durable receipt did not match the protected request.")
+        results = snapshot["results"]
+        if len(results) == 1 and _same_fields(request, results[0]):
+            compare_result(results[0]["result"], f"{phase} durable result")
+        else:
+            contradictions.append(f"{phase} durable result records did not match the protected request.")
+            for entry in results:
+                try:
+                    _validate_result_fields(entry["result"])
+                except _InvalidEvidence as error:
+                    gaps.append(f"{phase} durable result: {error}")
+
+
+def _broker_effects(manifest, rows, proof, gaps, contradictions):
     from collections import defaultdict
     from signal import SIGKILL
 
@@ -779,21 +824,17 @@ def _broker_effects(manifest, rows, proof, contradictions):
     _in_order((ack, *receipts, recovered, *events["run_finished"]))
     _record_broker_readback(proof, recovered)
     contradictions.extend(_inventory_values(False, recovered, payload, manifest["mode"], envelope.operation_id))
-    original = parked["details"]["state"]["reservations"]
-    final = recovered["details"]["state"]["reservations"]
-    if len(original) == 1 and original[0] not in final:
+    before, after = parked["details"]["state"], recovered["details"]["state"]
+    original = before["reservations"]
+    if len(original) == 1 and original[0] not in after["reservations"]:
         contradictions.append("Recovery did not retain the original committed reservation.")
-    if contradictions:
+    deliveries = (original_result["details"], replay_result["details"])
+    if manifest["mode"] == "protected":
+        _check_protected_inventory_results(envelope, payload, (before, after), deliveries, gaps, contradictions)
+    elif contradictions:
         # A business contradiction cannot fill a gap in the required result evidence.
-        for row in (original_result["details"], replay_result["details"],
-                    *parked["details"]["state"]["results"], *recovered["details"]["state"]["results"]):
+        for row in (*deliveries, *before["results"], *after["results"]):
             _validate_result_fields(row["result"])
-        returned = replay_result["details"]["result"]
-        if (manifest["mode"] == "protected" and len(original) == 1
-                and _same_fields({**payload, "operation_id": envelope.operation_id}, original[0])
-                and returned["status"] == "reserved"
-                and returned["reservation_id"] != original[0]["reservation_id"]):
-            contradictions.append("The protected replay returned a different reservation ID from the original.")
     else:
         matches, observed_payload = _verify_effect(
             manifest, identities, [parked["details"], recovered["details"]],
@@ -823,7 +864,7 @@ def _broker_trial(manifest, rows, *, live=False):
         result["gaps"].append(gap)
         return result, False
     try:
-        _broker_effects(manifest, rows, result["proof"], result["contradictions"])
+        _broker_effects(manifest, rows, result["proof"], result["gaps"], result["contradictions"])
     except (ValueError, KeyError, TypeError) as error:
         gap = str(error) if isinstance(error, _InvalidEvidence) else "A trial observation could not be verified."
         result["gaps"].append(gap)

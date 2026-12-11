@@ -785,6 +785,41 @@ def test_v2_reports_wrong_protected_return_even_when_stock_differs(tmp_path, cap
         assert any("different reservation ID" in issue for issue in slot["contradictions"])
 
 
+@pytest.mark.parametrize(("replacement", "durable", "expected", "secondary"), (
+    ({"status": "insufficient_stock"}, "reservation-first", RunStatus.FAILED, "insufficient_stock"),
+    ({"status": "reserved", "reservation_id": "reservation-first"}, "wrong-durable-id",
+     RunStatus.FAILED, "Recovery durable result"),
+    ({"status": "reserved"}, "wrong-durable-id", RunStatus.INCOMPLETE, "Recovery durable result"),
+    ({"status": "insufficient_stock"}, None, RunStatus.INCOMPLETE, "insufficient_stock"),
+))
+def test_v2_preserves_independent_protected_outcomes_with_wrong_stock(
+    replacement, durable, expected, secondary, tmp_path, capsys,
+):
+    reason = "The protected recovery did not verify."
+    affected = _report(final_stock=7, status=expected, reason=reason)
+    _events(affected, "delivery_result")[-1]["details"]["result"] = replacement
+    recovered = _events(affected, "readback_observed")[-1]["details"]["state"]
+    observed = {"status": "reserved"}
+    if durable is not None:
+        observed["reservation_id"] = durable
+    recovered["results"] = [{**recovered["results"][0], "result": observed}]
+    reports = [affected if (broker, mode) == ("rabbitmq", ProtectionMode.PROTECTED)
+               else _report(broker, mode) for broker, mode in _SLOTS]
+
+    live = _write(tmp_path, reports)
+    code, replay = _replay_cli(tmp_path, capsys)
+    assert code == (2 if expected is RunStatus.INCOMPLETE else 1)
+    assert live["status"] == replay["status"] == expected
+    for comparison in (live, replay):
+        slot = comparison["slots"]["rabbitmq"]["protected"]
+        assert slot["status"] == expected
+        assert "Recovery stock was 7. Expected 9." in slot["contradictions"]
+        assert any(secondary in issue for issue in slot["contradictions"])
+        assert bool(slot["gaps"]) == (expected is RunStatus.INCOMPLETE)
+        if expected is RunStatus.INCOMPLETE:
+            assert any("record ID" in gap for gap in slot["gaps"])
+
+
 @pytest.mark.parametrize("witness", ("recorded", "legacy", "summary-only"))
 def test_v2_late_verification_deadline_preserves_slot_status_and_phase(witness, tmp_path, capsys):
     trials = [_report(broker, mode) for broker, mode in _SLOTS]
