@@ -3,12 +3,13 @@
   "project": {
     "id": "nxus-retry-lab",
     "title": "nxus-retry-lab",
-    "objective": "Demonstrate the committed effects of real message redelivery in local inventory and synthetic scheduling, with independently verified and reproducible evidence."
+    "objective": "Compare RabbitMQ and JetStream at the same inventory crash boundary using independent PostgreSQL proof and offline replay."
   },
   "sources": {
-    "specification": "specs/001-retry-recovery-lab/spec.md",
-    "tasks": "specs/001-retry-recovery-lab/tasks.md"
+    "specification": "specs/002-compare-broker-recovery/spec.md",
+    "tasks": "specs/002-compare-broker-recovery/tasks.md"
   },
+  "scope_version": "002-compare-broker-recovery",
   "elements": [
     {
       "id": "functional",
@@ -28,354 +29,303 @@
       "title": "User experience",
       "requirement_ids": [
         "FR-001",
-        "FR-003",
+        "FR-006",
         "FR-008",
-        "FR-009",
-        "FR-010"
+        "FR-009"
       ]
     },
     {
       "id": "safety",
-      "title": "Safety and authority",
+      "title": "Safety and ownership",
       "requirement_ids": [
         "FR-003",
-        "FR-009",
-        "FR-010"
+        "FR-007",
+        "FR-009"
       ]
     },
     {
       "id": "verification",
       "title": "Verification",
       "requirement_ids": [
+        "FR-002",
+        "FR-003",
         "FR-004",
         "FR-005",
         "FR-006",
         "FR-007",
-        "FR-008",
-        "FR-009",
-        "FR-010"
+        "FR-008"
       ]
     },
     {
       "id": "training",
       "title": "Documentation and training",
       "requirement_ids": [
-        "FR-008",
-        "FR-010",
-        "FR-011"
+        "FR-006",
+        "FR-008"
       ]
     },
     {
       "id": "readiness",
       "title": "Repository readiness",
       "requirement_ids": [
+        "FR-001",
         "FR-008",
-        "FR-009",
-        "FR-010",
-        "FR-011"
+        "FR-009"
       ]
     }
   ],
   "requirements": [
     {
       "id": "FR-001",
+      "title": "Matched local comparison",
       "task_ids": [
-        "T001",
-        "T002",
-        "T003",
-        "T005",
-        "T006",
         "T007",
-        "T014",
-        "T015",
+        "T008",
+        "T009",
+        "T012",
         "T016",
+        "T017",
+        "T018",
+        "T020",
+        "T022",
         "T023",
-        "T027",
-        "T028",
-        "T032",
-        "T051"
+        "T024",
+        "T030"
       ],
       "capability_ids": [
-        "inventory-proof",
-        "scheduling-proof",
-        "owned-lab"
+        "owned-local-profile",
+        "shared-inventory-trial",
+        "four-slot-comparison"
       ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-runtime.json"
-      ]
+      "evidence_refs": []
     },
     {
       "id": "FR-002",
+      "title": "Witness the crash boundary",
       "task_ids": [
-        "T003",
-        "T005",
-        "T008",
-        "T018",
-        "T019",
-        "T020",
-        "T021",
-        "T022",
-        "T024",
-        "T025",
-        "T050",
-        "T051"
-      ],
-      "capability_ids": [
-        "inventory-proof",
-        "operation-recovery",
-        "scheduling-proof"
-      ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-runtime.json"
-      ]
-    },
-    {
-      "id": "FR-003",
-      "task_ids": [
-        "T018",
-        "T019",
-        "T020",
-        "T021",
-        "T022",
-        "T024",
-        "T025",
-        "T027",
-        "T028"
-      ],
-      "capability_ids": [
-        "inventory-proof",
-        "operation-recovery",
-        "scheduling-proof"
-      ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-runtime.json"
-      ]
-    },
-    {
-      "id": "FR-004",
-      "task_ids": [
-        "T008",
         "T012",
+        "T013",
         "T016",
-        "T018",
+        "T017",
         "T020",
-        "T021",
         "T022",
         "T024",
         "T026",
-        "T028",
-        "T051",
-        "T052"
+        "T029",
+        "T030"
       ],
       "capability_ids": [
-        "inventory-proof",
-        "operation-recovery",
-        "scheduling-proof"
+        "shared-inventory-trial",
+        "four-slot-comparison"
       ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-runtime.json"
-      ]
+      "evidence_refs": []
     },
     {
-      "id": "FR-005",
+      "id": "FR-003",
+      "title": "Establish genuine redelivery",
       "task_ids": [
-        "T002",
-        "T006",
-        "T008",
-        "T009",
         "T011",
         "T012",
         "T013",
         "T014",
+        "T015",
         "T016",
-        "T018",
+        "T017",
+        "T019",
+        "T020",
+        "T021",
+        "T024",
+        "T025",
+        "T029",
+        "T030"
+      ],
+      "capability_ids": [
+        "shared-inventory-trial",
+        "four-slot-comparison"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-004",
+      "title": "Preserve the protected business result",
+      "task_ids": [
+        "T006",
+        "T008",
+        "T012",
+        "T016",
+        "T017",
+        "T019",
+        "T021",
+        "T024",
+        "T025",
+        "T030"
+      ],
+      "capability_ids": [
+        "shared-inventory-trial",
+        "four-slot-comparison"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "FR-005",
+      "title": "Demonstrate the duplicate effect",
+      "task_ids": [
+        "T019",
+        "T020",
         "T021",
         "T022",
         "T024",
-        "T027",
-        "T028",
-        "T045",
-        "T049",
-        "T052"
+        "T025",
+        "T030"
       ],
       "capability_ids": [
-        "inventory-proof",
-        "operation-recovery",
-        "scheduling-proof",
-        "owned-lab"
+        "four-slot-comparison"
       ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-runtime.json"
-      ]
+      "evidence_refs": []
     },
     {
       "id": "FR-006",
+      "title": "Distinguish delivery from business effects",
       "task_ids": [
-        "T008",
-        "T010",
-        "T012",
         "T014",
+        "T015",
         "T016",
-        "T049",
-        "T050"
+        "T019",
+        "T021",
+        "T023",
+        "T024",
+        "T025",
+        "T028",
+        "T029",
+        "T030",
+        "T039",
+        "T040"
       ],
       "capability_ids": [
-        "inventory-proof"
+        "shared-inventory-trial",
+        "four-slot-comparison",
+        "offline-evidence",
+        "review-and-training"
       ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-runtime.json"
-      ]
+      "evidence_refs": []
     },
     {
       "id": "FR-007",
+      "title": "Classify evidence",
       "task_ids": [
+        "T005",
+        "T010",
+        "T019",
+        "T021",
+        "T022",
         "T023",
         "T024",
         "T025",
         "T026",
-        "T027",
         "T028",
-        "T049",
-        "T050",
-        "T053"
+        "T029",
+        "T030"
       ],
       "capability_ids": [
-        "scheduling-proof"
+        "four-slot-comparison",
+        "offline-evidence"
       ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-runtime.json"
-      ]
+      "evidence_refs": []
     },
     {
       "id": "FR-008",
-      "task_ids": [
-        "T008",
-        "T013",
-        "T014",
-        "T016",
-        "T028",
-        "T029",
-        "T031",
-        "T032",
-        "T035",
-        "T036",
-        "T037",
-        "T038",
-        "T039",
-        "T040",
-        "T042",
-        "T043",
-        "T046",
-        "T047",
-        "T048",
-        "T049"
-      ],
-      "capability_ids": [
-        "inventory-proof",
-        "scheduling-proof",
-        "offline-evidence",
-        "producer-handoff"
-      ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-operations.json"
-      ]
-    },
-    {
-      "id": "FR-009",
-      "task_ids": [
-        "T007",
-        "T009",
-        "T011",
-        "T013",
-        "T014",
-        "T021",
-        "T024",
-        "T028",
-        "T029",
-        "T031",
-        "T032",
-        "T034",
-        "T038",
-        "T042",
-        "T043",
-        "T046",
-        "T047",
-        "T048",
-        "T049",
-        "T050"
-      ],
-      "capability_ids": [
-        "inventory-proof",
-        "operation-recovery",
-        "scheduling-proof",
-        "offline-evidence"
-      ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-operations.json"
-      ]
-    },
-    {
-      "id": "FR-010",
+      "title": "Reproduce and review offline",
       "task_ids": [
         "T001",
         "T002",
-        "T004",
-        "T006",
-        "T007",
-        "T015",
-        "T016",
+        "T005",
+        "T010",
+        "T025",
+        "T026",
+        "T027",
         "T028",
         "T029",
         "T030",
         "T031",
         "T032",
+        "T033",
+        "T034",
         "T035",
         "T036",
         "T037",
         "T038",
-        "T041",
-        "T042",
-        "T043",
-        "T044",
-        "T045",
-        "T046",
-        "T054"
+        "T039",
+        "T040",
+        "T041"
       ],
       "capability_ids": [
         "offline-evidence",
-        "owned-lab",
-        "producer-handoff"
+        "review-and-training"
       ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-operations.json"
-      ]
+      "evidence_refs": []
     },
     {
-      "id": "FR-011",
+      "id": "FR-009",
+      "title": "Keep the experiment local and bounded",
       "task_ids": [
-        "T017",
-        "T033",
+        "T003",
+        "T004",
+        "T007",
+        "T009",
+        "T013",
+        "T016",
+        "T018",
+        "T022",
+        "T023",
+        "T026",
+        "T029",
+        "T030",
+        "T031",
+        "T037",
         "T038",
         "T039",
-        "T040",
-        "T042",
-        "T043",
-        "T044",
-        "T053"
+        "T040"
       ],
       "capability_ids": [
-        "producer-handoff"
+        "owned-local-profile",
+        "shared-inventory-trial",
+        "offline-evidence",
+        "review-and-training"
       ],
-      "evidence_refs": [
-        "evidence/qualification/convergence-producer.json"
-      ]
+      "evidence_refs": []
     }
   ],
   "capabilities": [
     {
-      "id": "inventory-proof",
-      "title": "Inventory crash and replay",
+      "id": "owned-local-profile",
+      "title": "Owned comparison profile and scoped reset",
       "depends_on": [],
+      "requirement_ids": [
+        "FR-001",
+        "FR-009"
+      ]
+    },
+    {
+      "id": "shared-inventory-trial",
+      "title": "Shared inventory crash and redelivery proof",
+      "depends_on": [
+        "owned-local-profile"
+      ],
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-006",
+        "FR-009"
+      ]
+    },
+    {
+      "id": "four-slot-comparison",
+      "title": "Protected and na\u00efve outcomes on both brokers",
+      "depends_on": [
+        "shared-inventory-trial"
+      ],
       "requirement_ids": [
         "FR-001",
         "FR-002",
@@ -383,65 +333,32 @@
         "FR-004",
         "FR-005",
         "FR-006",
-        "FR-008",
-        "FR-009"
+        "FR-007"
       ]
     },
     {
-      "id": "operation-recovery",
-      "title": "Operation identity and rollback",
-      "depends_on": [],
+      "id": "offline-evidence",
+      "title": "Source-bound evidence and offline replay",
+      "depends_on": [
+        "four-slot-comparison"
+      ],
       "requirement_ids": [
-        "FR-002",
-        "FR-003",
-        "FR-004",
-        "FR-005",
-        "FR-009"
-      ]
-    },
-    {
-      "id": "scheduling-proof",
-      "title": "Scheduling replay and contention",
-      "depends_on": [],
-      "requirement_ids": [
-        "FR-001",
-        "FR-002",
-        "FR-003",
-        "FR-004",
-        "FR-005",
+        "FR-006",
         "FR-007",
         "FR-008",
         "FR-009"
       ]
     },
     {
-      "id": "offline-evidence",
-      "title": "Source-bound comparison and offline review",
-      "depends_on": [],
+      "id": "review-and-training",
+      "title": "Reproduction and source-linked walkthroughs",
+      "depends_on": [
+        "offline-evidence"
+      ],
       "requirement_ids": [
+        "FR-006",
         "FR-008",
-        "FR-009",
-        "FR-010"
-      ]
-    },
-    {
-      "id": "owned-lab",
-      "title": "Owned local setup and repeatable reset",
-      "depends_on": [],
-      "requirement_ids": [
-        "FR-001",
-        "FR-005",
-        "FR-010"
-      ]
-    },
-    {
-      "id": "producer-handoff",
-      "title": "Evidence-linked producer and walkthrough handoff",
-      "depends_on": [],
-      "requirement_ids": [
-        "FR-008",
-        "FR-010",
-        "FR-011"
+        "FR-009"
       ]
     }
   ],
@@ -452,10 +369,9 @@
       "state": "DEFERRED",
       "requirement_ids": [
         "FR-008",
-        "FR-010",
-        "FR-011"
+        "FR-009"
       ],
-      "reference": "docs/internal/persona-story-test-index.md"
+      "reference": "specs/002-compare-broker-recovery/spec.md"
     },
     {
       "id": "other-hosts",
@@ -463,9 +379,10 @@
       "state": "DEFERRED",
       "requirement_ids": [
         "FR-001",
-        "FR-010"
+        "FR-008",
+        "FR-009"
       ],
-      "reference": "evidence/qualification/final-review.json"
+      "reference": "specs/002-compare-broker-recovery/plan.md"
     }
   ]
 }

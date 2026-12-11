@@ -271,6 +271,15 @@ wheels = [
 ]
 
 [[package]]
+name = "nats-py"
+version = "2.17.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/81/bb848a2b1a78e65be0a1127c6b3554fb3dffd9106111a21f7a466ef032a6/nats_py-2.17.0.tar.gz", hash = "sha256:d231b0915567777e283b3553dbe6b35df450c9ffaba65c8a6ca11e6a622bcc07", size = 83960, upload-time = "2026-11-17T14:09:21.97Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b4/5a/dbc821dce27cf8f322f36fc99ad2b5c61d37f0b6a96604077aae892ccffb/nats_py-2.17.0-py3-none-any.whl", hash = "sha256:fc7d01f68957462220d6bdce310cad1707eeb5fbd369903d84217b18ea341c0e", size = 97786, upload-time = "2026-11-17T14:09:20.486Z" },
+]
+
+[[package]]
 name = "packaging"
 version = "26.4"
 source = { registry = "https://pypi.org/simple" }
@@ -319,6 +328,9 @@ dependencies = [
 bootstrap = [
     { name = "specify-cli" },
 ]
+broker-comparison = [
+    { name = "nats-py" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -328,10 +340,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aio-pika", specifier = ">=9.6,<11" },
+    { name = "nats-py", marker = "extra == 'broker-comparison'", specifier = "==2.17.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3,<4" },
     { name = "specify-cli", marker = "extra == 'bootstrap'", git = "https://github.com/github/spec-kit.git?rev=f1d3a4f8337ebbd3ae22760a9c12e3352b93a175" },
 ]
-provides-extras = ["bootstrap"]
+provides-extras = ["bootstrap", "broker-comparison"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9,<10" }]

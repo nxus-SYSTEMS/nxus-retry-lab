@@ -13,6 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+broker-comparison = ["nats-py==2.17.0"]
 bootstrap = ["specify-cli @ git+https://github.com/github/spec-kit.git@f1d3a4f8337ebbd3ae22760a9c12e3352b93a175"]
 
 [project.scripts]
