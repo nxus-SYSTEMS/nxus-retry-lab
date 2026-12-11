@@ -1,6 +1,15 @@
 # Getting started
 
-Use a reviewed local checkout and CPython 3.11. Set up the locked dependencies and the two pinned Docker images, then start a project you can reset from the same checkout. [Demo runbook](../demo-runbook.md)
+Use a reviewed local checkout, CPython 3.11, and a project you can reset from the same checkout. The opt-in broker comparison uses RabbitMQ, NATS JetStream, and PostgreSQL. The Alpha inventory and scheduling cases use RabbitMQ and PostgreSQL. [Comparison quickstart](../demo-runbook.md#compare-rabbitmq-and-jetstream) · [Alpha setup](../demo-runbook.md#prepare-the-worktree-and-local-images)
+
+## Inventory broker comparison
+
+| Workflow | Cases |
+| --- | --- |
+| Witness recovery | [AC-01 · Shared checkpoint](walkthroughs/ac-01-shared-checkpoint.md) · [AC-02 · Protected recovery](walkthroughs/ac-02-protected-recovery.md) · [AC-03 · Naïve control](walkthroughs/ac-03-naive-control.md) · [AC-04 · Four-slot report](walkthroughs/ac-04-four-slot-report.md) |
+| Review and reset | [AC-05 · Offline review](walkthroughs/ac-05-offline-review.md) · [AC-06 · Incomplete trial](walkthroughs/ac-06-incomplete-trial.md) · [AC-07 · Contradiction](walkthroughs/ac-07-contradiction.md) · [AC-08 · Scoped reset](walkthroughs/ac-08-scoped-reset.md) |
+
+## Alpha walkthroughs
 
 | Workflow | Cases |
 | --- | --- |

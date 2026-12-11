@@ -1,0 +1,372 @@
+{
+  "bundles": {
+    "complete": {
+      "sha256": {
+        "complete/comparison.json": "c93a76998207f86961b2a4e20b20d3463f49f9bdd589340ed3e164da75a9c00d",
+        "complete/report.md": "46bc999abce57d7796ba825181c26f232ab9cce501873957acd28ccb92ab029a",
+        "complete/trials/jetstream/naive.jsonl": "72dfd42fc56b11f90ae060c9bbca0a595d637db3863343cf78e10ee3a1d45912",
+        "complete/trials/jetstream/naive.manifest.json": "927e817676931511a46ebc12e7089add6f8e41a7f1d6b9dddc8958396c4fdd59",
+        "complete/trials/jetstream/protected.jsonl": "dedb3a5ad201f4a6ab71a68940899540bcf0cb0eefadb94a82d6ed26e4f860a9",
+        "complete/trials/jetstream/protected.manifest.json": "74a305eecc5fce84b48175560d7e169c3379429e2c60cc0705d2cd7be63326c3",
+        "complete/trials/rabbitmq/naive.jsonl": "752638a65d016f1bfe1ae5c262fa86a190fe8a3e294d64f948887eb3c391a851",
+        "complete/trials/rabbitmq/naive.manifest.json": "ccaeebbb7484eeada572a909c8a42cccc6a92d94878a0423bd20ff6f4e1bb357",
+        "complete/trials/rabbitmq/protected.jsonl": "779d0e93e3e7f1742e52cea3db1305db95e1b5a69f88f7a7fb9d1b4837033c5d",
+        "complete/trials/rabbitmq/protected.manifest.json": "3bb0e6d0863bb86d71a27713a1043574f0423fcb5a569e88ef62e9c2934f3e7f"
+      },
+      "status": "verified"
+    },
+    "incomplete": {
+      "sha256": {
+        "incomplete/comparison.json": "15ceebe96c083f101bc1cf6d771871f7edf0eb1c4112d0512601ced4f86cd72a",
+        "incomplete/report.md": "599ac8466841d59ea434910db7cf0fe4c6ef7baf0db9a1e1e2745d1976306f1b",
+        "incomplete/trials/jetstream/protected.jsonl": "26bd7676f2165d161833f2b250b970f876176635080acb284fc76f0a472950c3",
+        "incomplete/trials/jetstream/protected.manifest.json": "e4016a08375b977cc8e918685cf6d0118e997fb1e600974fe6e3805864c4dbce"
+      },
+      "status": "incomplete"
+    }
+  },
+  "checks": [
+    {
+      "command": "retry-lab start --project NAME --profile broker-comparison",
+      "duration_ms": 7572.7,
+      "exit_code": 0,
+      "first_stderr_ms": 453.5
+    },
+    {
+      "command": "retry-lab compare-brokers --project NAME --output DIRECTORY",
+      "duration_ms": 62576.4,
+      "exit_code": 0,
+      "first_stderr_ms": 131.3
+    },
+    {
+      "command": "retry-lab reset --project NAME --confirm NAME",
+      "duration_ms": 1720.5,
+      "exit_code": 0,
+      "first_stderr_ms": 680.5
+    },
+    {
+      "command": "retry-lab report --input COMPLETE",
+      "duration_ms": 122.6,
+      "exit_code": 0,
+      "first_stderr_ms": null
+    },
+    {
+      "command": "RETRY_LAB_COMPARISON_EVIDENCE_DIR=DIRECTORY python -m pytest -q tests/acceptance/test_broker_comparison.py -k test_missing_jetstream_checkpoint",
+      "duration_ms": 10767.2,
+      "exit_code": 0,
+      "first_stderr_ms": null
+    },
+    {
+      "command": "retry-lab report --input INCOMPLETE",
+      "duration_ms": 135.2,
+      "exit_code": 2,
+      "first_stderr_ms": null
+    },
+    {
+      "command": "python -m retry_lab report --input COMPLETE (baseline install without the extra)",
+      "duration_ms": 174.8,
+      "exit_code": 0,
+      "first_stderr_ms": null
+    },
+    {
+      "command": "Construct the deterministic AC-07 fixture from tests/test_broker_comparison_evidence.py",
+      "duration_ms": 107.4,
+      "exit_code": 0,
+      "first_stderr_ms": null
+    },
+    {
+      "command": "retry-lab report --input SYNTHETIC_CONTRADICTION",
+      "duration_ms": 123.4,
+      "exit_code": 1,
+      "first_stderr_ms": null
+    }
+  ],
+  "docker": "29.8.1 linux/arm64",
+  "earlier_cli_progress_sample": {
+    "command": "retry-lab compare-brokers --project NAME --output DIRECTORY",
+    "comparison_index_sha256": "1c58caff8254226c40f70721b0ba8c8d070a14fc09910e5386d3ac4a6e2cf565",
+    "first_useful_progress_ms": 106.9,
+    "guideline_ms": 400,
+    "host": "macOS ARM64",
+    "interpreter": "CPython 3.11.13",
+    "result": "within target in the recorded run",
+    "working_tree_state": "dirty"
+  },
+  "executed_at": "2026-12-11T02:52:37.631401+00:00",
+  "host": "macOS 26.7 arm64",
+  "interpreter": "CPython",
+  "limits": [
+    "Qualified on macOS ARM64 with a local Docker engine, CPython 3.11 and synthetic inputs.",
+    "Clean compare-brokers emitted first progress in 131.3 ms against the 400 ms guideline.",
+    "In that run start first reported progress at 453.5 ms and reset at 680.5 ms. The operator saw no progress until those points.",
+    "The intentionally wrong complete outcome was exercised with a labeled deterministic verifier fixture.",
+    "Support/Admin and named Persona acceptance remain pending."
+  ],
+  "python": "3.11.13",
+  "scope_hashes": {
+    "compose.yaml": "8af8e8421f476ebdc78ac7be7507f7bb1c06435e1b3a711382d014a01ba6d908",
+    "pyproject.toml": "e297a22e5024eabc4f206b07e6a91424db43a68f07b16297dbb498bec3716dbb",
+    "scenarios/inventory.json": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "a9d219ef2e371a7fa9504bb638570d3cefcd1f42b4b50a6a3bfa50a26dfdd9e9",
+    "src/retry_lab/comparison_evidence.py": "b944a8c7a16ef6184ac01c571cbc1494caa854e5542150686eb4cdf9c07ddedc",
+    "src/retry_lab/contracts.py": "e10046b66ec26a76509939b5636dc6983e1dbaa023e40e0ec9ee2334a599c86b",
+    "src/retry_lab/environment.py": "3ca2fc5a5554b1ef47f8fad64aaee7a2ca6ef07b52b4ccdca29caee1c766b81c",
+    "src/retry_lab/report.py": "fa72c50245b0b92dc8b65d1add3e6f8b82de930c0da0420e475470547b1c5230",
+    "src/retry_lab/runner.py": "34868348a5a0387eddcd3b90c38422eb1ba7b77b939c3ac7fbf80bf21a15dea8",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "252d799b31bbeda2d4fd4dd21ae1d96f545178391bc54508d0ebe86b38428030",
+    "src/retry_lab/trace.py": "123498f719f284d4d8d7d81b420819554294d5e5d189b81a2666e153b3db3b4d",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/jetstream.py": "1c1fc20a0ed1958fd0c466bae7173c57656e52fceb5f343101891eef223d2261",
+    "src/retry_lab/transports/rabbitmq.py": "2f829779b125c72f559b9135f61e03551a5b37f50b1f051afed60ecb299f5b8a",
+    "tests/acceptance/test_broker_comparison.py": "524ec413dbf5f7c4cf28c601392825cb43d3abe7ec2a1ae1221dac6e33cac93d",
+    "uv.lock": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+  },
+  "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+  "trial_summary": {
+    "jetstream/naive": {
+      "dependencies": {
+        "architecture": "arm64",
+        "interpreter": "CPython",
+        "packages": {
+          "aio-pika": "10.2.3",
+          "aiormq": "7.2.6",
+          "nats-py": "2.17.0",
+          "psycopg": "3.3.10"
+        },
+        "platform": "Darwin",
+        "python": "3.11.13",
+        "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+      },
+      "images": {
+        "nats": {
+          "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+        },
+        "postgres": {
+          "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+        },
+        "rabbitmq": {
+          "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+        }
+      },
+      "observed_timing_ms": {
+        "ack_attempted": 30178,
+        "checkpoint_observed": 170,
+        "publish_confirmed": 31,
+        "run_finished": 30203
+      },
+      "replacement_broker_receipt": "confirmed",
+      "reservation_counts": [
+        0,
+        1,
+        2
+      ],
+      "stock": [
+        10,
+        9,
+        8
+      ],
+      "time_between_deliveries_ms": 30004
+    },
+    "jetstream/protected": {
+      "dependencies": {
+        "architecture": "arm64",
+        "interpreter": "CPython",
+        "packages": {
+          "aio-pika": "10.2.3",
+          "aiormq": "7.2.6",
+          "nats-py": "2.17.0",
+          "psycopg": "3.3.10"
+        },
+        "platform": "Darwin",
+        "python": "3.11.13",
+        "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+      },
+      "images": {
+        "nats": {
+          "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+        },
+        "postgres": {
+          "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+        },
+        "rabbitmq": {
+          "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+        }
+      },
+      "observed_timing_ms": {
+        "ack_attempted": 30254,
+        "checkpoint_observed": 214,
+        "publish_confirmed": 30,
+        "run_finished": 30291
+      },
+      "replacement_broker_receipt": "confirmed",
+      "reservation_counts": [
+        0,
+        1,
+        1
+      ],
+      "stock": [
+        10,
+        9,
+        9
+      ],
+      "time_between_deliveries_ms": 30017
+    },
+    "rabbitmq/naive": {
+      "dependencies": {
+        "architecture": "arm64",
+        "interpreter": "CPython",
+        "packages": {
+          "aio-pika": "10.2.3",
+          "aiormq": "7.2.6",
+          "psycopg": "3.3.10"
+        },
+        "platform": "Darwin",
+        "python": "3.11.13",
+        "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+      },
+      "images": {
+        "nats": {
+          "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+        },
+        "postgres": {
+          "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+        },
+        "rabbitmq": {
+          "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+        }
+      },
+      "observed_timing_ms": {
+        "ack_attempted": 309,
+        "checkpoint_observed": 172,
+        "publish_confirmed": 42,
+        "run_finished": 331
+      },
+      "replacement_broker_receipt": "unknown",
+      "reservation_counts": [
+        0,
+        1,
+        2
+      ],
+      "stock": [
+        10,
+        9,
+        8
+      ],
+      "time_between_deliveries_ms": 136
+    },
+    "rabbitmq/protected": {
+      "dependencies": {
+        "architecture": "arm64",
+        "interpreter": "CPython",
+        "packages": {
+          "aio-pika": "10.2.3",
+          "aiormq": "7.2.6",
+          "psycopg": "3.3.10"
+        },
+        "platform": "Darwin",
+        "python": "3.11.13",
+        "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+      },
+      "images": {
+        "nats": {
+          "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+        },
+        "postgres": {
+          "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+        },
+        "rabbitmq": {
+          "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+          "platform": "linux/arm64",
+          "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+        }
+      },
+      "observed_timing_ms": {
+        "ack_attempted": 302,
+        "checkpoint_observed": 161,
+        "publish_confirmed": 33,
+        "run_finished": 324
+      },
+      "replacement_broker_receipt": "unknown",
+      "reservation_counts": [
+        0,
+        1,
+        1
+      ],
+      "stock": [
+        10,
+        9,
+        9
+      ],
+      "time_between_deliveries_ms": 144
+    }
+  },
+  "verification": {
+    "historic_v1_artifact_hashes_matched": 20,
+    "hosted_ci": {
+      "result": "success",
+      "run_id": 48701362343
+    },
+    "live_acceptance": {
+      "command": "python -m pytest -q -s -p no:cacheprovider tests/acceptance",
+      "duration_seconds": 151.2,
+      "first_useful_progress_ms": 120.5,
+      "passed": 46
+    },
+    "service_free_with_extra": {
+      "command": "python -m pytest -q -p no:cacheprovider tests --ignore=tests/acceptance",
+      "passed": 270,
+      "subtests_passed": 73
+    },
+    "service_free_without_extra": {
+      "command": "python -m pytest -q -p no:cacheprovider tests --ignore=tests/acceptance",
+      "optional_skips": 13,
+      "passed": 257,
+      "subtests_passed": 59
+    },
+    "starter_demos": {
+      "commands": [
+        "python -m poc_demo --scenario success",
+        "python -m poc_demo --scenario failure"
+      ],
+      "exit_codes": [
+        0,
+        0
+      ],
+      "observed_states": [
+        "complete",
+        "handoff"
+      ]
+    },
+    "starter_unittest": {
+      "command": "PYTHONPATH=src python -m unittest discover -s tests -v",
+      "passed": 47
+    }
+  },
+  "working_tree": "clean"
+}

@@ -461,6 +461,391 @@
         "evidence/qualification/clean-checkout.json",
         "evidence/qualification/incomplete/comparison.json"
       ]
+    },
+    {
+      "id": "ac-01",
+      "source_ids": [
+        "US1",
+        "AC-01",
+        "FR-001",
+        "FR-002",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-01-shared-checkpoint.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-01"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/broker-comparison/complete/comparison.json",
+        "evidence/broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "ac-02",
+      "source_ids": [
+        "US1",
+        "AC-02",
+        "FR-001",
+        "FR-003",
+        "FR-004",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-02-protected-recovery.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-02"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/broker-comparison/complete/comparison.json",
+        "evidence/broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "ac-03",
+      "source_ids": [
+        "US2",
+        "AC-03",
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-005",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-03-naive-control.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-03"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/broker-comparison/complete/comparison.json",
+        "evidence/broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "ac-04",
+      "source_ids": [
+        "US2",
+        "AC-04",
+        "FR-001",
+        "FR-006",
+        "FR-007",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-04-four-slot-report.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-04"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/broker-comparison/complete/comparison.json",
+        "evidence/broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "ac-05",
+      "source_ids": [
+        "US3",
+        "AC-05",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-05-offline-review.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-05"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/broker-comparison/complete/comparison.json",
+        "evidence/broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "ac-06",
+      "source_ids": [
+        "US3",
+        "AC-06",
+        "FR-002",
+        "FR-003",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-06-incomplete-trial.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-06"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/broker-comparison/incomplete/comparison.json",
+        "evidence/broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "ac-07",
+      "source_ids": [
+        "US3",
+        "AC-07",
+        "FR-004",
+        "FR-005",
+        "FR-007",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-07-contradiction.md",
+      "status": "implemented",
+      "mode": "recorded-simulation",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-07"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "tests/test_broker_comparison_evidence.py",
+        "evidence/broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "ac-08",
+      "source_ids": [
+        "US3",
+        "AC-08",
+        "FR-008",
+        "FR-009",
+        "specs/002-compare-broker-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/ac-08-scoped-reset.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "broker-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "ac-08"
+          ],
+          "control_ids": [
+            "broker-inspection",
+            "broker-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/broker-comparison/complete/comparison.json",
+        "evidence/broker-comparison/qualification.json"
+      ]
     }
   ],
   "controls": [
@@ -495,6 +880,39 @@
       "visual_ids": [
         "reset-recovery",
         "reset-recovery-annotation"
+      ]
+    },
+    {
+      "id": "broker-launch",
+      "label": "Compare the four inventory slots",
+      "role": "operator",
+      "group": "launch-and-compare",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "ac-04",
+        "ac-04-annotation"
+      ]
+    },
+    {
+      "id": "broker-inspection",
+      "label": "Replay recorded observations",
+      "role": "reviewer",
+      "group": "inspect-observations",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "ac-05",
+        "ac-05-annotation"
+      ]
+    },
+    {
+      "id": "broker-reset",
+      "label": "Confirm the owned project reset",
+      "role": "operator",
+      "group": "reset-and-recover",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "ac-08",
+        "ac-08-annotation"
       ]
     }
   ]

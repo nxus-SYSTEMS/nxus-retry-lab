@@ -1,0 +1,100 @@
+{
+  "comparison_id": "3399582e63484d5387ffb558a92f439e",
+  "fault": "postcommit-preack",
+  "fixture_sha256": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+  "reason": null,
+  "report": {
+    "path": "report.md",
+    "sha256": "46bc999abce57d7796ba825181c26f232ab9cce501873957acd28ccb92ab029a"
+  },
+  "scenario": "inventory",
+  "schema_version": 2,
+  "slots": {
+    "jetstream": {
+      "naive": {
+        "contradictions": [],
+        "destination": {
+          "consumer": "retry-lab-worker",
+          "stream": "retry-lab-93658d1c466d46daad596dc9bed89552",
+          "subject": "retry-lab-93658d1c466d46daad596dc9bed89552"
+        },
+        "gaps": [],
+        "manifest": {
+          "path": "trials/jetstream/naive.manifest.json",
+          "sha256": "927e817676931511a46ebc12e7089add6f8e41a7f1d6b9dddc8958396c4fdd59"
+        },
+        "reason": null,
+        "run_id": "93658d1c466d46daad596dc9bed89552",
+        "status": "verified",
+        "trace": {
+          "path": "trials/jetstream/naive.jsonl",
+          "sha256": "72dfd42fc56b11f90ae060c9bbca0a595d637db3863343cf78e10ee3a1d45912"
+        }
+      },
+      "protected": {
+        "contradictions": [],
+        "destination": {
+          "consumer": "retry-lab-worker",
+          "stream": "retry-lab-60cbf20270b94603a5c2db37076eaaf9",
+          "subject": "retry-lab-60cbf20270b94603a5c2db37076eaaf9"
+        },
+        "gaps": [],
+        "manifest": {
+          "path": "trials/jetstream/protected.manifest.json",
+          "sha256": "74a305eecc5fce84b48175560d7e169c3379429e2c60cc0705d2cd7be63326c3"
+        },
+        "reason": null,
+        "run_id": "60cbf20270b94603a5c2db37076eaaf9",
+        "status": "verified",
+        "trace": {
+          "path": "trials/jetstream/protected.jsonl",
+          "sha256": "dedb3a5ad201f4a6ab71a68940899540bcf0cb0eefadb94a82d6ed26e4f860a9"
+        }
+      }
+    },
+    "rabbitmq": {
+      "naive": {
+        "contradictions": [],
+        "destination": {
+          "queue": "retry-lab-5ed00d335ddd4f8c93c03a798219137d"
+        },
+        "gaps": [],
+        "manifest": {
+          "path": "trials/rabbitmq/naive.manifest.json",
+          "sha256": "ccaeebbb7484eeada572a909c8a42cccc6a92d94878a0423bd20ff6f4e1bb357"
+        },
+        "reason": null,
+        "run_id": "5ed00d335ddd4f8c93c03a798219137d",
+        "status": "verified",
+        "trace": {
+          "path": "trials/rabbitmq/naive.jsonl",
+          "sha256": "752638a65d016f1bfe1ae5c262fa86a190fe8a3e294d64f948887eb3c391a851"
+        }
+      },
+      "protected": {
+        "contradictions": [],
+        "destination": {
+          "queue": "retry-lab-72e5a4a081be49f9bf6be602ed6445f4"
+        },
+        "gaps": [],
+        "manifest": {
+          "path": "trials/rabbitmq/protected.manifest.json",
+          "sha256": "3bb0e6d0863bb86d71a27713a1043574f0423fcb5a569e88ef62e9c2934f3e7f"
+        },
+        "reason": null,
+        "run_id": "72e5a4a081be49f9bf6be602ed6445f4",
+        "status": "verified",
+        "trace": {
+          "path": "trials/rabbitmq/protected.jsonl",
+          "sha256": "779d0e93e3e7f1742e52cea3db1305db95e1b5a69f88f7a7fb9d1b4837033c5d"
+        }
+      }
+    }
+  },
+  "source": {
+    "revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+    "working_tree": "clean"
+  },
+  "source_scope": "committed",
+  "status": "verified"
+}

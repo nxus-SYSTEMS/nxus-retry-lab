@@ -1,8 +1,30 @@
 # Code walkthrough
 
+Reviewed on 2026-12-10 local time against clean execution revision `087694e380544bde45a803f9e8055bc105ba52ff`. The qualification records the UTC execution time, tested source hashes, and retained artifact hashes. [Comparison qualification](../../../evidence/broker-comparison/qualification.json) · [Architecture](architecture.md)
+
+## Broker comparison
+
+| To trace | Implementation | Tests and evidence |
+| --- | --- | --- |
+| Start, compare, report, reset | `main()` dispatches `start --profile broker-comparison`, `compare-brokers`, `report`, and exact-name `reset`. `validate_output()` checks the proposed outside-checkout path. `create_output()` claims it after the comparison has established ownership. [CLI](../../../src/retry_lab/__main__.py) · [Output boundary](../../../src/retry_lab/trace.py) | [CLI tests](../../../tests/test_retry_cli.py) · [Scoped reset walkthrough](../../user/walkthroughs/ac-08-scoped-reset.md) |
+| Ownership and isolation | `run_broker_comparison()` creates a separate `RunSpec` for each broker-mode pair and holds `LabEnvironment.comparison()` through cleanup and export. `ComparisonSession.ready()` checks the same owned project. `RunSpec.broker_destination` binds the selected queue or JetStream stream and durable pull consumer. The PostgreSQL run stores its protection mode. [Runner](../../../src/retry_lab/runner.py) · [Environment](../../../src/retry_lab/environment.py) · [Contracts](../../../src/retry_lab/contracts.py) | [Ownership tests](../../../tests/test_retry_environment.py) · [Trial contract tests](../../../tests/test_broker_trial_contract.py) · [Live reset safety check](../../../tests/acceptance/test_broker_comparison.py) |
+| Publish once and correlate redelivery | `_publish()` selects the verified adapter. `RabbitTransport.publish()` requires routed confirmation, and its deliveries carry the broker redelivery flag. `JetStreamTransport.prepare()` creates the run-scoped stream and durable pull consumer before `publish()`. `start_consumer()` binds each worker to the original durable consumer, and `receive()` records the stream and consumer sequences and delivery count. [Supervisor](../../../src/retry_lab/runner.py) · [RabbitMQ adapter](../../../src/retry_lab/transports/rabbitmq.py) · [JetStream adapter](../../../src/retry_lab/transports/jetstream.py) | [RabbitMQ adapter tests](../../../tests/test_retry_rabbitmq.py) · [JetStream adapter tests](../../../tests/test_retry_jetstream.py) · [Protected pair acceptance](../../../tests/acceptance/test_broker_comparison.py) |
+| Commit, checkpoint, and recover | `_worker_events()` calls `Store.apply_delivery()` before reporting the commit. `_observe_run()` uses `Store.readback()` on separate read-only connections before publication, at the parked checkpoint, and after recovery. `Worker.finish()` confirms the first process exited before replacement. The replacement's adapter records its acknowledgment attempt and any separately observed receipt. [Worker and supervisor](../../../src/retry_lab/runner.py) · [Store](../../../src/retry_lab/store.py) | [Supervisor deadline and order tests](../../../tests/test_retry_supervisor.py) · [Four live trial traces](../../../evidence/broker-comparison/complete/report.md) |
+| Write and replay the verdict | `Trace.append()` orders and attributes v2 events. `write_broker_comparison()` records the four slots, hashes the artifacts and finalizes the index. `verify_broker_trial()` checks attributable evidence and `verify_broker_comparison()` matches trial inputs and computes the aggregate. On replay, `read_comparison()` dispatches by index version. `_read_v2_comparison()` verifies artifacts and recomputes the verdict and report. [Trace](../../../src/retry_lab/trace.py) · [Bundle writer](../../../src/retry_lab/comparison_evidence.py) · [Offline reader](../../../src/retry_lab/report.py) | [Evidence integrity and replay tests](../../../tests/test_broker_comparison_evidence.py) · [Legacy replay tests](../../../tests/test_trace_report.py) · [Complete index](../../../evidence/broker-comparison/complete/comparison.json) |
+
+### Follow a trial from publish to verdict
+
+1. Start in `run_broker_comparison()` with the validated ten-unit seed and one-unit request. Each `_observe_run()` verifies the fresh initial readback before emitting one publisher attempt. Find that trial's destination, accepted publication, original delivery, and body identity in the trace. [JetStream protected manifest](../../../evidence/broker-comparison/complete/trials/jetstream/protected.manifest.json) · [JetStream protected trace](../../../evidence/broker-comparison/complete/trials/jetstream/protected.jsonl)
+2. Follow the commit, parked checkpoint, independent readback and forced exit. The second worker reattaches to the same destination. Across the four qualified trials, the checkpoint readback found stock 9 with one reservation. The two protected trials retained their original IDs at stock 9. The two naïve trials finished at stock 8 with two reservations. [Complete recorded report](../../../evidence/broker-comparison/complete/report.md)
+3. Open `report` after teardown to recompute the verdict. JetStream recorded its replacement broker receipt in this capture. RabbitMQ recorded receipt unknown. The real checkpoint-loss test returned exit 2 with the final effect unknown. The deterministic `_ac07_reports()` test fixture returned exit 1 for a deliberately wrong recovery stock value. [Offline review](../../user/walkthroughs/ac-05-offline-review.md) · [Live incomplete trial](../../user/walkthroughs/ac-06-incomplete-trial.md) · [Synthetic contradiction](../../user/walkthroughs/ac-07-contradiction.md)
+
+The qualified scope is inventory on local macOS ARM64. Cross-broker scheduling is the next increment. Human Persona and Support/Admin acceptance remain pending. [Qualification limits](../../../evidence/broker-comparison/qualification.json) · [Persona trace index](../persona-story-test-index.md)
+
+## Historical Alpha walkthrough
+
 Reviewed on 2026-12-10 against clean execution revision `9425cabb99d1cda3738346fcef20d8e5d617b65f`. The [architecture](architecture.md) shows the process boundaries. The [demo runbook](../../demo-runbook.md) gives the exact operator commands.
 
-## Find the relevant code
+### Find the relevant code
 
 | To trace | Implementation | Tests and evidence |
 | --- | --- | --- |
@@ -14,13 +36,13 @@ Reviewed on 2026-12-10 against clean execution revision `9425cabb99d1cda3738346f
 | Scheduling capacity and recovery | `Store._book()` inserts the appointment and each resource allocation inside a savepoint. The allocation key is scoped by run, resource kind, resource ID and UTC start. `_read_scheduling()` returns the committed appointment and allocations for verification. [Booking and readback](../../../src/retry_lab/store.py) · [Fixture](../../../scenarios/scheduling.json) | `test_a07_replay_uses_shared_crash_harness`, `test_a08_distinct_bookings_respect_capacity`, `test_a09_reused_intent_for_available_slot_is_terminal` in [scheduling acceptance](../../../tests/acceptance/test_rabbitmq_scheduling.py) · [A07 evidence](../../../evidence/scheduling/comparison.json) · [A08–A09 evidence](../../../evidence/scheduling/capacity-verification.json) |
 | Capture and replay the evidence | `Trace.append()` assigns observation order. `write_run()` and `write_comparison()` export artifacts and link their hashes. The CLI's `trace.read_comparison()` import resolves to `report.read_comparison()`. The reader checks the artifact paths and hashes, trace causality, independent committed effects and agreement across legs. [Capture](../../../src/retry_lab/trace.py) · [Offline verifier](../../../src/retry_lab/report.py) | [Capture tests](../../../tests/test_retry_trace_capture.py) · [Offline verifier tests](../../../tests/test_trace_report.py) · `test_incomplete_live_run` in [live evidence acceptance](../../../tests/acceptance/test_rabbitmq_evidence.py) · [A10 evidence](../../../evidence/qualification/clean-checkout.json) |
 
-## Follow a request
+### Follow a request
 
 1. Start at `run_comparison()` and `_load_fixture()`. Each mode reads the same synthetic request, scoped to its own run. The supervisor publishes it once and records the confirmation. [Inventory fixture](../../../scenarios/inventory.json) · [Scheduling fixture](../../../scenarios/scheduling.json) · [Supervisor](../../../src/retry_lab/runner.py)
 2. Follow `_worker_events()` through `Store.apply_delivery()` and back. At the postcommit checkpoint the store call has returned. In the protected precommit case the test hook blocks inside the open transaction, with receipt, result and reservation staged. [Supervisor and hooks](../../../src/retry_lab/runner.py) · [Outer delivery transaction](../../../src/retry_lab/store.py)
 3. Open the comparison index, then follow the selected leg's manifest and trace. Use the manifest's `readback_refs` to locate the two independent snapshots. For A10 the partial index gives the unwitnessed checkpoint reason and the absent protected leg. The trace has no independent readback. [Inventory index](../../../evidence/inventory/comparison.json) · [Scheduling index](../../../evidence/scheduling/comparison.json) · [Partial index](../../../evidence/qualification/incomplete/comparison.json)
 
-## Operator walkthroughs
+### Operator walkthroughs
 
 The [walkthrough catalog](../../user/walkthroughs/catalog.json) maps these guides to their control visuals and evidence.
 
@@ -29,7 +51,7 @@ The [walkthrough catalog](../../user/walkthroughs/catalog.json) maps these guide
 - Scheduling. [A07 booking replay](../../user/walkthroughs/a07-scheduling-replay.md) · [A08 resource contention](../../user/walkthroughs/a08-resource-contention.md) · [A09 changed slot](../../user/walkthroughs/a09-changed-slot.md)
 - Offline review. [A10 clean checkout and incomplete run](../../user/walkthroughs/a10-clean-checkout-evidence.md)
 
-## Small team-review change
+### Small team-review change
 
 Use a disposable worktree to change only the event and operation identifiers in the synthetic inventory fixture. Run the inventory comparison in a fresh project following the runbook exercise. Check that the new IDs match on both deliveries in each leg and that the committed stock and reservation counts still match the comparison. Preserve distinct run IDs, one confirmed publish per leg, and the original event and operation IDs across redelivery. [Fixture exercise and cleanup](../../demo-runbook.md#try-one-synthetic-fixture-change)
 

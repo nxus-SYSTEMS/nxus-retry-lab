@@ -22,3 +22,28 @@ For the local operator, target 1 marks exact project confirmation. Target 2 cove
 
 ![Recorded exact project confirmation and incomplete replay exit code 2](../../../assets/ui/walkthroughs/reset-recovery.png)
 ![Separate numbered annotations targeting reset confirmation and incomplete report outcome](../../../assets/ui/walkthroughs/reset-recovery-annotation.svg)
+
+## Broker comparison controls
+
+These excerpts come from the reviewed local inventory comparison. The original captures and numbered SVG layers are separate. The rendered text retains the observed values and replaces machine-specific arguments with placeholders. [Qualification and provenance](../../../evidence/broker-comparison/qualification.json)
+
+### Run and review four slots
+
+Target 1 marks the comparison command. The four statuses identify RabbitMQ and JetStream in both modes, with the stock sequence for each trial. [Comparison walkthrough](ac-04-four-slot-report.md)
+
+![Recorded four-slot inventory verdict and each stock sequence](../../../assets/ui/walkthroughs/broker-comparison/ac-04.png)
+![Separate target marking the comparison command](../../../assets/ui/walkthroughs/broker-comparison/ac-04-annotation.svg)
+
+### Read recorded observations offline
+
+Target 1 marks the report command used after teardown. Trace the status and independent readback references to the original artifacts. [Offline review](ac-05-offline-review.md)
+
+![Recorded offline command and four verified trial outcomes](../../../assets/ui/walkthroughs/broker-comparison/ac-05.png)
+![Separate target marking the offline report command](../../../assets/ui/walkthroughs/broker-comparison/ac-05-annotation.svg)
+
+### Confirm exact reset
+
+Target 1 marks the reset command. The recorded result identifies the removed test project and the verified status of its retained export. [Scoped reset](ac-08-scoped-reset.md)
+
+![Recorded opt-in start, exact reset and successful replay of the preserved export](../../../assets/ui/walkthroughs/broker-comparison/ac-08.png)
+![Separate target marking the exact-name reset command](../../../assets/ui/walkthroughs/broker-comparison/ac-08-annotation.svg)

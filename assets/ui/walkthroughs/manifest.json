@@ -175,6 +175,281 @@
       "limitations": [
         "Historical execution reference. The capture is a recorded terminal excerpt with a local static presentation."
       ]
+    },
+    {
+      "id": "ac-01",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-01.png",
+      "sha256": "258f958cc0e1c7e6b744d1e48a386b4831242fca7e263e021acae322c539b78c",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-01",
+      "action": "Witness the protected crash checkpoint",
+      "result": "Both protected workers reached the same checkpoint.",
+      "role": "operator",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-02",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-02.png",
+      "sha256": "355ada6e1e862865f753d280eee94db6c701bb337c053479df4e77d243d2c649",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-02",
+      "action": "Inspect the committed result after protected recovery",
+      "result": "Both protected trials recovered stock 9 and their original reservation.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-03",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-03.png",
+      "sha256": "93da14939d2e203ab09c4c259398b56efbcb9ebc733c2c7a20f5cdcdbdafa53f",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-03",
+      "action": "Inspect the matched naïve duplicate effect",
+      "result": "Both naïve trials finish at stock 8 and retain two reservation IDs.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-04",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-04.png",
+      "sha256": "9e5ec0c7ae7ee3ad479a5d84a7ed18195a256711be1627e1589fad230f558376",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-04",
+      "action": "Read the verified four-slot inventory verdict",
+      "result": "Both brokers and both modes are verified in the same comparison.",
+      "role": "operator",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-04-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-04-annotation.svg",
+      "sha256": "10684f377fa21daf75758dca58f4616a2290e8109e057e58325015db78a8900c",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-04",
+      "action": "Compare and inspect verdict",
+      "result": "Highlights control 1 in the original capture.",
+      "role": "operator",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": "ac-04",
+      "placements": [
+        {
+          "x": 34,
+          "y": 88,
+          "width": 2092,
+          "height": 63
+        }
+      ],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-05",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-05.png",
+      "sha256": "4b52c662a1b156f7d593d8bc91b71bd30826590c1b2b6a7601973bdb921aae94",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-05",
+      "action": "Replay the retained complete comparison after reset",
+      "result": "Recorded replay independently verified all four slots.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-05-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-05-annotation.svg",
+      "sha256": "4ee4f391c44a7e451ef001032512443fa64daccfec0a0ce11ab3e10f15c9a0d2",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-05",
+      "action": "Replay retained observations",
+      "result": "Highlights control 1 in the original capture.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": "ac-05",
+      "placements": [
+        {
+          "x": 34,
+          "y": 88,
+          "width": 2092,
+          "height": 63
+        }
+      ],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-06",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-06.png",
+      "sha256": "71bf4de66c8252d150c0772ffce9b74d7e22ad9cc19b78ba3de5e7d779b13b04",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-06",
+      "action": "Replay a real trial missing its checkpoint observation",
+      "result": "Replay located the protected JetStream checkpoint gap.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-07",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-07.png",
+      "sha256": "ebf692798b07a0bfee9cd03385bb3662eaee2d337ccfbf80806e401954565e01",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-07",
+      "action": "Replay a synthetic business contradiction with complete evidence",
+      "result": "A valid synthetic contradiction returned exit 1.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments.",
+        "Deterministic synthetic contradiction fixture. No live wrong business value was induced."
+      ]
+    },
+    {
+      "id": "ac-08",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-08.png",
+      "sha256": "b00ce6ab671d0a4e5b675878aeef4489c8a71c416d11177771a616d71d9ff755",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-08",
+      "action": "Reproduce the profile and reset the exact owned project",
+      "result": "Only the named lab was removed. The complete export remained reviewable.",
+      "role": "operator",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
+    },
+    {
+      "id": "ac-08-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/broker-comparison/ac-08-annotation.svg",
+      "sha256": "babc5da6dc7df57aaf9d1cee1cb966f571c1e70f52cd098caca76685b58c31c5",
+      "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+      "working_tree_state": "clean",
+      "scenario": "ac-08",
+      "action": "Confirm exact reset",
+      "result": "Highlights control 1 in the original capture.",
+      "role": "operator",
+      "viewport": {
+        "width": 2160,
+        "height": 600
+      },
+      "width": 2160,
+      "height": 600,
+      "source_visual_id": "ac-08",
+      "placements": [
+        {
+          "x": 34,
+          "y": 181,
+          "width": 2092,
+          "height": 63
+        }
+      ],
+      "limitations": [
+        "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
+      ]
     }
   ]
 }

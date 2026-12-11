@@ -97,7 +97,9 @@
         "shared-inventory-trial",
         "four-slot-comparison"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-002",
@@ -118,7 +120,9 @@
         "shared-inventory-trial",
         "four-slot-comparison"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-003",
@@ -143,7 +147,9 @@
         "shared-inventory-trial",
         "four-slot-comparison"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-004",
@@ -164,7 +170,9 @@
         "shared-inventory-trial",
         "four-slot-comparison"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-005",
@@ -181,7 +189,9 @@
       "capability_ids": [
         "four-slot-comparison"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-006",
@@ -207,7 +217,9 @@
         "offline-evidence",
         "review-and-training"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-007",
@@ -230,7 +242,9 @@
         "four-slot-comparison",
         "offline-evidence"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-008",
@@ -262,7 +276,9 @@
         "offline-evidence",
         "review-and-training"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     },
     {
       "id": "FR-009",
@@ -292,7 +308,9 @@
         "offline-evidence",
         "review-and-training"
       ],
-      "evidence_refs": []
+      "evidence_refs": [
+        "evidence/broker-comparison/flight-deck-runtime.json"
+      ]
     }
   ],
   "capabilities": [
@@ -322,7 +340,7 @@
     },
     {
       "id": "four-slot-comparison",
-      "title": "Protected and na\u00efve outcomes on both brokers",
+      "title": "Protected and naïve outcomes on both brokers",
       "depends_on": [
         "shared-inventory-trial"
       ],

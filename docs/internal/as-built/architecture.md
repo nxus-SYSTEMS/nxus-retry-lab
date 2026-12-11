@@ -1,8 +1,50 @@
 # As-built architecture
 
+Broker comparison reviewed on 2026-12-10 against clean execution revision `087694e380544bde45a803f9e8055bc105ba52ff`. The qualification binds the four inventory trials, scoped reset and offline review to that revision. [Broker comparison qualification](../../../evidence/broker-comparison/qualification.json)
+
 Reviewed on 2026-12-10 against clean execution revision `9425cabb99d1cda3738346fcef20d8e5d617b65f`. The A10 record binds the clean-checkout comparisons, scoped reset, and offline reports to that revision. [Clean-checkout evidence](../../../evidence/qualification/clean-checkout.json)
 
-## Components and ownership
+## Broker comparison components and ownership
+
+The opt-in `broker-comparison` profile adds a NATS JetStream service and data volume on the existing owned Compose network. `LabEnvironment` verifies the resource inventory and loopback bindings, then probes AMQP, PostgreSQL and authenticated JetStream account info. Monitoring stays inside the NATS container. A per-project lock covers comparison readiness, the four trials, cleanup and export. Exact-name reset removes the owned Docker scope. Evidence stays outside the checkout. [Environment adapter](../../../src/retry_lab/environment.py) · [Profiles and pinned images](../../../compose.yaml)
+
+`run_broker_comparison` runs four separate inventory slots over the same request, PostgreSQL schema and supervised worker path. RabbitMQ uses a run-scoped durable classic queue and a manual-ack consumer. JetStream uses a run-scoped file-backed stream with a named, explicit-ack pull consumer. The JetStream replacement binds the existing durable after the original worker exits. The same stream sequence and delivery counts 1 then 2 identify the redelivery, while RabbitMQ supplies its redelivery flag after the connection closes. Each broker records one accepted publisher call per trial. [Shared supervisor](../../../src/retry_lab/runner.py) · [RabbitMQ transport](../../../src/retry_lab/transports/rabbitmq.py) · [JetStream transport](../../../src/retry_lab/transports/jetstream.py)
+
+The worker commits through `Store` and reports over a private pipe. The supervisor reads independent PostgreSQL snapshots at the start, while the original worker is parked after commit, and after replacement. Protected mode retains one effect and returns the original result. Naïve mode commits two effects across the same two deliveries. The replacement acknowledgment attempt and any broker confirmation are separate observations. The clean capture recorded confirmation for JetStream and unknown receipt for RabbitMQ. [Store](../../../src/retry_lab/store.py) · [Clean four-slot report](../../../evidence/broker-comparison/complete/report.md)
+
+### Broker comparison data flow
+
+```mermaid
+flowchart LR
+    CLI["retry-lab CLI"]
+    Env["LabEnvironment and project lock"]
+    S["Shared supervisor"]
+    W["Original and replacement workers"]
+    Out["Contained v2 evidence bundle"]
+    R["Offline reader"]
+    subgraph Lab["Owned local Compose project"]
+        MQ["RabbitMQ durable queue"]
+        JS["JetStream file stream and named durable"]
+        PG["PostgreSQL run namespace"]
+    end
+    CLI -->|start and reset| Env
+    CLI -->|compare-brokers| S
+    CLI -->|report| R
+    Env -->|verify and manage| Lab
+    S -->|one accepted publish per trial| MQ
+    S -->|one accepted publish per trial| JS
+    S -->|spawn, observe and confirm exit| W
+    S -->|independent readbacks| PG
+    W <-->|receive and settle| MQ
+    W <-->|receive and settle| JS
+    W -->|transaction| PG
+    S -->|write observations and hashes| Out
+    R -->|validate and recompute verdict| Out
+```
+
+Each trial selects one broker adapter. The reader validates the contained artifact hashes and attribution before recomputing the four-slot verdict. It reads both v1 Alpha and v2 comparison bundles after teardown, and the base locked installation can perform v2 replay without NATS. The checkpoint-loss trial retains the observed prefix with an unknown final effect. [v2 writer](../../../src/retry_lab/comparison_evidence.py) · [Offline reader](../../../src/retry_lab/report.py) · [Partial recorded replay](../../../evidence/broker-comparison/incomplete/report.md)
+
+## Alpha components and ownership
 
 - The `retry-lab` CLI routes `start` and `reset` to the environment adapter, `run` and `compare` to the supervisor, and `report` to the offline reader. The supervisor runs both protection modes with the same fixture and fault in separate run namespaces. [Command and code map](code-walkthrough.md)
 - `LabEnvironment` uses the selected local Unix-socket Docker context, pins the service images, checks ownership, and probes the loopback AMQP and PostgreSQL endpoints. The project owns its network and volumes. The environment adapter supplies disposable credentials from a private, ignored per-project file. [Environment adapter](../../../src/retry_lab/environment.py) · [Compose profile](../../../compose.yaml)
@@ -77,6 +119,6 @@ sequenceDiagram
 
 ## Operational limits
 
-A client acknowledgment attempt has an unknown broker receipt in this lab. An ambiguous publish ends the run without another publish. The supervisor records timeout or missing evidence as incomplete and preserves any captured observations. The offline reader checks artifact hashes, causal order and independent readbacks. Its three outcomes distinguish verified results, observed contradictions and missing proof. [Report verifier](../../../src/retry_lab/report.py) · [Evidence contract](../../../specs/001-retry-recovery-lab/contracts/message-evidence.md)
+An Alpha RabbitMQ acknowledgment attempt has an unknown broker receipt. An ambiguous publish ends the run without another publish. The supervisor records timeout or missing evidence as incomplete and preserves any captured observations. The offline reader checks artifact hashes, causal order and independent readbacks. Its three outcomes distinguish verified results, observed contradictions and missing proof. [Report verifier](../../../src/retry_lab/report.py) · [Evidence contract](../../../specs/001-retry-recovery-lab/contracts/message-evidence.md)
 
-Exact-name reset verifies the owned scope and removes its containers, network and volumes. Exported evidence lives in fresh directories outside the checkout and stays available after reset. The verified scope is the local synthetic lab with one broker and one transactional store. [Demo runbook](../../demo-runbook.md) · [Product decisions](../../product/decisions.md)
+Exact-name reset verifies the owned scope and removes its containers, network and volumes. Exported evidence lives in fresh directories outside the checkout and stays available after reset. The Alpha scheduling cases use RabbitMQ. The clean four-slot inventory capture covers the local macOS ARM64 host and the pinned single-node broker and store containers. The 30-second JetStream acknowledgment wait is a configured recovery condition. [Comparison phase limits](../../../specs/002-compare-broker-recovery/contracts/runner-cli.md#deadlines-and-incomplete-runs) [Demo runbook](../../demo-runbook.md) · [Product decisions](../../product/decisions.md)

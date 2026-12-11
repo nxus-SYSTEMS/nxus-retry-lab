@@ -1,0 +1,54 @@
+{
+  "artifacts": [
+    {
+      "path": "evidence/broker-comparison/complete/comparison.json",
+      "sha256": "c93a76998207f86961b2a4e20b20d3463f49f9bdd589340ed3e164da75a9c00d"
+    },
+    {
+      "path": "evidence/broker-comparison/incomplete/comparison.json",
+      "sha256": "15ceebe96c083f101bc1cf6d771871f7edf0eb1c4112d0512601ced4f86cd72a"
+    },
+    {
+      "path": "evidence/broker-comparison/qualification.json",
+      "sha256": "b3280e3c18a8e183c7ca7d7a64343dfa529c268863f0f69e1ca15aa3f36eb527"
+    }
+  ],
+  "executed_at": "2026-12-11T02:52:37.631401+00:00",
+  "kind": "qualification",
+  "result": "PASS",
+  "schema_version": 1,
+  "scope": [
+    "FR-001",
+    "FR-002",
+    "FR-003",
+    "FR-004",
+    "FR-005",
+    "FR-006",
+    "FR-007",
+    "FR-008",
+    "FR-009"
+  ],
+  "scope_hashes": {
+    "compose.yaml": "8af8e8421f476ebdc78ac7be7507f7bb1c06435e1b3a711382d014a01ba6d908",
+    "pyproject.toml": "e297a22e5024eabc4f206b07e6a91424db43a68f07b16297dbb498bec3716dbb",
+    "scenarios/inventory.json": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "a9d219ef2e371a7fa9504bb638570d3cefcd1f42b4b50a6a3bfa50a26dfdd9e9",
+    "src/retry_lab/comparison_evidence.py": "b944a8c7a16ef6184ac01c571cbc1494caa854e5542150686eb4cdf9c07ddedc",
+    "src/retry_lab/contracts.py": "e10046b66ec26a76509939b5636dc6983e1dbaa023e40e0ec9ee2334a599c86b",
+    "src/retry_lab/environment.py": "3ca2fc5a5554b1ef47f8fad64aaee7a2ca6ef07b52b4ccdca29caee1c766b81c",
+    "src/retry_lab/report.py": "fa72c50245b0b92dc8b65d1add3e6f8b82de930c0da0420e475470547b1c5230",
+    "src/retry_lab/runner.py": "34868348a5a0387eddcd3b90c38422eb1ba7b77b939c3ac7fbf80bf21a15dea8",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "252d799b31bbeda2d4fd4dd21ae1d96f545178391bc54508d0ebe86b38428030",
+    "src/retry_lab/trace.py": "123498f719f284d4d8d7d81b420819554294d5e5d189b81a2666e153b3db3b4d",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/jetstream.py": "1c1fc20a0ed1958fd0c466bae7173c57656e52fceb5f343101891eef223d2261",
+    "src/retry_lab/transports/rabbitmq.py": "2f829779b125c72f559b9135f61e03551a5b37f50b1f051afed60ecb299f5b8a",
+    "tests/acceptance/test_broker_comparison.py": "524ec413dbf5f7c4cf28c601392825cb43d3abe7ec2a1ae1221dac6e33cac93d",
+    "uv.lock": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+  },
+  "source_revision": "087694e380544bde45a803f9e8055bc105ba52ff"
+}

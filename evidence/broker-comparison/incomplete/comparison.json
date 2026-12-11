@@ -1,0 +1,82 @@
+{
+  "comparison_id": "40ca56a7fd124aa2b095569711d9333f",
+  "fault": "postcommit-preack",
+  "fixture_sha256": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+  "reason": "One or more trials lack required or matching evidence.",
+  "report": {
+    "path": "report.md",
+    "sha256": "599ac8466841d59ea434910db7cf0fe4c6ef7baf0db9a1e1e2745d1976306f1b"
+  },
+  "scenario": "inventory",
+  "schema_version": 2,
+  "slots": {
+    "jetstream": {
+      "naive": {
+        "contradictions": [],
+        "destination": null,
+        "gaps": [
+          "The checkpoint-loss exercise runs only protected JetStream."
+        ],
+        "manifest": null,
+        "reason": "The checkpoint-loss exercise runs only protected JetStream.",
+        "run_id": null,
+        "status": "unstarted",
+        "trace": null
+      },
+      "protected": {
+        "contradictions": [],
+        "destination": {
+          "consumer": "retry-lab-worker",
+          "stream": "retry-lab-f2da1c7c820b45e7a5a05adf5e5abd93",
+          "subject": "retry-lab-f2da1c7c820b45e7a5a05adf5e5abd93"
+        },
+        "gaps": [
+          "Expected exactly one postcommit checkpoint observation."
+        ],
+        "manifest": {
+          "path": "trials/jetstream/protected.manifest.json",
+          "sha256": "e4016a08375b977cc8e918685cf6d0118e997fb1e600974fe6e3805864c4dbce"
+        },
+        "reason": "Timed out awaiting checkpoint_observed. Inspect the retained evidence before retrying.",
+        "run_id": "f2da1c7c820b45e7a5a05adf5e5abd93",
+        "status": "incomplete",
+        "trace": {
+          "path": "trials/jetstream/protected.jsonl",
+          "sha256": "26bd7676f2165d161833f2b250b970f876176635080acb284fc76f0a472950c3"
+        }
+      }
+    },
+    "rabbitmq": {
+      "naive": {
+        "contradictions": [],
+        "destination": null,
+        "gaps": [
+          "The checkpoint-loss exercise runs only protected JetStream."
+        ],
+        "manifest": null,
+        "reason": "The checkpoint-loss exercise runs only protected JetStream.",
+        "run_id": null,
+        "status": "unstarted",
+        "trace": null
+      },
+      "protected": {
+        "contradictions": [],
+        "destination": null,
+        "gaps": [
+          "The checkpoint-loss exercise runs only protected JetStream."
+        ],
+        "manifest": null,
+        "reason": "The checkpoint-loss exercise runs only protected JetStream.",
+        "run_id": null,
+        "status": "unstarted",
+        "trace": null
+      }
+    }
+  },
+  "source": {
+    "revision": "087694e380544bde45a803f9e8055bc105ba52ff",
+    "working_tree": "clean"
+  },
+  "source_scope": "committed",
+  "status": "incomplete"
+}

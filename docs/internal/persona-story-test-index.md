@@ -1,5 +1,18 @@
 # Persona, story, code and test index
 
+## Broker comparison
+
+The source-bound run used `087694e380544bde45a803f9e8055bc105ba52ff` on macOS ARM64 with CPython 3.11.13. Named Persona pins and validation with the intended roles remain pending. [Native story index](../product/user-stories.md) · [Qualification, scope hashes and environment](../../evidence/broker-comparison/qualification.json)
+
+| Persona mapping and story origin | Native story and implementation | Executed case evidence |
+| --- | --- | --- |
+| Integration engineer pending · Supplied comparison goal, using Alpha inventory | [US1](../../specs/002-compare-broker-recovery/spec.md#user-story-1--verify-protected-recovery-across-both-brokers-p1) · [Shared supervisor](../../src/retry_lab/runner.py), [RabbitMQ adapter](../../src/retry_lab/transports/rabbitmq.py) and [JetStream adapter](../../src/retry_lab/transports/jetstream.py) | AC-01 and AC-02 · [Live comparison tests](../../tests/acceptance/test_broker_comparison.py) and [retained comparison](../../evidence/broker-comparison/complete/comparison.json). Both protected trials witnessed the checkpoint before acknowledgment, then recovered their own original reservation ID with stock 9 and one reservation. |
+| Application engineer pending · Inferred from the Alpha negative control | [US2](../../specs/002-compare-broker-recovery/spec.md#user-story-2--show-the-duplicate-effect-in-the-control-p2) · [PostgreSQL transactions](../../src/retry_lab/store.py) and [matched verifier](../../src/retry_lab/report.py) | AC-03 and AC-04 · [Four-slot acceptance test](../../tests/acceptance/test_broker_comparison.py) and [retained report](../../evidence/broker-comparison/complete/report.md). Both naïve trials retained the original and committed a second one-unit reservation. The report separates broker delivery facts from independently read effects. |
+| Reviewer or demo producer pending · Inferred from Alpha evidence and reproduction | [US3](../../specs/002-compare-broker-recovery/spec.md#user-story-3--reproduce-or-review-the-comparison-p2) · [Evidence integrity](../../src/retry_lab/comparison_evidence.py), [offline verifier](../../src/retry_lab/report.py) and [CLI entry point](../../src/retry_lab/__main__.py) | AC-05 and AC-08 · [Clean-checkout replay and reset](../../evidence/broker-comparison/qualification.json). AC-06 · [Retained real JetStream checkpoint-loss trace](../../evidence/broker-comparison/incomplete/comparison.json), replayed as incomplete with an unknown final effect. AC-07 · [Deterministic verifier test](../../tests/test_broker_comparison_evidence.py) modeled a fully witnessed contradiction and produced exit 1. |
+| Support/Admin pending · Inferred from US3 recovery and ownership needs | [US3](../../specs/002-compare-broker-recovery/spec.md#user-story-3--reproduce-or-review-the-comparison-p2) · [Recovery instructions](../user/recovery.md) and [project ownership and reset](../../src/retry_lab/environment.py) | The [live scoped-reset test](../../tests/acceptance/test_broker_comparison.py) exercised wrong-checkout refusal, survival of an unrelated project and preserved evidence after teardown. Review phase identification, exact reset, and escalation with the intended role once a Persona is selected. [Execution scope](../../evidence/broker-comparison/qualification.json) |
+
+## Earlier Alpha
+
 Reviewed 2026-12-10. The role labels describe the supplied stories. Persona pins and human acceptance remain pending. [Native story index](../product/user-stories.md)
 
 | Persona mapping | Native story and implementation | Executed case evidence |

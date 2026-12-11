@@ -2,6 +2,8 @@
 
 Use this runbook from the root of a fresh local worktree at a reviewed commit that includes the offline `report` command. The retained comparisons record successful inventory and scheduling runs. The clean-checkout run reproduced both comparisons, verified them after scoped reset, and classified a separate partial run as incomplete. [A10 clean-checkout result](../evidence/qualification/clean-checkout.json)
 
+For the four-slot inventory comparison with RabbitMQ and JetStream, follow [the comparison workflow](#compare-rabbitmq-and-jetstream). The original RabbitMQ inventory and scheduling procedure starts below.
+
 ## Prepare the worktree and local images
 
 Install CPython 3.11, uv, Git, Docker Engine and the Docker Compose v2 CLI plugin. Docker Desktop supplies the engine and plugin on macOS. Use Docker’s selected local Unix-socket context. In a dedicated shell for the demo, clear Docker host/context overrides and check the reviewed source and interpreter before starting the lab.
@@ -128,3 +130,67 @@ To replay an existing bundle, give `report --input` its directory, such as `evid
 ## Try one synthetic fixture change
 
 In a disposable copy of the reviewed worktree, change the inventory fixture’s `event-1` and `intent-1` to `event-exercise-1` and `intent-exercise-1`. Use a new project and a fresh output parent, then rerun only the inventory comparison. Verify that both legs share the changed fixture digest, each delivery and its redelivery carry the new IDs, and the stock and reservation counts still match the table above. Reset the exercise project from its own checkout. Keep the modified-worktree capture as diagnostic exercise material. [Inventory fixture](../scenarios/inventory.json)
+
+
+## Compare RabbitMQ and JetStream
+
+Use the same clean reviewed checkout and local Docker context from setup through reset. Follow the [worktree checks and pinned RabbitMQ and PostgreSQL image setup](#prepare-the-worktree-and-local-images), then enable the extra and provision the third image.
+
+```sh
+uv sync --locked --extra broker-comparison --python 3.11 --no-python-downloads
+.venv/bin/python -c 'import sys; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 11); print(sys.version.split()[0])'
+(
+  set -eu
+  unset DOCKER_HOST DOCKER_CONTEXT
+  lab_context=$(docker context show)
+  lab_socket=$(docker context inspect "$lab_context" --format '{{ .Endpoints.docker.Host }}')
+  case "$lab_socket" in
+    unix:///*) ;;
+    *) printf '%s\n' 'Select a local Docker Unix-socket context.' >&2; exit 1 ;;
+  esac
+  public_config=$(mktemp -d /tmp/nxus-retry-public.XXXXXXXX)
+  trap 'rmdir "$public_config"' EXIT
+  docker --config "$public_config" --host "$lab_socket" pull \
+    docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f
+)
+```
+
+The [Compose file](../compose.yaml) identifies the three image digests. The clean live qualification used CPython 3.11.13 on macOS ARM64 and three Linux ARM64 container images. Start verifies the owned scope and authenticated readiness. Keep the private ownership file until reset completes. [Clean qualification](../evidence/broker-comparison/qualification.json)
+
+### Start, compare, and reset the comparison project
+
+Use a new project name and an existing private export parent outside the checkout. The comparison creates its output child.
+
+```sh
+unset DOCKER_HOST DOCKER_CONTEXT
+LAB_COMPARE_PROJECT="retry-brokers-$(.venv/bin/python -c 'from uuid import uuid4; print(uuid4().hex[:12])')"
+LAB_COMPARE_EXPORT=$(mktemp -d /tmp/retry-brokers.XXXXXXXX)
+.venv/bin/retry-lab start --project "$LAB_COMPARE_PROJECT" --profile broker-comparison
+.venv/bin/retry-lab compare-brokers --project "$LAB_COMPARE_PROJECT" --output "$LAB_COMPARE_EXPORT/inventory"
+.venv/bin/retry-lab reset --project "$LAB_COMPARE_PROJECT" --confirm "$LAB_COMPARE_PROJECT"
+```
+
+Review the four independent trials. Each began with ten units, reached stock 9 and one reservation at the parked checkpoint, and redelivered the same request after the first worker exited. The naïve results were stock 8 and two distinct reservations. The protected results were stock 9 and one reservation, with the original reservation ID returned on replay. RabbitMQ recorded its redelivery flag. JetStream recorded the same stream sequence and durable consumer with delivery counts 1 and 2. [Recorded four-slot result](../evidence/broker-comparison/complete/report.md)
+
+The clean `compare-brokers` invocation took 62.6 seconds with two 30-second JetStream acknowledgment waits. First progress appeared at 131.3 ms. In that capture first progress for start and reset appeared at 453.5 ms and 680.5 ms, respectively, after the 400 ms guideline. The per-trial ceiling is 150 seconds. [Measured timings](../evidence/broker-comparison/qualification.json) · [Phase limits](../specs/002-compare-broker-recovery/contracts/runner-cli.md#deadlines-and-incomplete-runs)
+
+### Replay the broker comparison
+
+After reset, review the fresh export. To use recorded evidence instead, run the next command against the retained complete bundle. The base locked install is sufficient after teardown.
+
+```sh
+.venv/bin/retry-lab report --input "$LAB_COMPARE_EXPORT/inventory"
+.venv/bin/retry-lab report --input evidence/broker-comparison/complete
+
+report_rc=0
+.venv/bin/retry-lab report --input evidence/broker-comparison/incomplete || report_rc=$?
+test "$report_rc" -eq 2
+```
+
+The reader recomputes the verdict using the index, contained manifests and traces. The retained checkpoint-loss exercise ran with a real JetStream worker and PostgreSQL. Its offline report identifies the missing checkpoint and leaves the final committed result unknown. Keep export bytes before you diagnose a replay or retry. [Complete index](../evidence/broker-comparison/complete/comparison.json) · [Incomplete index](../evidence/broker-comparison/incomplete/comparison.json) · [Recovery and scoped cleanup](user/recovery.md)
+
+### Team exercise with a synthetic request
+
+In a disposable copy, replace `event-1` and `intent-1` in the [inventory fixture](../scenarios/inventory.json) with `event-exercise-1` and `intent-exercise-1`. Keep starting stock and quantity fixed. Use a new project and export parent, then rerun the four-slot comparison. Look for the changed fixture digest and the exact new event and operation IDs preserved through both deliveries in each trial. Check that the two naïve outcomes still end at stock 8 with two reservations and the two protected outcomes at stock 9 with one. Reset only that exercise project. Label the modified checkout and its export as diagnostic exercise material.
+
+For a compact presentation flow with recorded playback, use the [broker comparison demo script](internal/video-notes.md#broker-comparison-demo-script).
