@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+from dataclasses import replace
 from hashlib import sha256
 import json
 import multiprocessing
@@ -12,13 +14,16 @@ from time import monotonic
 from uuid import uuid4
 
 from . import report as proof
+from .comparison_evidence import BROKERS, MODES, write_broker_comparison
 from .contracts import (
     ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus,
     matches_inventory_seed,
 )
-from .environment import EnvironmentTimeout, LabEndpoints, LabEnvironment
+from .environment import EnvironmentError, EnvironmentTimeout, LabEndpoints, LabEnvironment
 from .store import Store
-from .trace import Trace, create_output, dependency_identity, source_identity, write_comparison, write_run
+from .trace import (
+    Trace, create_output, dependency_identity, source_identity, validate_output, write_comparison, write_run,
+)
 from .transports.rabbitmq import RabbitTransport
 
 
@@ -144,12 +149,18 @@ class Worker:
         finally:
             sender.close()
 
-    def expect(self, trace: Trace, kind: str, wait: float, *, record: bool = True) -> dict:
+    def expect(
+        self, trace: Trace, kind: str, wait: float, *, record: bool = True, required: bool = True,
+    ) -> dict | None:
         if not self._reader.poll(wait):
+            if not required:
+                return None
             raise IncompleteRun(f"Timed out awaiting {kind}. {_INSPECT_FIRST}")
         try:
             observed, details = self._reader.recv()
         except EOFError as error:
+            if not required:
+                return None
             raise IncompleteRun(f"Worker exited before {kind}.") from error
         if record:
             trace.append(observed, details)
@@ -179,6 +190,9 @@ class Worker:
                     kind, details = self._reader.recv()
                 except EOFError:
                     break
+                if not force and kind == "ack_receipt":
+                    # A receipt after the handling budget cannot extend the trial.
+                    continue
                 trace.append(kind, details)
                 unexpected = True
         trace.append("worker_exited", {"worker_id": self.worker_id,
@@ -256,7 +270,7 @@ def _verify_native_delivery(spec: RunSpec, accepted: dict, delivered: dict, coun
 def _observe_run(
     spec: RunSpec, root: Path, lab: LabEndpoints, *,
     omit_checkpoint: bool = False, prepared: tuple[bytes, dict, Envelope] | None = None,
-    broker_comparison: bool = False,
+    broker_comparison: bool = False, comparison_source: dict | None = None,
 ) -> RunReport:
     run_duration = _COMPARISON_RUN_LIMIT if broker_comparison else _RUN_LIMIT
     redelivery_duration = _COMPARISON_REDELIVERY_LIMIT if broker_comparison else _REDELIVERY_LIMIT
@@ -292,7 +306,8 @@ def _observe_run(
     if not broker_comparison:
         images = {key: value for key, value in images.items() if key in ("rabbitmq", "postgres")}
     started = {
-        "source": source_identity(root), "dependencies": dependencies,
+        "source": comparison_source if comparison_source is not None else source_identity(root),
+        "dependencies": dependencies,
         "images": images, "fixture_sha256": sha256(raw).hexdigest(),
         "namespace": spec.run_id, "fault": spec.fault,
         "invocation": {
@@ -401,7 +416,7 @@ def _observe_run(
         else:
             deadline = phase_deadline("checkpoint_observed", _CHECKPOINT_LIMIT)
             first.expect(trace, "commit_observed", remaining(deadline))
-            initial_result = first.expect(trace, "delivery_result", remaining(deadline))
+            first.expect(trace, "delivery_result", remaining(deadline))
             if omit_checkpoint:
                 # Drop the observation while the real worker stays parked.
                 first.expect(trace, "checkpoint_observed", remaining(deadline), record=False)
@@ -409,7 +424,7 @@ def _observe_run(
             checkpoint = first.expect(trace, "checkpoint_observed", remaining(deadline))
             if checkpoint["name"] != _POSTCOMMIT or checkpoint["preceding"] != "outer_commit":
                 raise IncompleteRun(f"The postcommit barrier did not witness the outer commit. {_INSPECT_FIRST}")
-            before = readback("at_checkpoint")
+            readback("at_checkpoint")
             if not finish(first, force=True):
                 raise IncompleteRun(f"The supervisor did not observe the intended forced worker exit. {_INSPECT_FIRST}")
 
@@ -426,7 +441,7 @@ def _observe_run(
             replacement.expect(trace, "commit_observed", remaining(deadline))
             next_result = replacement.expect(trace, "delivery_result", remaining(deadline))
             replacement.expect(trace, "ack_attempted", remaining(deadline))
-            replacement.expect(trace, "ack_receipt", remaining(deadline))
+            replacement.expect(trace, "ack_receipt", max(0, deadline - monotonic()), required=False)
         else:
             expect(replacement, "commit_observed", _REDELIVERY_LIMIT)
             next_result = expect(replacement, "delivery_result", _REDELIVERY_LIMIT)
@@ -446,12 +461,16 @@ def _observe_run(
                 and next_result["result"] == final["results"][0]["result"]
             )
         elif broker_comparison:
-            manifest = {"run_id": spec.run_id, "mode": spec.mode.value, "scenario": spec.scenario}
-            identities = {"event_id": envelope.event_id, "operation_id": envelope.operation_id}
-            valid, _ = proof._verify_effect(
-                manifest, identities, [{"state": before}, {"state": final}],
-                [initial_result, next_result],
-            )
+            manifest = {
+                "schema_version": 2, "comparison_id": spec.comparison_id, "run_id": spec.run_id,
+                "scenario": spec.scenario, "broker": spec.transport, "mode": spec.mode.value,
+                "destination": spec.broker_destination, "started": started, "status": "verified",
+                "reason": None, "readback_refs": readbacks,
+            }
+            checked = proof.verify_broker_trial(manifest, trace.events, live=True)
+            if checked["status"] == "incomplete":
+                raise IncompleteRun(f"{checked['gaps'][0]} {_INSPECT_FIRST}")
+            valid = checked["status"] == "verified"
         else:
             manifest = {"run_id": spec.run_id, "mode": spec.mode.value, "scenario": spec.scenario,
                         "status": "verified", "readback_refs": readbacks}
@@ -516,6 +535,61 @@ def run_comparison(
         if report.status == RunStatus.INCOMPLETE:
             break
     return write_comparison(output, scenario, comparison_id, reports)
+
+
+def run_broker_comparison(
+    project: str, output: Path, *, root: Path | None = None,
+    progress: Callable[[str], None] | None = None,
+) -> dict:
+    root = (root or Path.cwd()).resolve()
+    destination = validate_output(Path(output), root)
+    comparison_id = uuid4().hex
+    specs = [
+        RunSpec(project, uuid4().hex, "inventory", ProtectionMode(mode),
+                transport=broker, comparison_id=comparison_id)
+        for broker in BROKERS for mode in MODES
+    ]
+    raw, seed, exemplar = _load_fixture(root, specs[0], broker_comparison=True)
+    if (seed != {"item_id": exemplar.payload["item_id"], "stock": 10}
+            or type(seed["stock"]) is not int or exemplar.payload["quantity"] != 1):
+        raise ContractError("The comparison requires the ten-unit inventory seed and a one-unit request.")
+    fixture_digest = sha256(raw).hexdigest()
+    source = source_identity(root)
+
+    reports = []
+    unstarted = {}
+    with LabEnvironment(root).comparison(project) as session:
+        output_root = create_output(destination, root)
+        unavailable = None
+        try:
+            lab = session.ready()
+        except EnvironmentTimeout as error:
+            unavailable = str(error)
+        for index, spec in enumerate(specs):
+            if unavailable is None and source_identity(root) != source:
+                unavailable = "The checkout source changed during the comparison."
+            if unavailable is not None:
+                unstarted[spec.transport, spec.mode.value] = unavailable
+                continue
+            if progress:
+                progress(f"Trial {index + 1} of {len(specs)}. {spec.transport} {spec.mode.value}.")
+            envelope = replace(exemplar, run_id=spec.run_id)
+            result = _observe_run(
+                spec, root, lab, prepared=(raw, seed, envelope),
+                broker_comparison=True, comparison_source=source,
+            )
+            reports.append(result)
+            if progress:
+                progress(f"{spec.transport} {spec.mode.value} trial {result.status.value}.")
+            if result.status is RunStatus.INCOMPLETE and index < len(specs) - 1:
+                try:
+                    lab = session.ready()
+                except EnvironmentError as error:
+                    unavailable = str(error)
+        return write_broker_comparison(
+            output_root, comparison_id, reports, fixture_sha256=fixture_digest,
+            source=source, unstarted=unstarted,
+        )
 
 
 def run_to_output(spec: RunSpec, output: Path, *, root: Path | None = None) -> dict:

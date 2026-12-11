@@ -1,9 +1,17 @@
-"""The protected crash proof must follow a real delivery on both brokers."""
+"""Reproduce the inventory crash against two owned brokers and inspect its evidence."""
 
+from contextlib import suppress
+import json
+import os
+from selectors import DefaultSelector, EVENT_READ
 import signal
+import subprocess
+import sys
+from time import monotonic
 from uuid import uuid4
 
-from retry_lab.contracts import ProtectionMode, RunSpec, RunStatus
+from retry_lab.comparison_evidence import load_broker_index, load_broker_trial
+from retry_lab.contracts import ProtectionMode, RunReport, RunSpec, RunStatus
 
 from conftest import ROOT
 
@@ -23,12 +31,64 @@ def test_protected_pair_retains_the_original_committed_result(comparison_lab):
         _check_trial(spec, report)
 
 
+def test_full_cli_comparison_retains_four_independently_verified_trials(cli_comparison_project, tmp_path):
+    output = tmp_path / "complete"
+    command = [sys.executable, "-m", "retry_lab", "compare-brokers",
+               "--project", cli_comparison_project, "--output", str(output)]
+    started = monotonic()
+    with subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, start_new_session=True) as process:
+        try:
+            with DefaultSelector() as selector:
+                selector.register(process.stderr, EVENT_READ)
+                progress = process.stderr.readline() if selector.select(timeout=15) else ""
+            feedback_ms = (monotonic() - started) * 1000
+            still_running = process.poll() is None
+            stdout, stderr = process.communicate(timeout=4 * (150 + 60 + 5) + 60)
+        except subprocess.TimeoutExpired:
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            raise
+    assert process.returncode == 0, progress + stderr
+    assert still_running and "compar" in progress.lower(), progress
+    print(f"compare-brokers first useful stderr: {feedback_ms:.1f} ms")
+
+    result = json.loads(stdout)
+    index = load_broker_index(output)
+    assert index == result
+    assert index["schema_version"] == 2 and index["scenario"] == "inventory"
+    assert index["status"] == "verified"
+    assert set(index["slots"]) == {"rabbitmq", "jetstream"}
+
+    run_ids, scopes = set(), set()
+    effects = {}
+    for broker, slots in index["slots"].items():
+        assert set(slots) == {"naive", "protected"}
+        effects[broker] = {}
+        for mode, slot in slots.items():
+            assert slot["status"] == "verified", (broker, mode, slot)
+            assert slot["manifest"]["path"] == f"trials/{broker}/{mode}.manifest.json"
+            assert slot["trace"]["path"] == f"trials/{broker}/{mode}.jsonl"
+            manifest, rows = load_broker_trial(output, index, broker, mode)
+            spec = RunSpec(cli_comparison_project, slot["run_id"], "inventory", ProtectionMode(mode),
+                           transport=broker, comparison_id=index["comparison_id"])
+            assert slot["destination"] == spec.broker_destination
+            assert spec.run_id not in run_ids
+            run_ids.add(spec.run_id)
+            scopes.add(tuple(sorted(slot["destination"].items())))
+            report = RunReport(spec, RunStatus.VERIFIED, tuple(rows), tuple(manifest["readback_refs"]))
+            effects[broker][mode] = _check_trial(spec, report)
+    assert len(run_ids) == len(scopes) == 4
+    assert effects["rabbitmq"] == effects["jetstream"] == {"naive": (9, 8, 2), "protected": (9, 9, 1)}
+
+
 def _check_trial(spec, report):
     def events(kind):
         return [row for row in report.observations if row["event_type"] == kind]
 
     assert all(row["schema_version"] == 2 and row["broker"] == spec.transport
-               and row["mode"] == "protected" and row["run_id"] == spec.run_id
+               and row["mode"] == spec.mode.value and row["run_id"] == spec.run_id
                and row["comparison_id"] == spec.comparison_id for row in report.observations)
     [initial, at_checkpoint, recovered] = events("readback_observed")
     expected_phases = ("initial", "at_checkpoint", "after_recovery")
@@ -92,19 +152,32 @@ def _check_trial(spec, report):
     before, parked, after = (row["details"]["state"] for row in (initial, at_checkpoint, recovered))
     assert before["item_id"] == "stock" and before["stock"] == 10
     assert all(before[key] == [] for key in ("reservations", "receipts", "results", "conflicts"))
-    assert parked["stock"] == after["stock"] == 9
+    assert parked["stock"] == 9
     [reservation] = parked["reservations"]
-    assert after["reservations"] == parked["reservations"]
-    assert {key: reservation[key] for key in ("item_id", "quantity", "operation_id")} == {
+    original_id = reservation["reservation_id"]
+    assert reservation in after["reservations"]
+    assert all({key: row[key] for key in ("item_id", "quantity", "operation_id")} == {
         "item_id": "stock", "quantity": 1, "operation_id": first_info["operation_id"],
-    }
-    [receipt] = parked["receipts"]
-    [result] = parked["results"]
-    assert receipt["event_id"] == first_info["event_id"]
-    assert receipt["operation_id"] == result["operation_id"] == first_info["operation_id"]
-    assert after["receipts"] == parked["receipts"] and after["results"] == parked["results"]
+    } for row in after["reservations"])
     assert after["conflicts"] == parked["conflicts"] == []
-    expected = {"status": "reserved", "reservation_id": reservation["reservation_id"]}
     assert original_result["details"]["disposition"] == "applied"
-    assert replay_result["details"]["disposition"] == "replayed"
-    assert original_result["details"]["result"] == replay_result["details"]["result"] == result["result"] == expected
+    original = {"status": "reserved", "reservation_id": original_id}
+    assert original_result["details"]["result"] == original
+
+    if spec.mode == ProtectionMode.PROTECTED:
+        assert after["stock"] == 9 and after["reservations"] == parked["reservations"]
+        [receipt] = parked["receipts"]
+        [result] = parked["results"]
+        assert receipt["event_id"] == first_info["event_id"]
+        assert receipt["operation_id"] == result["operation_id"] == first_info["operation_id"]
+        assert after["receipts"] == parked["receipts"] and after["results"] == parked["results"]
+        assert replay_result["details"]["disposition"] == "replayed"
+        assert replay_result["details"]["result"] == result["result"] == original
+    else:
+        assert after["stock"] == 8 and len(after["reservations"]) == 2
+        [additional_id] = [row["reservation_id"] for row in after["reservations"]
+                           if row["reservation_id"] != original_id]
+        assert all(state[key] == [] for state in (parked, after) for key in ("receipts", "results"))
+        assert replay_result["details"]["disposition"] == "applied"
+        assert replay_result["details"]["result"] == {"status": "reserved", "reservation_id": additional_id}
+    return parked["stock"], after["stock"], len(after["reservations"])

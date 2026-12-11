@@ -4,11 +4,13 @@ from dataclasses import replace
 from hashlib import sha256
 import json
 import os
+import signal
 
 import pytest
 
 from retry_lab import comparison_evidence as evidence
-from retry_lab.contracts import ProtectionMode, RunReport, RunSpec, RunStatus
+from retry_lab import report as verification
+from retry_lab.contracts import Envelope, ProtectionMode, RunReport, RunSpec, RunStatus
 from retry_lab.trace import Trace, write_broker_comparison
 
 
@@ -27,7 +29,7 @@ def _image(name):
 
 def _report(broker="rabbitmq", mode=ProtectionMode.PROTECTED, *,
             run_id=None, destination=None, status=RunStatus.VERIFIED, reason=None,
-            stock=10):
+            stock=10, checkpoint_stock=9, final_stock=None, checkpoint_rows=True, final_rows=True, receipt="confirmed"):
     run_id = run_id or f"{broker}-{mode.value}"
     spec = RunSpec("fixture-project", run_id, "inventory", mode,
                    transport=broker, comparison_id="comparison")
@@ -67,12 +69,55 @@ def _report(broker="rabbitmq", mode=ProtectionMode.PROTECTED, *,
         "stream": destination["stream"], "consumer": destination["consumer"],
         "stream_sequence": 1, "consumer_sequence": 1, "delivery_count": 1,
     }
-    trace.append("delivery_received", {
-        "worker_id": "first-worker", "event_id": "event", "operation_id": "intent",
-        "body_sha256": "f" * 64, "native": delivery,
-    })
+    identity = {"event_id": "event", "operation_id": "intent"}
+    body = Envelope(run_id, "inventory", "event", "intent", "reserve_inventory",
+                    {"item_id": "stock", "quantity": 1}).to_bytes()
+    body_hash = sha256(body).hexdigest()
+    original = {"reservation_id": "reservation-first", "item_id": "stock",
+                "operation_id": "intent", "quantity": 1}
+    second = {**original, "reservation_id": "reservation-second"}
+    original_result = {"status": "reserved", "reservation_id": original["reservation_id"]}
+    operation_result = {"operation_type": "reserve_inventory", "operation_id": "intent",
+                        "result": original_result}
+    event_receipt = {**identity, "operation_type": "reserve_inventory", "logical_consumer_id": "retry-lab"}
+    protected = mode == ProtectionMode.PROTECTED
+
+    def worker_event(event, worker_id, **details):
+        trace.append(event, {**identity, "worker_id": worker_id, **details})
+
+    def snapshot(phase, quantity, reservations):
+        trace.append("readback_observed", {
+            "phase": phase, "namespace": run_id, "provenance": "independent_postgresql",
+            "state": {"item_id": "stock", "stock": quantity, "reservations": reservations,
+                      "receipts": [event_receipt] if protected else [],
+                      "results": [operation_result] if protected else [], "conflicts": []},
+        })
+
+    trace.append("worker_ready", {"worker_id": "first-worker"})
+    worker_event("delivery_received", "first-worker", body_sha256=body_hash, native=delivery)
+    worker_event("commit_observed", "first-worker", boundary="outer_transaction")
+    worker_event("delivery_result", "first-worker", result=original_result, disposition="applied")
+    worker_event("checkpoint_observed", "first-worker", name="postcommit-preack", preceding="outer_commit")
+    snapshot("at_checkpoint", checkpoint_stock, [original] if checkpoint_rows else [])
+    trace.append("worker_exited", {"worker_id": "first-worker", "exit_code": -signal.SIGKILL, "forced": True})
+    trace.append("worker_ready", {"worker_id": "replacement"})
+    replay = ({**delivery, "redelivered": True} if broker == "rabbitmq" else
+              {**delivery, "consumer_sequence": 2, "delivery_count": 2})
+    worker_event("delivery_received", "replacement", body_sha256=body_hash, native=replay)
+    worker_event("commit_observed", "replacement", boundary="outer_transaction")
+    next_result = original_result if protected else {**original_result, "reservation_id": second["reservation_id"]}
+    worker_event("delivery_result", "replacement", result=next_result,
+                 disposition="replayed" if protected else "applied")
+    worker_event("ack_attempted", "replacement", broker_receipt="unknown")
+    if broker == "jetstream" and receipt is not None:
+        worker_event("ack_receipt", "replacement", broker_receipt=receipt)
+    recovered = [original] if protected else [original, second]
+    quantity = (9 if protected else 8) if final_stock is None else final_stock
+    snapshot("after_recovery", quantity, recovered if final_rows else [])
+    trace.append("worker_exited", {"worker_id": "replacement", "exit_code": 0, "forced": False})
     trace.append("run_finished", {"status": status.value, "reason": reason})
-    return RunReport(spec, status, tuple(trace.events), (2,), reason)
+    refs = tuple(row["seq"] for row in trace.events if row["event_type"] == "readback_observed")
+    return RunReport(spec, status, tuple(trace.events), refs, reason)
 
 
 def _write(root, reports=None, *, unstarted=None):
@@ -106,20 +151,20 @@ def test_v2_indexes_four_independently_attributed_trials(tmp_path):
         manifest, rows = evidence.load_broker_trial(tmp_path, index, broker, mode)
         assert manifest["run_id"] == slot["run_id"] == f"{broker}-{mode}"
         assert manifest["destination"] == slot["destination"]
-        assert manifest["readback_refs"] == [2]
+        assert manifest["readback_refs"] == [2, 10, 18 if broker == "jetstream" else 17]
         assert slot["manifest"]["path"] == f"trials/{broker}/{mode}.manifest.json"
         assert all((row["schema_version"], row["broker"], row["mode"]) == (2, broker, mode) for row in rows)
 
 
 def test_unstarted_slots_keep_their_reasons_and_failed_sibling(tmp_path):
-    report = _report(status=RunStatus.FAILED, reason="Initial stock was unexpected.", stock=8)
+    report = _report(status=RunStatus.FAILED, reason="Checkpoint stock was unexpected.", checkpoint_stock=8)
     missing = {slot: "Project readiness expired." for slot in _SLOTS if slot != ("rabbitmq", ProtectionMode.PROTECTED)}
     index = _write(tmp_path, [report], unstarted=missing)
     assert index["status"] == "incomplete"
     failed = index["slots"]["rabbitmq"]["protected"]
     assert failed["status"] == "failed"
-    assert failed["contradictions"] == ["Initial stock was unexpected."]
-    assert evidence.load_broker_trial(tmp_path, index, "rabbitmq", "protected")[1][1]["details"]["state"]["stock"] == 8
+    assert any("checkpoint" in issue.lower() for issue in failed["contradictions"])
+    assert evidence.load_broker_trial(tmp_path, index, "rabbitmq", "protected")[1][9]["details"]["state"]["stock"] == 8
     for broker, mode in missing:
         slot = index["slots"][broker][mode]
         assert slot["status"] == "unstarted"
@@ -192,7 +237,7 @@ def test_broker_trace_rejects_wrong_or_invalid_observation_attribution(tmp_path,
 
 def test_native_delivery_types_cannot_be_substituted(tmp_path):
     report = _report("jetstream")
-    report.observations[4]["details"]["native"] = {"channel_tag": 1, "redelivered": False}
+    _events(report, "delivery_received")[0]["details"]["native"] = {"channel_tag": 1, "redelivered": False}
     missing = {slot: "Not started while inspecting the scope." for slot in _SLOTS
                if slot != ("jetstream", ProtectionMode.PROTECTED)}
     with pytest.raises(evidence.EvidenceError):
@@ -280,3 +325,256 @@ def test_v1_trace_shape_and_legacy_writer_are_preserved(tmp_path):
     output = write_run(tmp_path, RunReport(spec, RunStatus.INCOMPLETE, tuple(trace.events)))
     assert output["trace"]["path"] == "naive.jsonl"
     assert output["manifest"]["path"] == "naive.manifest.json"
+
+
+def _events(report, kind):
+    return [row for row in report.observations if row["event_type"] == kind]
+
+
+def _manifest(report):
+    spec = report.spec
+    return {
+        "schema_version": 2, "scenario": spec.scenario, "comparison_id": spec.comparison_id,
+        "run_id": spec.run_id, "broker": spec.transport, "mode": spec.mode.value,
+        "destination": spec.broker_destination, "status": report.status.value, "reason": report.reason,
+        "started": report.observations[0]["details"], "readback_refs": list(report.readback_refs),
+    }
+
+
+def _with_observations(report, rows):
+    updated = tuple({**row, "seq": index} for index, row in enumerate(rows, 1))
+    refs = tuple(row["seq"] for row in updated if row["event_type"] == "readback_observed")
+    return replace(report, observations=updated, readback_refs=refs)
+
+
+def _verified_trial(report, *, live=False):
+    rows = list(report.observations[:-1] if live else report.observations)
+    return verification.verify_broker_trial(_manifest(report), rows, live=live)
+
+
+@pytest.mark.parametrize("broker,mode", _SLOTS)
+def test_complete_trial_separates_the_publication_deliveries_readbacks_and_ack(broker, mode):
+    report = _report(broker, mode)
+    result = _verified_trial(report, live=True)
+    assert result["status"] == "verified"
+    assert result["proof"]["publication"]["attempt_seq"] == 3
+    assert result["proof"]["publication"]["acceptance_seq"] == 4
+    assert len(result["proof"]["deliveries"]) == 2
+    application = result["proof"]["application_results"]
+    assert [row["seq"] for row in application] == [8, 15]
+    assert application[1]["result"]["reservation_id"] == (
+        "reservation-first" if mode == ProtectionMode.PROTECTED else "reservation-second"
+    )
+    assert set(result["proof"]["readbacks"]) == {"initial", "at_checkpoint", "after_recovery"}
+    assert result["proof"]["acknowledgment"]["receipt"] == ("confirmed" if broker == "jetstream" else "unknown")
+
+
+@pytest.mark.parametrize("receipt", (None, "unknown"))
+def test_jetstream_ack_confirmation_is_optional(receipt):
+    result = _verified_trial(_report("jetstream", receipt=receipt))
+    assert result["status"] == "verified"
+    assert result["proof"]["acknowledgment"]["receipt"] == "unknown"
+
+
+@pytest.mark.parametrize("evidence_change", ("extra-publish", "suppressed-publish", "extra-delivery",
+                                            "missing-checkpoint", "missing-final-readback", "missing-ack"))
+def test_causal_gaps_remain_unknown_even_with_expected_inventory(evidence_change):
+    report = _report("jetstream")
+    rows = list(report.observations)
+    if evidence_change in ("extra-publish", "suppressed-publish"):
+        attempt = _events(report, "publish_attempted")[0]
+        rows.insert(3, {**attempt, "details": {**attempt["details"], "attempt_id": "other-attempt"}})
+        if evidence_change == "suppressed-publish":
+            confirm = _events(report, "publish_confirmed")[0]
+            confirm["details"]["native"]["duplicate"] = True
+    elif evidence_change == "extra-delivery":
+        rows.insert(13, dict(_events(report, "delivery_received")[1]))
+    elif evidence_change == "missing-checkpoint":
+        rows.remove(_events(report, "checkpoint_observed")[0])
+    elif evidence_change == "missing-final-readback":
+        rows.remove(_events(report, "readback_observed")[2])
+    else:
+        rows.remove(_events(report, "ack_attempted")[0])
+    result = _verified_trial(_with_observations(report, rows))
+    assert result["status"] == "incomplete"
+    assert result["committed_effect"] == "unknown"
+    assert result["gaps"] and not result["contradictions"]
+
+
+@pytest.mark.parametrize("change", ("stream-sequence", "durable-consumer", "delivery-count",
+                                    "consumer-sequence", "body", "constant-wrong-body", "operation"))
+def test_native_delivery_and_envelope_identity_substitution_are_incomplete(change):
+    report = _report("jetstream")
+    first, replay = (row["details"] for row in _events(report, "delivery_received"))
+    if change == "stream-sequence":
+        replay["native"]["stream_sequence"] = 9
+    elif change == "durable-consumer":
+        replay["native"]["consumer"] = "other-consumer"
+    elif change == "delivery-count":
+        replay["native"]["delivery_count"] = 3
+    elif change == "consumer-sequence":
+        replay["native"]["consumer_sequence"] = 1
+    elif change in ("body", "constant-wrong-body"):
+        replay["body_sha256"] = "9" * 64
+        if change == "constant-wrong-body":
+            first["body_sha256"] = replay["body_sha256"]
+    else:
+        replay["operation_id"] = "other-operation"
+    assert _verified_trial(report)["status"] == "incomplete"
+
+
+@pytest.mark.parametrize("mode", tuple(ProtectionMode))
+@pytest.mark.parametrize("changes,phase", (
+    ({"checkpoint_stock": 8}, "checkpoint"), ({"final_stock": 3}, "recovery"),
+    ({"checkpoint_rows": False}, "checkpoint"), ({"final_rows": False}, "recovery"),
+))
+def test_well_typed_independent_stock_and_row_contradictions_fail_complete_trial(mode, changes, phase):
+    result = _verified_trial(_report(mode=mode, **changes))
+    assert result["status"] == "failed"
+    assert result["gaps"] == []
+    assert any(phase in issue.lower() for issue in result["contradictions"])
+
+
+@pytest.mark.parametrize("phase", ("at_checkpoint", "after_recovery"))
+def test_invalid_independent_readback_namespace_prevents_attributing_the_values(phase):
+    report = _report()
+    snapshot = next(row for row in _events(report, "readback_observed") if row["details"]["phase"] == phase)
+    snapshot["details"]["namespace"] = "someone-else"
+    snapshot["details"]["state"]["stock"] = 0
+    result = _verified_trial(report, live=True)
+    assert result["status"] == "incomplete"
+    assert result["committed_effect"] == "unknown"
+    assert not result["contradictions"]
+
+
+def _comparison_input(reports):
+    slots = {broker: {} for broker in ("rabbitmq", "jetstream")}
+    trials = {}
+    for report in reports:
+        manifest = _manifest(report)
+        key = (manifest["broker"], manifest["mode"])
+        trials[key] = (manifest, list(report.observations))
+        slots[key[0]][key[1]] = {"status": manifest["status"], "run_id": manifest["run_id"]}
+    index = {
+        "schema_version": 2, "scenario": "inventory", "source": _SOURCE, "comparison_id": "comparison",
+        "fixture_sha256": _FIXTURE, "fault": "postcommit-preack", "slots": slots,
+    }
+    return index, trials
+
+
+@pytest.mark.parametrize("field", ("fixture", "fault", "source", "project", "postgres", "dependency", "broker-image"))
+def test_comparison_does_not_infer_matching_run_identity(field):
+    index, trials = _comparison_input([_report(broker, mode) for broker, mode in _SLOTS])
+    manifest, _ = trials["jetstream", "naive"]
+    started = manifest["started"]
+    if field == "fixture":
+        started["fixture_sha256"] = "9" * 64
+    elif field == "fault":
+        started["fault"] = "precommit"
+    elif field == "source":
+        started["source"] = {"revision": "b" * 40, "working_tree": "clean"}
+    elif field == "project":
+        started["invocation"]["arguments"]["project"] = "other-project"
+    elif field == "postgres":
+        started["images"]["postgres"]["image_id"] = "sha256:" + "0" * 64
+    elif field == "dependency":
+        started["dependencies"]["packages"]["psycopg"] = "3.3.9"
+    else:
+        started["images"]["nats"]["image_id"] = "sha256:" + "0" * 64
+    result = verification.verify_broker_comparison(index, trials)
+    assert result["status"] == "incomplete"
+    assert result["gaps"]
+
+
+def test_comparison_matches_canonical_inputs_across_distinct_request_ids():
+    reports = [_report(broker, mode) for broker, mode in _SLOTS]
+    separate = reports[-1]
+    for row in separate.observations:
+        details = row["details"]
+        if row["event_type"] == "run_started":
+            details["request"]["event_id"] = "separate-event"
+            details["request"]["operation_id"] = "separate-intent"
+        body = Envelope(separate.spec.run_id, "inventory", "separate-event", "separate-intent",
+                        "reserve_inventory", {"item_id": "stock", "quantity": 1}).to_bytes()
+        if "event_id" in details:
+            details["event_id"] = "separate-event"
+            details["operation_id"] = "separate-intent"
+        if "body_sha256" in details:
+            details["body_sha256"] = sha256(body).hexdigest()
+        if row["event_type"] == "readback_observed":
+            for key in ("reservations", "receipts", "results"):
+                for fact in details["state"][key]:
+                    fact["operation_id"] = "separate-intent"
+                    if "event_id" in fact:
+                        fact["event_id"] = "separate-event"
+    index, trials = _comparison_input(reports)
+    assert verification.verify_broker_comparison(index, trials)["status"] == "verified"
+
+
+def test_incomplete_comparison_preserves_observed_contradictions():
+    batches = [_report(broker, mode, checkpoint_stock=8 if broker == "rabbitmq" else 9)
+               for broker, mode in _SLOTS]
+    index, trials = _comparison_input(batches)
+    trials.pop(("jetstream", "protected"))
+    result = verification.verify_broker_comparison(
+        index, trials, unavailable={("jetstream", "protected"): "The trial trace digest does not match."},
+    )
+    assert result["status"] == "incomplete"
+    assert result["slots"]["jetstream"]["protected"]["committed_effect"] == "unknown"
+    assert result["slots"]["rabbitmq"]["naive"]["status"] == "failed"
+    assert any("checkpoint" in issue.lower() for issue in result["contradictions"])
+
+
+
+def _ac07_reports():
+    """Synthetic four-slot fixture with one fully observed wrong recovery result."""
+    return [
+        _report(broker, mode, final_stock=7, status=RunStatus.FAILED,
+                reason="Independent committed results differ from the scenario fixture expectations.")
+        if (broker, mode) == ("jetstream", ProtectionMode.PROTECTED) else _report(broker, mode)
+        for broker, mode in _SLOTS
+    ]
+
+
+def test_complete_four_slots_fail_when_one_committed_outcome_contradicts_expectations(tmp_path):
+    index, trials = _comparison_input(_ac07_reports())
+    result = verification.verify_broker_comparison(index, trials)
+    assert result["status"] == "failed"
+    assert not result["gaps"]
+    assert result["slots"]["jetstream"]["protected"]["proof"]["readbacks"]["after_recovery"]["stock"] == 7
+    assert any("recovery" in issue.lower() for issue in result["contradictions"])
+    exported = _write(tmp_path, _ac07_reports())
+    assert exported["status"] == "failed"
+    report = (tmp_path / "report.md").read_text()
+    assert "Expected 9" in report
+    assert "Application result at observation 15" in report
+    assert 'reservation `reservation-first`' in report
+
+
+def test_export_keeps_slot_artifacts_when_common_provenance_does_not_match(tmp_path):
+    reports = [_report(broker, mode) for broker, mode in _SLOTS]
+    reports[-1].observations[0]["details"]["fixture_sha256"] = "c" * 64
+    exported = _write(tmp_path, reports)
+    assert exported["status"] == "incomplete"
+    saved = evidence.load_broker_index(tmp_path)
+    manifest, rows = evidence.load_broker_trial(tmp_path, saved, "jetstream", "protected")
+    assert manifest["started"]["fixture_sha256"] == "c" * 64
+    assert _events(reports[-1], "worker_exited")[-1] in rows
+    assert "fixture digest" in (tmp_path / "report.md").read_text()
+
+
+
+@pytest.mark.parametrize("broker_receipt,status", (("unknown", "verified"), ("confirmed", "incomplete")))
+def test_rabbitmq_separate_receipt_can_only_record_unknown(broker_receipt, status):
+    report = _report("rabbitmq")
+    attempt, = _events(report, "ack_attempted")
+    rows = list(report.observations)
+    rows.insert(attempt["seq"], {
+        **attempt, "event_type": "ack_receipt",
+        "details": {**attempt["details"], "broker_receipt": broker_receipt},
+    })
+    result = _verified_trial(_with_observations(report, rows))
+    assert result["status"] == status
+    if status == "verified":
+        assert result["proof"]["acknowledgment"]["receipt"] == "unknown"
+        assert result["proof"]["acknowledgment"]["receipt_seq"] == attempt["seq"] + 1

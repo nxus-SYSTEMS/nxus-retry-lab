@@ -75,10 +75,12 @@ def supervised(monkeypatch):
             self.worker_id = worker_id
             self.closed = False
 
-        def expect(self, trace, kind, wait, *, record=True):
+        def expect(self, trace, kind, wait, *, record=True, required=True):
             delay = data.delays.get((self.worker_id, kind), 0)
             data.now += min(delay, wait)
             if delay > wait:
+                if not required:
+                    return None
                 raise runner.IncompleteRun(f"Timed out awaiting {kind}. Inspect the retained evidence before retrying.")
             row = next(r["details"] for r in rows
                        if r["details"].get("worker_id") == self.worker_id and r["event_type"] == kind)
@@ -175,7 +177,7 @@ def broker_supervised(supervised, monkeypatch):
     snapshots = [
         {"item_id": "stock", "stock": 10, "reservations": [], "receipts": [], "results": [], "conflicts": []},
         *[
-            {"item_id": "stock", **deepcopy(r["details"]["state"])}
+            {"item_id": "stock", "conflicts": [], **deepcopy(r["details"]["state"])}
             for r in rows if r["event_type"] == "readback_observed"
         ],
     ]
@@ -233,3 +235,12 @@ def test_broker_trial_keeps_checkpoint_and_final_proof_with_unknown_ack_receipt(
     assert [report.observations[ref - 1]["details"]["phase"] for ref in report.readback_refs] == [
         "initial", "at_checkpoint", "after_recovery",
     ]
+
+def test_broker_trial_keeps_final_readback_when_optional_receipt_outlives_its_budget(broker_supervised):
+    spec, lab, _, data = broker_supervised
+    data.delays.update({("worker-2", "delivery_result"): 14, ("worker-2", "ack_receipt"): 2})
+    report = runner._observe_run(spec, ROOT, lab, broker_comparison=True)
+    assert report.status == "verified", report.reason
+    kinds = [row["event_type"] for row in report.observations]
+    assert "ack_attempted" in kinds and "ack_receipt" not in kinds
+    assert report.observations[report.readback_refs[-1] - 1]["details"]["phase"] == "after_recovery"

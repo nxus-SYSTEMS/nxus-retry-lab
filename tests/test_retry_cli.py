@@ -171,3 +171,148 @@ def test_standalone_readiness_timeout_preserves_incomplete_run(tmp_path, monkeyp
     assert json.loads(trace)["details"]["phase"] == "service_readiness"
     manifest = json.loads((out / "protected.manifest.json").read_text())
     assert manifest["started"] == {} and not manifest["readback_refs"]
+
+def test_compare_brokers_offers_fixed_inventory_help_and_refuses_in_checkout_output():
+    help_result = invoke("compare-brokers", "--help")
+    assert help_result.returncode == 0 and "--project" in help_result.stdout
+    assert "--scenario" not in help_result.stdout
+    output = ROOT / "prohibited-comparison-output"
+    result = invoke("compare-brokers", "--project", "not-started", "--output", str(output))
+    assert result.returncode == 1 and "outside the checkout" in result.stderr
+    assert not output.exists()
+
+
+def test_comparison_profile_is_selected_explicitly(monkeypatch, capsys):
+    import json
+    from retry_lab import __main__ as cli
+    from retry_lab.environment import LabEndpoints
+
+    def start(self, project, *, profile):
+        assert profile == "broker-comparison"
+        return LabEndpoints(project, 45672, 45432, "private-broker", "private-database", {},
+                            nats_port=44222, profile=profile, nats_url="private-nats")
+
+    monkeypatch.setattr(cli.LabEnvironment, "start", start)
+    assert cli.main(["start", "--project", "proof", "--profile", "broker-comparison"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["profile"] == "broker-comparison"
+    assert "127.0.0.1:44222" in captured.out and "private-nats" not in captured.out
+
+
+def test_owned_but_unready_comparison_preserves_four_unstarted_slots(monkeypatch, tmp_path, capsys):
+    import json
+    from contextlib import contextmanager
+    from retry_lab import __main__ as cli, runner
+    from retry_lab.environment import EnvironmentTimeout
+
+    class Unready:
+        def ready(self):
+            observed = capsys.readouterr()
+            assert "Comparing RabbitMQ and JetStream" in observed.err
+            assert not observed.out
+            raise EnvironmentTimeout("Local service readiness deadline expired. Inspect the owned project.")
+
+    @contextmanager
+    def comparison(self, project):
+        assert project == "proof"
+        yield Unready()
+
+    monkeypatch.setattr(runner.LabEnvironment, "comparison", comparison)
+    out = tmp_path / "comparison"
+    assert cli.main(["compare-brokers", "--project", "proof", "--output", str(out)]) == 2
+    live = json.loads(capsys.readouterr().out)
+    assert live["status"] == "incomplete"
+    assert set(live["slots"]) == {"rabbitmq", "jetstream"}
+    for slots in live["slots"].values():
+        assert set(slots) == {"naive", "protected"}
+        assert all(row["status"] == "unstarted" and "readiness" in row["reason"] for row in slots.values())
+    assert (out / "comparison.json").is_file()
+
+
+def test_wrong_profile_is_refused_without_claiming_an_export(monkeypatch, tmp_path, capsys):
+    from contextlib import contextmanager
+    from retry_lab import __main__ as cli, runner
+    from retry_lab.environment import EnvironmentError
+
+    @contextmanager
+    def comparison(self, project):
+        raise EnvironmentError("Start this owned project with the broker-comparison profile.")
+        yield
+
+    monkeypatch.setattr(runner.LabEnvironment, "comparison", comparison)
+    out = tmp_path / "comparison"
+    assert cli.main(["compare-brokers", "--project", "proof", "--output", str(out)]) == 1
+    assert "broker-comparison profile" in capsys.readouterr().err
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(("status", "exit_code"), [("verified", 0), ("failed", 1), ("incomplete", 2)])
+def test_compare_brokers_preserves_stdout_and_verdict_status(monkeypatch, tmp_path, capsys, status, exit_code):
+    import json
+    import sys
+    from retry_lab import __main__ as cli
+
+    flushed = []
+    stderr = sys.stderr
+
+    class RecordingStderr:
+        def write(self, message):
+            return stderr.write(message)
+
+        def flush(self):
+            flushed.append(True)
+            stderr.flush()
+
+    def compare(*args, **kwargs):
+        assert flushed == [True]
+        return {"status": status}
+
+    monkeypatch.setattr(cli, "run_broker_comparison", compare)
+    with monkeypatch.context() as context:
+        context.setattr(sys, "stderr", RecordingStderr())
+        assert cli.main(["compare-brokers", "--project", "proof", "--output", str(tmp_path / "out")]) == exit_code
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {"status": status}
+    assert "Comparing RabbitMQ and JetStream" in output.err
+
+@pytest.mark.parametrize("loses_ownership", [False, True])
+def test_comparison_continues_only_while_its_owned_scope_is_usable(monkeypatch, tmp_path, loses_ownership):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from retry_lab import runner
+    from retry_lab.contracts import RunStatus
+    from retry_lab.environment import EnvironmentError
+
+    tried = []
+    seen_readiness = []
+
+    class Session:
+        def ready(self):
+            seen_readiness.append(True)
+            if loses_ownership and len(seen_readiness) > 1:
+                raise EnvironmentError("Owned resources changed between trials.")
+            return self
+
+    @contextmanager
+    def comparison(self, project):
+        yield Session()
+
+    def observe(spec, root, lab, **options):
+        tried.append((spec.transport, spec.mode.value))
+        return SimpleNamespace(status=RunStatus.INCOMPLETE if len(tried) == 1 else RunStatus.VERIFIED)
+
+    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted):
+        assert len(reports) == len(tried)
+        return unstarted
+
+    monkeypatch.setattr(runner.LabEnvironment, "comparison", comparison)
+    monkeypatch.setattr(runner, "_observe_run", observe)
+    monkeypatch.setattr(runner, "write_broker_comparison", write, raising=False)
+    unstarted = runner.run_broker_comparison("proof", tmp_path / "export", root=ROOT)
+    assert len(seen_readiness) == 2
+    expected = {("rabbitmq", "naive"), ("rabbitmq", "protected"),
+                ("jetstream", "naive"), ("jetstream", "protected")}
+    assert set(tried).isdisjoint(unstarted) and set(tried) | set(unstarted) == expected
+    assert tried[0] == ("rabbitmq", "naive")
+    assert len(unstarted) == (3 if loses_ownership else 0)

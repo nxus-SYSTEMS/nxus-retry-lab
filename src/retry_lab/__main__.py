@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .contracts import ContractError, ProtectionMode, RunSpec
 from .environment import EnvironmentError, EnvironmentTimeout, LabEnvironment
-from .runner import run_comparison, run_to_output
+from .runner import run_broker_comparison, run_comparison, run_to_output
 
 
 class InputError(ValueError):
@@ -25,9 +25,13 @@ class Parser(argparse.ArgumentParser):
 def _parser() -> Parser:
     parser = Parser(prog="retry-lab", description="Observe real message redelivery in a local lab.")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("start", "run", "compare", "reset"):
+    for name in ("start", "run", "compare", "compare-brokers", "reset"):
         command = commands.add_parser(name)
         command.add_argument("--project", required=True)
+        if name == "start":
+            command.add_argument("--profile", choices=["broker-comparison"])
+        if name == "compare-brokers":
+            command.add_argument("--output", type=Path, required=True)
         if name in ("run", "compare"):
             command.add_argument("--scenario", choices=["inventory", "scheduling"], required=True)
             command.add_argument("--output", type=Path, required=True)
@@ -64,11 +68,20 @@ def main(argv: list[str] | None = None) -> int:
             outcome = read_comparison(args.input)
         elif args.command == "start":
             _progress(f"Checking local ownership and readiness for {args.project}.")
-            lab = LabEnvironment(root).start(args.project)
+            manager = LabEnvironment(root)
+            if args.profile:
+                lab = manager.start(args.project, profile=args.profile)
+            else:
+                lab = manager.start(args.project)
             outcome = {"status": "ready", "project": lab.project, "summary": lab.public_summary()}
+            if args.profile:
+                outcome["profile"] = args.profile
         elif args.command == "reset":
             scope = LabEnvironment(root).reset(args.project, args.confirm, on_scope=_scope)
             outcome = {"status": "removed", "project": scope.project}
+        elif args.command == "compare-brokers":
+            _progress("Comparing RabbitMQ and JetStream on the owned local lab.")
+            outcome = run_broker_comparison(args.project, args.output, root=root, progress=_progress)
         elif args.command == "compare":
             _progress("Comparing two runs against the owned local lab.")
             outcome = run_comparison(args.project, args.scenario, args.output, root=root)

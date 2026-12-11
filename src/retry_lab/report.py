@@ -600,3 +600,307 @@ def read_comparison(path: Path) -> dict:
     if incomplete:
         report["committed_effect"] = "unknown"
     return report
+
+
+# V2 uses the same committed business checks as Alpha, with broker-native causal proof.
+_BROKER_PHASES = {
+    "initial": "initial readback", "at_checkpoint": "checkpoint readback",
+    "after_recovery": "recovery readback",
+}
+
+
+def _broker_result(gap: str | None = None) -> dict:
+    return {
+        "status": "incomplete", "gaps": [gap] if gap else [], "contradictions": [],
+        "committed_effect": "unknown",
+        "proof": {"publication": None, "deliveries": [], "application_results": [], "readbacks": {},
+                  "acknowledgment": None, "checkpoint": None, "worker_exit": None},
+    }
+
+
+def _one(rows, name):
+    _require(len(rows) == 1, f"Expected exactly one {name} observation.")
+    return rows[0]
+
+
+def _in_order(rows) -> None:
+    _require(all(first["seq"] < second["seq"] for first, second in zip(rows, rows[1:])),
+             "The trial observations are out of causal order.")
+
+
+def _match_broker_worker(rows, worker, identities) -> None:
+    expected = {"worker_id": worker, **identities}
+    _require(all(_same_fields(expected, row["details"]) for row in rows),
+             "The worker, event or operation does not match its trial delivery.")
+
+
+def _broker_readback(events, phase):
+    return _one([row for row in events["readback_observed"] if row["details"]["phase"] == phase],
+                _BROKER_PHASES[phase])
+
+
+def _record_broker_readback(proof, snapshot):
+    details = snapshot["details"]
+    proof["readbacks"][details["phase"]] = {"seq": snapshot["seq"], **details["state"]}
+
+
+def _inventory_values(checkpoint, row, payload, mode, operation_id):
+    expected_stock = 9 if checkpoint or mode == "protected" else 8
+    expected_rows = 1 if checkpoint or mode == "protected" else 2
+    state = row["details"]["state"]
+    records = state["reservations"]
+    label = "Checkpoint" if checkpoint else "Recovery"
+    issues = []
+    if state["stock"] != expected_stock:
+        issues.append(f"{label} stock was {state['stock']}. Expected {expected_stock}.")
+    if state["item_id"] != payload["item_id"]:
+        issues.append(f"{label} readback identified a different inventory item.")
+    if len(records) != expected_rows:
+        issues.append(f"{label} had {len(records)} reservation records. Expected {expected_rows}.")
+    if (len({row["reservation_id"] for row in records}) != len(records)
+            or any(not _same_fields({**payload, "operation_id": operation_id}, row) for row in records)):
+        issues.append(f"{label} reservation records did not match the intended distinct rows and quantity.")
+    if state["conflicts"]:
+        issues.append(f"{label} contained unexpected identity conflicts.")
+    return issues
+
+
+def _native_broker_delivery(broker, accepted, delivery, destination, number):
+    native = delivery["details"]["native"]
+    if broker == "rabbitmq":
+        _require(native["redelivered"] is (number == 2), "RabbitMQ did not identify the required original or redelivered message.")
+    else:
+        expected = {"stream": destination["stream"], "consumer": destination["consumer"],
+                    "stream_sequence": accepted["details"]["native"]["stream_sequence"], "delivery_count": number}
+        _require(_same_fields(expected, native), "JetStream delivery did not match the accepted stream and durable consumer.")
+
+
+def _broker_effects(manifest, rows, proof, contradictions):
+    from collections import defaultdict
+    from signal import SIGKILL
+
+    from .contracts import matches_inventory_seed
+
+    events = defaultdict(list)
+    for row in rows:
+        events[row["event_type"]].append(row)
+
+    start = _one(events["run_started"], "trial start")
+    started = start["details"]
+    _require(started["fault"] == "postcommit-preack", "The recorded failure boundary is outside this comparison.")
+    envelope = Envelope(manifest["run_id"], "inventory", **started["request"])
+    payload = envelope.operation_semantics()["payload"]
+    _require(started["seed"] == {"item_id": payload["item_id"], "stock": 10} and payload["quantity"] == 1,
+             "The recorded trial inputs are outside the baseline inventory fixture.")
+    body_digest = sha256(envelope.to_bytes()).hexdigest()
+    identities = {"event_id": envelope.event_id, "operation_id": envelope.operation_id}
+
+    initial = _broker_readback(events, "initial")
+    _in_order((start, initial, *events["publish_attempted"]))
+    _record_broker_readback(proof, initial)
+    _require(matches_inventory_seed(initial["details"]["state"], started["seed"]),
+             "The initial independent inventory did not match a fresh fixture namespace.")
+    attempt = _one(events["publish_attempted"], "publisher attempt")
+    acceptance = _one(events["publish_confirmed"], "publisher acceptance")
+    _require(not events["publish_failed"] and _same_fields(identities, attempt["details"])
+             and _same_fields(attempt["details"], acceptance["details"]),
+             "The broker acceptance does not match the only publisher attempt.")
+    broker = manifest["broker"]
+    native_acceptance = acceptance["details"]["native"]
+    destination = manifest["destination"]
+    if broker == "rabbitmq":
+        _require(native_acceptance["routed"] is True, "RabbitMQ did not confirm a routed publication.")
+    else:
+        _require(native_acceptance["stream"] == destination["stream"] and not native_acceptance.get("duplicate", False),
+                 "JetStream did not accept an original publication on the intended stream.")
+    _in_order((start, initial, attempt, acceptance))
+    proof["publication"] = {
+        "attempt_seq": attempt["seq"], "acceptance_seq": acceptance["seq"],
+        "attempt_id": attempt["details"]["attempt_id"], "destination": destination, "native": native_acceptance,
+    }
+
+    paired = tuple(events[kind] for kind in ("worker_ready", "delivery_received", "commit_observed", "delivery_result"))
+    _require(all(paired), "First-worker readiness, delivery, commit or result evidence is missing.")
+    ready, first, committed, original_result = (pair[0] for pair in paired)
+    original_worker = ready["details"]["worker_id"]
+    checkpoint = _one(events["checkpoint_observed"], "postcommit checkpoint")
+    _require(_same_fields({"name": "postcommit-preack", "preceding": "outer_commit"}, checkpoint["details"])
+             and committed["details"]["boundary"] == "outer_transaction",
+             "The named checkpoint was not reached after the outer transaction committed.")
+    _match_broker_worker((first, committed, original_result, checkpoint), original_worker, identities)
+    _native_broker_delivery(broker, acceptance, first, destination, 1)
+    _require(first["details"]["body_sha256"] == body_digest, "The original delivery does not match the encoded request.")
+    _in_order((acceptance, ready, first, committed, original_result, checkpoint))
+    proof["deliveries"].append({"seq": first["seq"], **first["details"]})
+    proof["application_results"].append({"seq": original_result["seq"], **original_result["details"]})
+
+    parked = _broker_readback(events, "at_checkpoint")
+    _in_order((checkpoint, parked))
+    other_worker_events = (*events["ack_attempted"], *events["ack_receipt"], *events["terminal_reject_attempted"],
+                           *events["worker_exited"], *(row for pair in paired for row in pair[1:]))
+    _require(all(row["seq"] > parked["seq"] for row in other_worker_events),
+             "Unexpected exit, acknowledgment or extra delivery preceded the parked checkpoint readback.")
+    proof["checkpoint"] = {"seq": checkpoint["seq"], "name": checkpoint["details"]["name"]}
+    _record_broker_readback(proof, parked)
+    contradictions.extend(_inventory_values(True, parked, payload, manifest["mode"], envelope.operation_id))
+
+    _require(all(len(pair) == 2 for pair in paired),
+             "Expected exactly two worker readiness, delivery, commit and result observations.")
+    _require(len(events["worker_exited"]) == 2, "Expected independently confirmed original and replacement exits.")
+    stopped, exited = events["worker_exited"]
+    replacement_ready, replay, replay_commit, replay_result = (pair[1] for pair in paired)
+    replacement = replacement_ready["details"]["worker_id"]
+    _require(replacement != original_worker
+             and _same_fields({"worker_id": original_worker, "exit_code": -SIGKILL, "forced": True}, stopped["details"])
+             and _same_fields({"worker_id": replacement, "exit_code": 0, "forced": False}, exited["details"]),
+             "The forced original exit or the distinct normal replacement exit was not confirmed.")
+    _require(replay_commit["details"]["boundary"] == "outer_transaction",
+             "The replacement outer commit was not observed.")
+    _require(replay["details"]["body_sha256"] == body_digest,
+             "The replacement delivery did not carry the unchanged request.")
+    _native_broker_delivery(broker, acceptance, replay, destination, 2)
+    if broker == "jetstream":
+        _require(replay["details"]["native"]["consumer_sequence"] > first["details"]["native"]["consumer_sequence"],
+                 "The JetStream consumer sequence did not advance on recovery.")
+    _match_broker_worker((replay, replay_commit, replay_result), replacement, identities)
+    _in_order((parked, stopped, replacement_ready, replay, replay_commit, replay_result))
+    proof["worker_exit"] = {"seq": stopped["seq"], **stopped["details"]}
+    proof["deliveries"].append({"seq": replay["seq"], **replay["details"]})
+    proof["application_results"].append({"seq": replay_result["seq"], **replay_result["details"]})
+
+    ack = _one(events["ack_attempted"], "replacement acknowledgment attempt")
+    receipts = events["ack_receipt"]
+    _require(len(receipts) <= 1, "Unexpected acknowledgment receipt evidence was recorded.")
+    if broker == "rabbitmq" and receipts:
+        _require(receipts[0]["details"]["broker_receipt"] == "unknown",
+                 "The RabbitMQ client did not establish a broker acknowledgment receipt.")
+    _match_broker_worker((ack, *receipts), replacement, identities)
+    _in_order((replay_result, ack, *receipts))
+    proof["acknowledgment"] = {
+        "attempt_seq": ack["seq"], "receipt_seq": receipts[0]["seq"] if receipts else None,
+        "receipt": receipts[0]["details"]["broker_receipt"] if receipts else "unknown",
+    }
+
+    recovered = _broker_readback(events, "after_recovery")
+    _in_order((ack, *receipts, recovered, exited, *events["run_finished"]))
+    _require(not (events["terminal_reject_attempted"] or events["worker_error"]),
+             "An unexpected terminal rejection or worker error occurred during recovery.")
+    _record_broker_readback(proof, recovered)
+    contradictions.extend(_inventory_values(False, recovered, payload, manifest["mode"], envelope.operation_id))
+    original = parked["details"]["state"]["reservations"]
+    final = recovered["details"]["state"]["reservations"]
+    if len(original) == 1 and original[0] not in final:
+        contradictions.append("Recovery did not retain the original committed reservation.")
+    if not contradictions:
+        matches, observed_payload = _verify_effect(
+            manifest, identities, [parked["details"], recovered["details"]],
+            [original_result["details"], replay_result["details"]],
+        )
+        if not matches or observed_payload != payload:
+            contradictions.append("Recovery application result or durable receipt did not match the expected reservation.")
+
+
+def _broker_trial(manifest, rows, *, live=False):
+    from .comparison_evidence import EvidenceError, validate_broker_trace
+
+    result = _broker_result()
+    try:
+        validate_broker_trace(manifest, rows, live=live)
+    except (EvidenceError, KeyError, TypeError, ValueError) as error:
+        gap = str(error) if isinstance(error, EvidenceError) else "Trial evidence has invalid structure."
+        result["gaps"].append(gap)
+        return result, False
+    try:
+        _broker_effects(manifest, rows, result["proof"], result["contradictions"])
+    except (ValueError, KeyError, TypeError) as error:
+        gap = str(error) if isinstance(error, _InvalidEvidence) else "A trial observation could not be verified."
+        result["gaps"].append(gap)
+        return result, True
+    result["status"] = "failed" if result["contradictions"] else "verified"
+    result["committed_effect"] = "observed"
+    return result, True
+
+
+def verify_broker_trial(manifest: dict, rows, *, live: bool = False) -> dict:
+    """Assess a v2 trial from attributable observations, without trusting its prior verdict."""
+    result, _ = _broker_trial(manifest, rows, live=live)
+    return result
+
+
+def _shared_trial_scope(started):
+    dependencies = dict(started["dependencies"])
+    dependencies["packages"] = {key: value for key, value in dependencies["packages"].items() if key != "nats-py"}
+    deadlines = {key: value for key, value in started["deadlines_seconds"].items() if key != "ack_wait"}
+    request = started["request"]
+    return {
+        "project": started["invocation"]["arguments"]["project"], "source and revision": started["source"],
+        "fixture digest": started["fixture_sha256"], "fault": started["fault"], "seed": started["seed"],
+        "canonical request": {key: request[key] for key in ("operation_type", "payload")},
+        "common dependencies": dependencies, "PostgreSQL image": started["images"]["postgres"],
+        "shared deadlines": deadlines,
+    }
+
+
+def _broker_service_scope(broker, started):
+    service = "nats" if broker == "jetstream" else "rabbitmq"
+    return (started["images"][service], started["dependencies"]["packages"].get("nats-py"),
+            started["deadlines_seconds"].get("ack_wait"))
+
+
+def verify_broker_comparison(index: dict, trials, *, unavailable=None) -> dict:
+    """Match the four v2 trials while retaining independently supported contradictions."""
+    from .comparison_evidence import BROKERS, MODES
+
+    output = {"status": "incomplete", "gaps": [], "contradictions": [], "slots": {}}
+    matrix = index.get("slots")
+    if (not isinstance(matrix, dict) or matrix.keys() != set(BROKERS)
+            or any(not isinstance(matrix[broker], dict) or matrix[broker].keys() != set(MODES) for broker in BROKERS)):
+        output["gaps"].append("The comparison does not contain the exact four broker and mode slots.")
+        return output
+
+    scopes = []
+    seen_runs = set()
+    unavailable = unavailable or {}
+    for broker in BROKERS:
+        output["slots"][broker] = {}
+        for mode in MODES:
+            key = (broker, mode)
+            slot = matrix[broker][mode]
+            if key in unavailable or key not in trials:
+                gap = unavailable.get(key) or slot.get("reason") or "The trial did not supply observations."
+                result = _broker_result(gap)
+                if slot["status"] == "unstarted":
+                    result["status"] = "unstarted"
+            else:
+                manifest, rows = trials[key]
+                expected = {"broker": broker, "mode": mode, "run_id": slot["run_id"],
+                            "comparison_id": index["comparison_id"], "scenario": index["scenario"]}
+                if not _same_fields(expected, manifest) or manifest["run_id"] in seen_runs:
+                    result = _broker_result("The trial identity is reused or does not match its comparison slot.")
+                else:
+                    seen_runs.add(manifest["run_id"])
+                    result, attributable = _broker_trial(manifest, rows)
+                    if attributable:
+                        started = manifest["started"]
+                        scopes.append((broker, started))
+                        for key, label in (("source", "source identity"), ("fixture_sha256", "fixture digest"),
+                                           ("fault", "failure boundary")):
+                            if started[key] != index[key]:
+                                output["gaps"].append(f"The {broker} {mode} trial disagrees with the index {label}.")
+            output["slots"][broker][mode] = result
+            label = f"{broker} {mode}"
+            output["gaps"].extend(f"{label} · {text}" for text in result["gaps"])
+            output["contradictions"].extend(f"{label} · {text}" for text in result["contradictions"])
+
+    if scopes:
+        first_scope = _shared_trial_scope(scopes[0][1])
+        for field, value in first_scope.items():
+            if any(_shared_trial_scope(started)[field] != value for _, started in scopes[1:]):
+                output["gaps"].append(f"Comparison trials disagree on recorded {field}.")
+        for broker in BROKERS:
+            service_scopes = [_broker_service_scope(broker, started) for candidate, started in scopes if candidate == broker]
+            if len(service_scopes) == 2 and service_scopes[0] != service_scopes[1]:
+                output["gaps"].append(f"The {broker} trials disagree on the broker service identity or native settings.")
+    if not output["gaps"]:
+        output["status"] = "failed" if output["contradictions"] else "verified"
+    return output

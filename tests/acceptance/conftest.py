@@ -1,4 +1,5 @@
 """Fixtures for acceptance tests against actual, isolated lab services."""
+from contextlib import contextmanager
 from pathlib import Path
 import uuid
 
@@ -20,14 +21,26 @@ def lab():
         environment.reset(name, name)
 
 
-@pytest.fixture(scope="session")
-def comparison_lab():
+@contextmanager
+def _owned_comparison_project():
     environment = LabEnvironment(ROOT)
     name = f"retry-brokers-{uuid.uuid4().hex[:12]}"
     try:
-        environment.start(name, profile="broker-comparison")
-        with environment.comparison(name) as session:
-            yield session.ready()
+        yield environment, environment.start(name, profile="broker-comparison")
     finally:
         if (environment.state / f"{name}.env").is_file():
             environment.reset(name, name)
+
+
+@pytest.fixture(scope="session")
+def comparison_lab():
+    with _owned_comparison_project() as (environment, endpoints):
+        with environment.comparison(endpoints.project) as session:
+            yield session.ready()
+
+
+@pytest.fixture
+def cli_comparison_project():
+    with _owned_comparison_project() as (_, endpoints):
+        # The CLI child acquires this project's operation lock itself.
+        yield endpoints.project

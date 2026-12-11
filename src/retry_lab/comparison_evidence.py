@@ -194,13 +194,12 @@ def _valid_image(name: str, value) -> bool:
     )
 
 
-def _validate_start(details: dict, manifest: dict, index: dict) -> None:
+def _validate_start(details: dict, manifest: dict) -> None:
     broker, mode = manifest["broker"], manifest["mode"]
-    _require(details["namespace"] == manifest["run_id"]
-             and details["destination"] == manifest["destination"]
-             and details["fixture_sha256"] == index["fixture_sha256"]
-             and details["fault"] == index["fault"] and details["source"] == index["source"],
-             "A trial start disagrees with its attributed run or comparison.")
+    _require(details["namespace"] == manifest["run_id"] and details["destination"] == manifest["destination"],
+             "A trial start disagrees with its attributed run.")
+    _require(_source(details["source"]) and _matches(_SHA, details["fixture_sha256"])
+             and _identifier(details["fault"]), "The trial provenance is invalid.")
     seed, request = details["seed"], details["request"]
     _require(_fields(seed, {"item_id", "stock"}) and _identifier(seed["item_id"])
              and type(seed["stock"]) is int and seed["stock"] >= 0,
@@ -303,14 +302,14 @@ def _native_publish(broker: str, native) -> bool:
     )
 
 
-def _validate_event(event: str, details: dict, manifest: dict, index: dict) -> None:
+def _validate_event(event: str, details: dict, manifest: dict) -> None:
     required, optional = _EVENT_FIELDS[event]
     _require(_fields(details, required, optional)
              and all(_identifier(details[key]) for key in _ID_FIELDS & details.keys()),
              "An observation has missing or invalid typed detail fields.")
     broker = manifest["broker"]
     if event == "run_started":
-        _validate_start(details, manifest, index)
+        _validate_start(details, manifest)
     elif event == "run_finished":
         _require(details["status"] == manifest["status"] and details["reason"] == manifest["reason"]
                  and ("phase" not in details or _identifier(details["phase"])),
@@ -356,7 +355,7 @@ def _utc_timestamp(value) -> bool:
         return False
 
 
-def _validate_trace(manifest: dict, rows: list[dict], index: dict) -> None:
+def _validate_trace(manifest: dict, rows: list[dict], *, live: bool = False) -> None:
     attribution = {key: manifest[key] for key in _RUN_ATTRIBUTION}
     previous_elapsed = 0
     readback_refs = []
@@ -368,14 +367,29 @@ def _validate_trace(manifest: dict, rows: list[dict], index: dict) -> None:
         previous_elapsed = row["elapsed_ms"]
         event = row["event_type"]
         _require(isinstance(event, str) and event in _EVENT_FIELDS, "An observation event type is unsupported.")
-        _validate_event(event, row["details"], manifest, index)
+        _validate_event(event, row["details"], manifest)
         if event == "readback_observed":
             readback_refs.append(number)
     _require(bool(rows) and rows[0]["event_type"] == "run_started"
-             and rows[0]["details"] == manifest["started"] and rows[-1]["event_type"] == "run_finished",
-             "The trial trace lacks its attributed start or finish.")
+             and rows[0]["details"] == manifest["started"], "The trial trace lacks its attributed start.")
+    finishes = [row for row in rows if row["event_type"] == "run_finished"]
+    _require(not finishes if live else finishes == [rows[-1]],
+             "The trial trace has a missing or unexpected recorded finish.")
     _require(all(type(ref) is int for ref in manifest["readback_refs"]) and manifest["readback_refs"] == readback_refs,
              "The trial readback references do not match its trace.")
+
+
+def validate_broker_trace(manifest: dict, rows, *, live: bool = False) -> None:
+    """Check the same structural attribution for live and recorded observations."""
+    _require(_fields(manifest, _MANIFEST_FIELDS - {"trace"}, {"trace"})
+             and type(manifest["schema_version"]) is int and manifest["schema_version"] == 2
+             and manifest["broker"] in BROKERS and manifest["mode"] in MODES
+             and manifest["scenario"] == "inventory" and _identifier(manifest["comparison_id"])
+             and _identifier(manifest["run_id"]) and _destination(manifest["broker"], manifest["destination"])
+             and manifest["status"] in _RUN_STATUSES and isinstance(manifest["started"], dict)
+             and (manifest["reason"] is None or _bounded_text(manifest["reason"]))
+             and isinstance(manifest["readback_refs"], list), "The trial manifest identity is invalid.")
+    _validate_trace(manifest, rows, live=live)
 
 
 def _validate_index(index: dict) -> None:
@@ -446,7 +460,7 @@ def load_broker_trial(root: Path, index: dict, broker: str, mode: str) -> tuple[
     raw = read_artifact(root, slot["trace"])
     _require(raw.endswith(b"\n"), "The observation stream is truncated.")
     rows = [_object(line) for line in raw.splitlines()]
-    _validate_trace(manifest, rows, index)
+    _validate_trace(manifest, rows)
     return manifest, rows
 
 
@@ -473,17 +487,77 @@ def _finalize_index(root: Path, data: bytes) -> None:
         os.link(pending.name, root / "comparison.json")
 
 
+def render_broker_report(index: dict, summary: dict) -> bytes:
+    """Render the checked proof and retain links to the underlying trace rows."""
+    lines = ["# Retry Lab broker comparison", "", f"Verdict · {summary['status']}", ""]
+    lines.extend(f"- {gap}" for gap in summary["gaps"])
+    if summary["gaps"]:
+        lines.append("")
+    for broker in BROKERS:
+        for mode in MODES:
+            slot = index["slots"][broker][mode]
+            verified = summary["slots"][broker][mode]
+            lines.extend((f"## {broker} · {mode}", "", f"Status · {verified['status']}", ""))
+            if slot["manifest"]:
+                lines.extend((f"[Manifest]({slot['manifest']['path']}) · [Trace]({slot['trace']['path']})", ""))
+            proof = verified["proof"]
+            publication = proof["publication"]
+            if publication:
+                lines.append(f"- Publisher attempt at observation {publication['attempt_seq']}. "
+                             f"Broker acceptance at observation {publication['acceptance_seq']}.")
+            for number, delivery in enumerate(proof["deliveries"], start=1):
+                native = delivery["native"]
+                if broker == "rabbitmq":
+                    detail = f"channel tag {native['channel_tag']}, redelivered {str(native['redelivered']).lower()}"
+                else:
+                    detail = (f"stream sequence {native['stream_sequence']}, consumer sequence "
+                              f"{native['consumer_sequence']}, delivery count {native['delivery_count']}")
+                lines.append(f"- Delivery {number} at observation {delivery['seq']} ({detail}).")
+            checkpoint = proof["checkpoint"]
+            if checkpoint:
+                lines.append(f"- Postcommit checkpoint at observation {checkpoint['seq']}.")
+            worker_exit = proof["worker_exit"]
+            if worker_exit:
+                lines.append(f"- Original worker exit at observation {worker_exit['seq']}.")
+            for phase, readback in proof["readbacks"].items():
+                lines.append(f"- Independent {phase.replace('_', ' ')} readback at observation {readback['seq']}. "
+                             f"Stock {readback['stock']} with {len(readback['reservations'])} reservation records.")
+            for application in proof["application_results"]:
+                outcome = application["result"]
+                detail = f"{application['disposition']}, {outcome['status']}"
+                if "reservation_id" in outcome:
+                    detail += f", reservation `{outcome['reservation_id']}`"
+                lines.append(f"- Application result at observation {application['seq']} ({detail}).")
+            acknowledgment = proof["acknowledgment"]
+            if acknowledgment:
+                line = f"- Replacement acknowledgment attempt at observation {acknowledgment['attempt_seq']}."
+                if acknowledgment["receipt_seq"] is not None:
+                    line += (f" Broker receipt {acknowledgment['receipt']} at observation "
+                             f"{acknowledgment['receipt_seq']}.")
+                else:
+                    line += " Broker receipt unknown."
+                lines.append(line)
+            lines.extend(f"- {issue}" for issue in verified["contradictions"])
+            if verified["committed_effect"] == "unknown":
+                lines.append("- Final committed effect unknown.")
+            lines.append("")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
 def write_broker_comparison(
     root: Path, comparison_id: str, reports: list[RunReport], *,
     fixture_sha256: str, source: dict, unstarted: dict[tuple[str, str], str] | None = None,
 ) -> dict:
-    """Package supervisor verdicts and v2 observations in a newly claimed directory."""
+    """Export the matched verdict and the original v2 observations."""
+    from .report import verify_broker_comparison
+
     index = {
         "schema_version": 2, "scenario": "inventory", "comparison_id": comparison_id, "fault": FAULT,
         "fixture_sha256": fixture_sha256, "source": source, "source_scope": "diagnostic",
         "status": "incomplete", "reason": None, "report": {}, "slots": {broker: {} for broker in BROKERS},
     }
     artifacts = {}
+    trials = {}
     for report in reports:
         spec = report.spec
         broker, mode = spec.transport, spec.mode.value
@@ -503,7 +577,7 @@ def write_broker_comparison(
             "broker": broker, "mode": mode, "destination": start["destination"], "status": report.status.value,
             "reason": report.reason, "trace": trace_ref, "readback_refs": list(report.readback_refs), "started": start,
         }
-        _validate_trace(manifest, rows, index)
+        _validate_trace(manifest, rows)
         manifest_data = _json_bytes(manifest)
         manifest_ref = _reference(f"{base}.manifest.json", manifest_data)
         reason = [report.reason] if report.reason else []
@@ -515,6 +589,7 @@ def write_broker_comparison(
         }
         artifacts[trace_ref["path"]] = trace_data
         artifacts[manifest_ref["path"]] = manifest_data
+        trials[broker, mode] = (manifest, rows)
 
     for (broker, mode), reason in (unstarted or {}).items():
         _require((broker, mode) in SLOTS and mode not in index["slots"][broker],
@@ -524,26 +599,28 @@ def write_broker_comparison(
             "manifest": None, "trace": None, "gaps": [reason], "contradictions": [],
         }
     _validate_index(index)
-    statuses = {slot["status"] for modes in index["slots"].values() for slot in modes.values()}
-    if statuses & {"unstarted", "incomplete"}:
-        index["reason"] = "One or more trials lack required evidence."
-    elif "failed" in statuses:
-        index.update(status="failed", reason="One or more trials contradict the expected results.")
-    else:
-        index["status"] = "verified"
-    if reports and source["working_tree"] == "clean":
-        index["source_scope"] = "committed"
-
-    lines = ["# Retry Lab broker comparison", "", f"Verdict · {index['status']}", ""]
+    summary = verify_broker_comparison(index, trials)
     for broker in BROKERS:
         for mode in MODES:
-            slot = index["slots"][broker][mode]
-            lines.extend((f"## {broker} · {mode}", "", f"Status · {slot['status']}", ""))
-            if slot["reason"]:
-                lines.extend((slot["reason"], ""))
-            if slot["manifest"]:
-                lines.extend((f"[Manifest]({slot['manifest']['path']}) · [Trace]({slot['trace']['path']})", ""))
-    report_data = ("\n".join(lines) + "\n").encode("utf-8")
+            slot, checked = index["slots"][broker][mode], summary["slots"][broker][mode]
+            slot["gaps"] = checked["gaps"]
+            slot["contradictions"] = checked["contradictions"]
+            if slot["status"] != checked["status"]:
+                gap = f"The recorded {broker} {mode} trial verdict disagrees with its observations."
+                slot["gaps"].append(gap)
+                summary["gaps"].append(gap)
+                summary["status"] = "incomplete"
+    index["status"] = summary["status"]
+    if index["status"] == "incomplete":
+        index["reason"] = "One or more trials lack required or matching evidence."
+    elif index["status"] == "failed":
+        index["reason"] = "One or more trials contradict the expected results."
+    if trials and source["working_tree"] == "clean" and all(
+        manifest["started"]["source"] == source for manifest, _ in trials.values()
+    ):
+        index["source_scope"] = "committed"
+
+    report_data = render_broker_report(index, summary)
     index["report"] = _reference("report.md", report_data)
     index_data = _json_bytes(index)
     _require(len(index_data) <= _MAX_ARTIFACT_BYTES, "The comparison index is oversized.")
