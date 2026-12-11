@@ -167,3 +167,69 @@ def test_commit_result_and_checkpoint_share_the_named_checkpoint_deadline(superv
     assert report.observations[-1]["details"]["phase"] == "checkpoint_observed"
     assert "deadline" in report.reason or "Timed out" in report.reason
     assert not report.readback_refs
+
+@pytest.fixture()
+def broker_supervised(supervised, monkeypatch):
+    """Give the comparison supervisor controlled worker events and ordered snapshots."""
+    spec, lab, rows, data = supervised
+    snapshots = [
+        {"item_id": "stock", "stock": 10, "reservations": [], "receipts": [], "results": [], "conflicts": []},
+        *[
+            {"item_id": "stock", **deepcopy(r["details"]["state"])}
+            for r in rows if r["event_type"] == "readback_observed"
+        ],
+    ]
+    for row in rows:
+        if row["event_type"] == "delivery_received":
+            details = row["details"]
+            details["native"] = {key: details[key] for key in ("channel_tag", "redelivered")}
+    rows.append({"event_type": "ack_receipt", "details": {
+        "worker_id": "worker-2", "event_id": "event-1", "operation_id": "intent-1",
+        "broker_receipt": "unknown",
+    }})
+
+    def readback(self, run_id, scenario, **kwargs):
+        data.reads.append(kwargs)
+        return snapshots[len(data.reads) - 1]
+
+    async def publish(*args, on_attempt, **kwargs):
+        on_attempt()
+        return SimpleNamespace(status=PublishStatus.CONFIRMED, native={"routed": True})
+
+    monkeypatch.setattr(runner.Store, "readback", readback)
+    monkeypatch.setattr(runner, "_publish", publish)
+    return spec, lab, rows, data
+
+
+def test_broker_trial_does_not_reset_deadline_between_replacement_events(broker_supervised):
+    spec, lab, _, data = broker_supervised
+    data.delays.update({("worker-2", "commit_observed"): 10, ("worker-2", "delivery_result"): 6})
+    report = runner._observe_run(spec, ROOT, lab, broker_comparison=True)
+    assert report.status == "incomplete"
+    assert report.observations[-1]["details"]["phase"] == "replacement_handling"
+    assert [row["details"]["phase"] for row in report.observations
+            if row["event_type"] == "readback_observed"] == ["initial", "at_checkpoint"]
+    assert data.cleanup[-1] == ("worker-2", True, 5)
+
+
+def test_broker_trial_cannot_replace_worker_without_confirmed_forced_exit(broker_supervised):
+    spec, lab, rows, _ = broker_supervised
+    for row in rows:
+        if row["event_type"] == "worker_exited" and row["details"]["worker_id"] == "worker-1":
+            row["details"]["forced"] = False
+    report = runner._observe_run(spec, ROOT, lab, broker_comparison=True)
+    assert report.status == "incomplete"
+    assert all(row["details"].get("worker_id") != "worker-2" for row in report.observations)
+    assert "forced worker exit" in report.reason
+
+
+def test_broker_trial_keeps_checkpoint_and_final_proof_with_unknown_ack_receipt(broker_supervised):
+    spec, lab, _, _ = broker_supervised
+    report = runner._observe_run(spec, ROOT, lab, broker_comparison=True)
+    assert report.status == "verified", report.reason
+    by_type = {row["event_type"]: row for row in report.observations}
+    assert by_type["ack_attempted"]["seq"] < by_type["ack_receipt"]["seq"]
+    assert by_type["ack_receipt"]["details"]["broker_receipt"] == "unknown"
+    assert [report.observations[ref - 1]["details"]["phase"] for ref in report.readback_refs] == [
+        "initial", "at_checkpoint", "after_recovery",
+    ]

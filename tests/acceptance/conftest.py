@@ -18,3 +18,16 @@ def lab():
         yield endpoints
     finally:
         environment.reset(name, name)
+
+
+@pytest.fixture(scope="session")
+def comparison_lab():
+    environment = LabEnvironment(ROOT)
+    name = f"retry-brokers-{uuid.uuid4().hex[:12]}"
+    try:
+        environment.start(name, profile="broker-comparison")
+        with environment.comparison(name) as session:
+            yield session.ready()
+    finally:
+        if (environment.state / f"{name}.env").is_file():
+            environment.reset(name, name)

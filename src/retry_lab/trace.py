@@ -13,12 +13,13 @@ import platform
 import subprocess
 from time import monotonic
 
+from .comparison_evidence import BROKERS, write_broker_comparison as write_broker_comparison
 from .contracts import RunReport, RunSpec
 from .report import read_comparison as read_comparison
 
 
-def create_output(requested: Path, root: Path) -> Path:
-    """Claim a new output outside the checkout without overwriting existing evidence."""
+def validate_output(requested: Path, root: Path) -> Path:
+    """Resolve a fresh output candidate outside the checkout without creating it."""
     directory = requested.expanduser().absolute()
     if directory.exists() or directory.is_symlink():
         raise ValueError("output directory already exists")
@@ -29,6 +30,12 @@ def create_output(requested: Path, root: Path) -> Path:
     target = parent / directory.name
     if not parent.is_dir() or target.is_relative_to(root.resolve()):
         raise ValueError("output must be a new directory outside the checkout")
+    return target
+
+
+def create_output(requested: Path, root: Path) -> Path:
+    """Claim a new output outside the checkout without overwriting existing evidence."""
+    target = validate_output(requested, root)
     try:
         target.mkdir(mode=0o700)
     except FileExistsError:
@@ -56,14 +63,17 @@ def source_identity(root: Path) -> dict:
     return {"revision": revision.decode("ascii"), "working_tree": "dirty" if changes else "clean"}
 
 
-def dependency_identity(root: Path) -> dict:
+def dependency_identity(root: Path, *, broker: str | None = None) -> dict:
     lock = root / "uv.lock"
+    packages = ("aio-pika", "aiormq", "psycopg")
+    if broker == "jetstream":
+        packages += ("nats-py",)
     return {
         "python": platform.python_version(),
         "interpreter": platform.python_implementation(),
         "platform": platform.system(),
         "architecture": platform.machine(),
-        "packages": {name: version(name) for name in ("aio-pika", "aiormq", "psycopg")},
+        "packages": {name: version(name) for name in packages},
         "uv_lock_sha256": sha256(lock.read_bytes()).hexdigest() if lock.is_file() else None,
     }
 
@@ -71,14 +81,19 @@ def dependency_identity(root: Path) -> dict:
 class Trace:
     """The supervisor is the only writer of the run's causal sequence."""
 
-    def __init__(self, spec: RunSpec) -> None:
+    def __init__(self, spec: RunSpec, *, version: int = 1) -> None:
+        if type(version) is not int or version not in (1, 2):
+            raise ValueError("unsupported observation version")
+        if version == 2 and spec.transport not in BROKERS:
+            raise ValueError("unknown broker for v2 observations")
         self.spec = spec
+        self.version = version
         self.started = monotonic()
         self.events: list[dict] = []
 
     def append(self, event_type: str, details: dict) -> None:
-        self.events.append({
-            "schema_version": 1,
+        row = {
+            "schema_version": self.version,
             "comparison_id": self.spec.comparison_id,
             "run_id": self.spec.run_id,
             "scenario": self.spec.scenario,
@@ -88,7 +103,10 @@ class Trace:
             "elapsed_ms": round((monotonic() - self.started) * 1000),
             "event_type": event_type,
             "details": json.loads(json.dumps(details, allow_nan=False)),
-        })
+        }
+        if self.version == 2:
+            row["broker"] = self.spec.transport
+        self.events.append(row)
 
 
 def _json_bytes(data: dict) -> bytes:

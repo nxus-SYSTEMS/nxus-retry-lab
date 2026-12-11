@@ -79,6 +79,7 @@ class RabbitTransportTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual((receipt.attempt_id, receipt.destination, receipt.status),
                          ("attempt-a", QUEUE, PublishStatus.CONFIRMED))
+        self.assertEqual(receipt.native, {"routed": True})
         self.assertEqual(self.publish.await_count, 1)
         (message,), options = self.publish.await_args
         self.assertIs(message.delivery_mode, DeliveryMode.PERSISTENT)
@@ -100,6 +101,7 @@ class RabbitTransportTests(unittest.IsolatedAsyncioTestCase):
         async with RabbitTransport(URL, QUEUE) as transport:
             receipt = await transport.publish(ENVELOPE)
         self.assertIs(receipt.status, PublishStatus.RETURNED)
+        self.assertEqual(receipt.native, {"routed": False})
         self.publish.assert_awaited_once()
 
     async def test_negative_and_unknown_confirms_do_not_retry(self):
@@ -155,11 +157,14 @@ class RabbitTransportTests(unittest.IsolatedAsyncioTestCase):
             await self.deliver(incoming)
             delivery = await transport.receive()
             self.assertEqual(delivery, Delivery(b"wire body untouched", DeliveryMetadata(9, True)))
+            attempts = []
             with self.assertRaises(ValueError):
-                await transport.ack(Delivery(delivery.body, delivery.metadata))
+                await transport.ack(Delivery(delivery.body, delivery.metadata), on_attempt=lambda: attempts.append(9))
             self.wire_channel.basic_ack.assert_not_awaited()
+            self.assertEqual(attempts, [])
 
-            await transport.ack(delivery)
+            await transport.ack(delivery, on_attempt=lambda: attempts.append(9))
+            self.assertEqual(attempts, [9])
             with self.assertRaises(ValueError):
                 await transport.ack(delivery)
 

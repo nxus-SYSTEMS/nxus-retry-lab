@@ -12,7 +12,10 @@ from time import monotonic
 from uuid import uuid4
 
 from . import report as proof
-from .contracts import ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus
+from .contracts import (
+    ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus,
+    matches_inventory_seed,
+)
 from .environment import EnvironmentTimeout, LabEndpoints, LabEnvironment
 from .store import Store
 from .trace import Trace, create_output, dependency_identity, source_identity, write_comparison, write_run
@@ -27,6 +30,9 @@ _PUBLISH_LIMIT = 10.0
 _WORKER_LIMIT = 15.0
 _CHECKPOINT_LIMIT = 15.0
 _REDELIVERY_LIMIT = 15.0
+_COMPARISON_RUN_LIMIT = 150.0
+_COMPARISON_REDELIVERY_LIMIT = 45.0
+_REPLACEMENT_HANDLING_LIMIT = 15.0
 _INSPECT_FIRST = "Inspect the retained evidence before retrying."
 _POSTCOMMIT = "postcommit-preack"
 _PRECOMMIT = "precommit"
@@ -36,22 +42,37 @@ class IncompleteRun(RuntimeError):
     """The supervisor could not establish the required causal sequence."""
 
 
+def _transport(broker: str, endpoint: str, destination: str):
+    if broker == "jetstream":
+        from .transports.jetstream import JetStreamTransport
+
+        return JetStreamTransport(endpoint, destination)
+    return RabbitTransport(endpoint, destination)
+
+
 def _worker_events(ipc, amqp_url: str, dsn: str, queue: str, run_id: str, scenario: str,
-                   mode: str, worker_id: str, fault: str | None, deliveries: int) -> None:
+                   mode: str, worker_id: str, fault: str | None, deliveries: int,
+                   broker: str, comparison: bool) -> None:
     def send(kind: str, **row) -> None:
         ipc.send((kind, {"worker_id": worker_id, **row}))
 
     async def execute() -> None:
-        async with RabbitTransport(amqp_url, queue) as transport:
+        async with _transport(broker, amqp_url, queue) as transport:
             await transport.start_consumer()
             send("worker_ready")
             for _ in range(deliveries):
                 delivery = await transport.receive()
                 envelope = Envelope.from_bytes(delivery.body, run_id, expected_scenario=scenario)
                 sent = {"event_id": envelope.event_id, "operation_id": envelope.operation_id}
-                send("delivery_received", **sent, redelivered=delivery.metadata.redelivered,
-                     channel_tag=delivery.metadata.delivery_tag,
-                     body_sha256=sha256(delivery.body).hexdigest())
+                facts = {"body_sha256": sha256(delivery.body).hexdigest()}
+                if broker == "rabbitmq":
+                    facts.update(redelivered=delivery.metadata.redelivered,
+                                 channel_tag=delivery.metadata.delivery_tag)
+                if comparison:
+                    facts["native"] = delivery.metadata.native or {
+                        "channel_tag": facts["channel_tag"], "redelivered": facts["redelivered"],
+                    }
+                send("delivery_received", **sent, **facts)
                 if fault == "race":
                     send("race_ready", **sent)
                     if ipc.recv() != "release":
@@ -77,6 +98,12 @@ def _worker_events(ipc, amqp_url: str, dsn: str, queue: str, run_id: str, scenar
                 if terminal:
                     await transport.reject(delivery)
                     send("terminal_reject_attempted", **sent)
+                elif comparison:
+                    def attempting() -> None:
+                        send("ack_attempted", **sent)
+
+                    receipt = await transport.ack(delivery, on_attempt=attempting)
+                    send("ack_receipt", **sent, broker_receipt=receipt or "unknown")
                 else:
                     await transport.ack(delivery)
                     send("ack_attempted", **sent, broker_receipt="unknown")
@@ -95,15 +122,20 @@ def _worker_events(ipc, amqp_url: str, dsn: str, queue: str, run_id: str, scenar
 class Worker:
     """A single owned process and a private observation pipe."""
 
+    _comparison = False
+
     def __init__(self, lab: LabEndpoints, spec: RunSpec, queue: str, worker_id: str,
-                 *, fault: str | None = None, deliveries: int = 1) -> None:
+                 *, fault: str | None = None, deliveries: int = 1,
+                 broker_comparison: bool = False) -> None:
         context = multiprocessing.get_context("spawn")
         self._reader, sender = context.Pipe()
         self.worker_id = worker_id
+        self._comparison = broker_comparison
+        endpoint = lab.nats_url if spec.transport == "jetstream" else lab.amqp_url
         self._process = context.Process(
             target=_worker_events,
-            args=(sender, lab.amqp_url, lab.db_dsn, queue, spec.run_id, spec.scenario,
-                  spec.mode.value, worker_id, fault, deliveries),
+            args=(sender, endpoint, lab.db_dsn, queue, spec.run_id, spec.scenario,
+                  spec.mode.value, worker_id, fault, deliveries, spec.transport, broker_comparison),
             daemon=True,
         )
         self.closed = False
@@ -140,21 +172,38 @@ class Worker:
             raise IncompleteRun(f"Worker exit could not be confirmed before the deadline. {_INSPECT_FIRST}")
         code = self._process.exitcode
         forced = requested and code == -signal.SIGKILL
+        unexpected = False
+        if self._comparison:
+            while self._reader.poll(0):
+                try:
+                    kind, details = self._reader.recv()
+                except EOFError:
+                    break
+                trace.append(kind, details)
+                unexpected = True
         trace.append("worker_exited", {"worker_id": self.worker_id,
                                       "exit_code": code, "forced": forced})
         self._reader.close()
         self._process.close()
         self.closed = True
+        if unexpected:
+            raise IncompleteRun("The worker emitted unexpected observations before exit.")
         if not force and code != 0:
             raise IncompleteRun(f"Replacement worker exited abnormally. {_INSPECT_FIRST}")
         return forced
 
 
-def _load_fixture(root: Path, spec: RunSpec) -> tuple[bytes, dict, Envelope]:
+def _load_fixture(
+    root: Path, spec: RunSpec, *, broker_comparison: bool = False,
+) -> tuple[bytes, dict, Envelope]:
     faults = {_POSTCOMMIT}
     if spec.scenario == "inventory" and spec.mode == ProtectionMode.PROTECTED:
         faults.add(_PRECOMMIT)
-    if spec.transport != "rabbitmq" or spec.scenario not in {"inventory", "scheduling"} or spec.fault not in faults:
+    jetstream_inventory = (
+        broker_comparison and spec.transport == "jetstream" and spec.scenario == "inventory" and spec.fault == _POSTCOMMIT
+    )
+    if (spec.transport != "rabbitmq" and not jetstream_inventory
+            or spec.scenario not in {"inventory", "scheduling"} or spec.fault not in faults):
         raise ContractError("unsupported scenario, fault or transport")
     fixture = spec.fixture or (root / "scenarios" / f"{spec.scenario}.json")
     try:
@@ -172,20 +221,51 @@ def _load_fixture(root: Path, spec: RunSpec) -> tuple[bytes, dict, Envelope]:
 
 
 async def _publish(lab: LabEndpoints, queue: str, envelope: Envelope,
-                   attempt: str, wait: float):
+                   attempt: str, wait: float, *, broker: str = "rabbitmq", on_attempt=None):
+    endpoint = lab.nats_url if broker == "jetstream" else lab.amqp_url
     async with asyncio.timeout(wait):
-        async with RabbitTransport(lab.amqp_url, queue) as broker:
-            return await broker.publish(envelope, attempt_id=attempt, timeout=wait)
+        async with _transport(broker, endpoint, queue) as transport:
+            if broker == "jetstream":
+                await transport.prepare()
+            if on_attempt is not None:
+                on_attempt()
+            return await transport.publish(envelope, attempt_id=attempt, timeout=wait)
+
+
+def _is_redelivery(spec: RunSpec, observed: dict) -> bool:
+    if spec.transport == "jetstream":
+        return observed["native"]["delivery_count"] > 1
+    return observed["redelivered"]
+
+
+def _verify_native_delivery(spec: RunSpec, accepted: dict, delivered: dict, count: int) -> None:
+    if spec.transport == "rabbitmq":
+        return
+    destination = spec.broker_destination
+    publication = accepted["native"]
+    delivery = delivered["native"]
+    if (
+        delivery.get("stream") != destination["stream"]
+        or delivery.get("consumer") != destination["consumer"]
+        or delivery.get("stream_sequence") != publication.get("stream_sequence")
+        or delivery.get("delivery_count") != count
+    ):
+        raise IncompleteRun("JetStream delivery does not match the confirmed stream and durable consumer.")
 
 
 def _observe_run(
     spec: RunSpec, root: Path, lab: LabEndpoints, *,
     omit_checkpoint: bool = False, prepared: tuple[bytes, dict, Envelope] | None = None,
+    broker_comparison: bool = False,
 ) -> RunReport:
-    limit = monotonic() + _RUN_LIMIT
-    raw, seed, envelope = prepared if prepared is not None else _load_fixture(root, spec)
+    run_duration = _COMPARISON_RUN_LIMIT if broker_comparison else _RUN_LIMIT
+    redelivery_duration = _COMPARISON_REDELIVERY_LIMIT if broker_comparison else _REDELIVERY_LIMIT
+    limit = monotonic() + run_duration
+    raw, seed, envelope = (
+        prepared if prepared is not None else _load_fixture(root, spec, broker_comparison=broker_comparison)
+    )
     expected_payload = dict(envelope.operation_semantics()["payload"])
-    trace = Trace(spec)
+    trace = Trace(spec, version=2) if broker_comparison else Trace(spec)
     worker_set = []
     readbacks = []
     phase = "initialize"
@@ -204,9 +284,16 @@ def _observe_run(
     def expect(worker: Worker, event: str, cap: float, *, record: bool = True) -> dict:
         return worker.expect(trace, event, remaining(phase_deadline(event, cap)), record=record)
 
-    trace.append("run_started", {
-        "source": source_identity(root), "dependencies": dependency_identity(root),
-        "images": lab.images, "fixture_sha256": sha256(raw).hexdigest(),
+    dependencies = (
+        dependency_identity(root, broker=spec.transport) if broker_comparison and spec.transport == "jetstream"
+        else dependency_identity(root)
+    )
+    images = lab.images
+    if not broker_comparison:
+        images = {key: value for key, value in images.items() if key in ("rabbitmq", "postgres")}
+    started = {
+        "source": source_identity(root), "dependencies": dependencies,
+        "images": images, "fixture_sha256": sha256(raw).hexdigest(),
         "namespace": spec.run_id, "fault": spec.fault,
         "invocation": {
             "command": "retry-lab compare" if spec.comparison_id else "retry-lab run",
@@ -215,25 +302,44 @@ def _observe_run(
         },
         "deadlines_seconds": {"initialize": _SQL_LIMIT, "sql": _SQL_LIMIT, "publish": _PUBLISH_LIMIT,
                               "worker_ready": _WORKER_LIMIT, "checkpoint": _CHECKPOINT_LIMIT,
-                              "redelivery": _REDELIVERY_LIMIT, "worker_exit": _EXIT_LIMIT,
-                              "run": _RUN_LIMIT, "cleanup": _CLEANUP_LIMIT},
-    })
+                              "redelivery": redelivery_duration, "worker_exit": _EXIT_LIMIT,
+                              "run": run_duration, "cleanup": _CLEANUP_LIMIT},
+    }
+    if broker_comparison:
+        started.update(
+            destination=spec.broker_destination,
+            seed=seed,
+            request={
+                "event_id": envelope.event_id, "operation_id": envelope.operation_id,
+                **envelope.operation_semantics(),
+            },
+            invocation={"command": "retry-lab compare-brokers", "arguments": {
+                "project": spec.project, "output": "<fresh-output>",
+            }},
+        )
+        started["deadlines_seconds"]["replacement_handling"] = _REPLACEMENT_HANDLING_LIMIT
+        if spec.transport == "jetstream":
+            started["deadlines_seconds"]["ack_wait"] = 30.0
+    trace.append("run_started", started)
     store = Store(lab.db_dsn)
-    queue = f"retry-lab-{spec.run_id}"
+    queue = spec.destination
     status, reason = RunStatus.INCOMPLETE, None
 
     def readback(name: str) -> dict:
-        state = store.readback(spec.run_id, spec.scenario, deadline=phase_deadline(name, _SQL_LIMIT))
-        trace.append("readback_observed", {
-            "phase": name, "state": state, "provenance": "independent_postgresql",
-        })
+        options = {"include_inventory_item": True} if broker_comparison else {}
+        state = store.readback(spec.run_id, spec.scenario, deadline=phase_deadline(name, _SQL_LIMIT), **options)
+        observed = {"phase": name, "state": state, "provenance": "independent_postgresql"}
+        if broker_comparison:
+            observed["namespace"] = spec.run_id
+        trace.append("readback_observed", observed)
         readbacks.append(len(trace.events))
         return state
 
     def start_worker(worker_id: str, fault: str | None = None) -> Worker:
         deadline = phase_deadline("worker_ready", _WORKER_LIMIT)
         remaining(deadline)
-        worker = Worker(lab, spec, queue, worker_id, fault=fault)
+        options = {"broker_comparison": True} if broker_comparison else {}
+        worker = Worker(lab, spec, queue, worker_id, fault=fault, **options)
         worker_set.append(worker)
         worker.expect(trace, "worker_ready", remaining(deadline))
         return worker
@@ -244,26 +350,47 @@ def _observe_run(
     try:
         store.initialize(spec.run_id, spec.scenario, seed, mode=spec.mode,
                          deadline=phase_deadline("initialize", _SQL_LIMIT))
+        if broker_comparison and not matches_inventory_seed(readback("initial"), seed):
+            raise IncompleteRun("The independently observed starting inventory does not match the fixture.")
         attempt = uuid4().hex
         published = {"attempt_id": attempt, "event_id": envelope.event_id,
-                     "operation_id": envelope.operation_id, "destination": queue}
-        trace.append("publish_attempted", published)
+                     "operation_id": envelope.operation_id,
+                     "destination": spec.broker_destination if broker_comparison else queue}
+        attempted = False
+
+        def record_attempt() -> None:
+            nonlocal attempted
+            attempted = True
+            trace.append("publish_attempted", published)
+
+        if not broker_comparison:
+            record_attempt()
         try:
             wait = remaining(phase_deadline("publish", _PUBLISH_LIMIT))
-            result = asyncio.run(_publish(lab, queue, envelope, attempt, wait))
+            options = {"broker": spec.transport, "on_attempt": record_attempt} if broker_comparison else {}
+            result = asyncio.run(_publish(lab, queue, envelope, attempt, wait, **options))
         except Exception as error:
-            trace.append("publish_failed", {**published, "status": "unknown",
-                                            "error_type": type(error).__name__})
-            raise IncompleteRun(f"Publisher confirmation is unknown. {_INSPECT_FIRST}") from error
+            if attempted:
+                trace.append("publish_failed", {**published, "status": "unknown",
+                                                "error_type": type(error).__name__})
+                reason = "Publisher confirmation is unknown."
+            else:
+                reason = "Broker setup stopped before the publisher call."
+            raise IncompleteRun(f"{reason} {_INSPECT_FIRST}") from error
         if result.status != PublishStatus.CONFIRMED:
             trace.append("publish_failed", {**published, "status": result.status.value})
             raise IncompleteRun(f"A routed persistent publish was not confirmed. {_INSPECT_FIRST}")
-        trace.append("publish_confirmed", {**published, "status": result.status.value})
+        accepted = {**published, "status": result.status.value}
+        if broker_comparison:
+            accepted["native"] = result.native
+        trace.append("publish_confirmed", accepted)
 
         first = start_worker("worker-1", spec.fault)
         delivery = expect(first, "delivery_received", _WORKER_LIMIT)
-        if delivery["redelivered"] or delivery["body_sha256"] != sha256(envelope.to_bytes()).hexdigest():
+        if _is_redelivery(spec, delivery) or delivery["body_sha256"] != sha256(envelope.to_bytes()).hexdigest():
             raise IncompleteRun(f"First broker delivery does not match the confirmed publish. {_INSPECT_FIRST}")
+        if broker_comparison:
+            _verify_native_delivery(spec, accepted, delivery, 1)
         if spec.fault == _PRECOMMIT:
             checkpoint = expect(first, "checkpoint_observed", _CHECKPOINT_LIMIT)
             if checkpoint["name"] != _PRECOMMIT or checkpoint["preceding"] != "writes_staged":
@@ -274,7 +401,7 @@ def _observe_run(
         else:
             deadline = phase_deadline("checkpoint_observed", _CHECKPOINT_LIMIT)
             first.expect(trace, "commit_observed", remaining(deadline))
-            first.expect(trace, "delivery_result", remaining(deadline))
+            initial_result = first.expect(trace, "delivery_result", remaining(deadline))
             if omit_checkpoint:
                 # Drop the observation while the real worker stays parked.
                 first.expect(trace, "checkpoint_observed", remaining(deadline), record=False)
@@ -282,20 +409,28 @@ def _observe_run(
             checkpoint = first.expect(trace, "checkpoint_observed", remaining(deadline))
             if checkpoint["name"] != _POSTCOMMIT or checkpoint["preceding"] != "outer_commit":
                 raise IncompleteRun(f"The postcommit barrier did not witness the outer commit. {_INSPECT_FIRST}")
-            readback("at_checkpoint")
+            before = readback("at_checkpoint")
             if not finish(first, force=True):
                 raise IncompleteRun(f"The supervisor did not observe the intended forced worker exit. {_INSPECT_FIRST}")
 
         replacement = start_worker("worker-2")
-        deadline = phase_deadline("redelivery", _REDELIVERY_LIMIT)
+        deadline = phase_deadline("redelivery", redelivery_duration)
         replay = replacement.expect(trace, "delivery_received", remaining(deadline))
-        if not replay["redelivered"] or any(
+        if not _is_redelivery(spec, replay) or any(
             replay[key] != delivery[key] for key in ("event_id", "operation_id", "body_sha256")
         ):
             raise IncompleteRun(f"Replacement did not receive the matching broker redelivery. {_INSPECT_FIRST}")
-        expect(replacement, "commit_observed", _REDELIVERY_LIMIT)
-        next_result = expect(replacement, "delivery_result", _REDELIVERY_LIMIT)
-        expect(replacement, "ack_attempted", _REDELIVERY_LIMIT)
+        if broker_comparison:
+            _verify_native_delivery(spec, accepted, replay, 2)
+            deadline = phase_deadline("replacement_handling", _REPLACEMENT_HANDLING_LIMIT)
+            replacement.expect(trace, "commit_observed", remaining(deadline))
+            next_result = replacement.expect(trace, "delivery_result", remaining(deadline))
+            replacement.expect(trace, "ack_attempted", remaining(deadline))
+            replacement.expect(trace, "ack_receipt", remaining(deadline))
+        else:
+            expect(replacement, "commit_observed", _REDELIVERY_LIMIT)
+            next_result = expect(replacement, "delivery_result", _REDELIVERY_LIMIT)
+            expect(replacement, "ack_attempted", _REDELIVERY_LIMIT)
         final = readback("after_recovery")
         finish(replacement, force=False)
 
@@ -309,6 +444,13 @@ def _observe_run(
                 and all(len(final[key]) == 1 for key in ("reservations", "receipts", "results"))
                 and next_result["disposition"] == "applied"
                 and next_result["result"] == final["results"][0]["result"]
+            )
+        elif broker_comparison:
+            manifest = {"run_id": spec.run_id, "mode": spec.mode.value, "scenario": spec.scenario}
+            identities = {"event_id": envelope.event_id, "operation_id": envelope.operation_id}
+            valid, _ = proof._verify_effect(
+                manifest, identities, [{"state": before}, {"state": final}],
+                [initial_result, next_result],
             )
         else:
             manifest = {"run_id": spec.run_id, "mode": spec.mode.value, "scenario": spec.scenario,

@@ -4,7 +4,7 @@ x-lab-owner: &lab-owner
 
 services:
   rabbitmq:
-    profiles: [lab]
+    profiles: [lab, broker-comparison]
     image: docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a
     # The persisted broker data is keyed by its node name.
     hostname: rabbitmq
@@ -25,7 +25,7 @@ services:
       start_period: 5s
 
   postgres:
-    profiles: [lab]
+    profiles: [lab, broker-comparison]
     image: docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     labels: *lab-owner
     environment:
@@ -45,6 +45,40 @@ services:
       retries: 8
       start_period: 5s
 
+  nats:
+    profiles: [broker-comparison]
+    image: docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f
+    labels: *lab-owner
+    environment:
+      RETRY_LAB_NATS_USER: ${RETRY_LAB_NATS_USER:-}
+      RETRY_LAB_NATS_PASSWORD: ${RETRY_LAB_NATS_PASSWORD:-}
+    # The server resolves these environment references itself, keeping credentials off its command line.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -n "$${RETRY_LAB_NATS_USER}" && test -n "$${RETRY_LAB_NATS_PASSWORD}" || exit 1
+        cat > /tmp/retry-lab-nats.conf <<'NATS_CONFIG'
+        port: 4222
+        http: "127.0.0.1:8222"
+        authorization {
+          user: $$RETRY_LAB_NATS_USER
+          password: $$RETRY_LAB_NATS_PASSWORD
+        }
+        jetstream { store_dir: "/data/jetstream" }
+        NATS_CONFIG
+        exec docker-entrypoint.sh nats-server -c /tmp/retry-lab-nats.conf
+    ports:
+      - "127.0.0.1::4222"
+    volumes:
+      - nats-data:/data
+    networks: [lab]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 3s
+      timeout: 3s
+      retries: 8
+      start_period: 2s
+
 networks:
   lab:
     labels: *lab-owner
@@ -53,4 +87,6 @@ volumes:
   rabbitmq-data:
     labels: *lab-owner
   postgres-data:
+    labels: *lab-owner
+  nats-data:
     labels: *lab-owner

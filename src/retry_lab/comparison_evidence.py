@@ -1,0 +1,561 @@
+"""Write and check v2 broker comparison artifacts without opening services."""
+
+from contextlib import ExitStack
+from datetime import UTC, datetime
+from hashlib import sha256
+import json
+from math import isfinite
+import os
+from pathlib import Path
+import re
+import stat
+from tempfile import NamedTemporaryFile
+
+from .contracts import RunReport
+
+
+BROKERS = ("rabbitmq", "jetstream")
+MODES = ("naive", "protected")
+SLOTS = frozenset((broker, mode) for broker in BROKERS for mode in MODES)
+FAULT = "postcommit-preack"
+
+_MAX_ARTIFACT_BYTES = 1 << 20
+_RUN_STATUSES = ("verified", "failed", "incomplete")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}")
+_PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+_SHA = re.compile(r"[0-9a-f]{64}")
+_REVISION = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+_VERSION = re.compile(r"[0-9][0-9A-Za-z.+_-]{0,63}")
+_PATH_COMPONENT = re.compile(r"[A-Za-z0-9_.-]{1,128}")
+_SUBJECT_PART = re.compile(r"[A-Za-z0-9_-]{1,96}")
+
+_INDEX_FIELDS = {
+    "schema_version", "scenario", "comparison_id", "fault", "fixture_sha256",
+    "source", "source_scope", "status", "reason", "report", "slots",
+}
+_SLOT_FIELDS = {"status", "reason", "run_id", "destination", "manifest", "trace", "gaps", "contradictions"}
+_MANIFEST_FIELDS = {
+    "schema_version", "comparison_id", "run_id", "scenario", "broker", "mode",
+    "destination", "status", "reason", "trace", "readback_refs", "started",
+}
+_RUN_ATTRIBUTION = ("schema_version", "comparison_id", "run_id", "scenario", "broker", "mode")
+_ROW_FIELDS = {*_RUN_ATTRIBUTION, "seq", "observed_at_utc", "elapsed_ms", "event_type", "details"}
+_START_FIELDS = {
+    "namespace", "source", "fixture_sha256", "fault", "destination", "seed", "request",
+    "invocation", "dependencies", "images", "deadlines_seconds",
+}
+_MESSAGE_IDS = {"event_id", "operation_id"}
+_WORKER_MESSAGE = _MESSAGE_IDS | {"worker_id"}
+_PUBLISH = _MESSAGE_IDS | {"attempt_id", "destination"}
+_EVENT_FIELDS = {
+    "run_started": (_START_FIELDS, set()),
+    "run_finished": ({"status", "reason"}, {"phase"}),
+    "publish_attempted": (_PUBLISH, set()),
+    "publish_confirmed": (_PUBLISH | {"status", "native"}, set()),
+    "publish_failed": (_PUBLISH | {"status"}, {"error_type", "native"}),
+    "worker_ready": ({"worker_id"}, set()),
+    "worker_exited": ({"worker_id", "exit_code", "forced"}, set()),
+    "worker_error": ({"worker_id", "error_type"}, set()),
+    "delivery_received": (_WORKER_MESSAGE | {"body_sha256", "native"}, {"channel_tag", "redelivered"}),
+    "commit_observed": (_WORKER_MESSAGE | {"boundary"}, set()),
+    "checkpoint_observed": (_WORKER_MESSAGE | {"name", "preceding"}, set()),
+    "delivery_result": (_WORKER_MESSAGE | {"result", "disposition"}, set()),
+    "ack_attempted": (_WORKER_MESSAGE, {"broker_receipt"}),
+    "ack_receipt": (_WORKER_MESSAGE | {"broker_receipt"}, set()),
+    "terminal_reject_attempted": (_WORKER_MESSAGE, set()),
+    "readback_observed": ({"phase", "namespace", "provenance", "state"}, set()),
+}
+_ID_FIELDS = {*_WORKER_MESSAGE, "attempt_id", "error_type", "boundary", "name", "preceding", "disposition"}
+
+
+class EvidenceError(ValueError):
+    """The evidence is unavailable or structurally invalid."""
+
+
+def _require(condition: bool, reason: str) -> None:
+    if not condition:
+        raise EvidenceError(reason)
+
+
+def _fields(obj, required, optional=()) -> bool:
+    return isinstance(obj, dict) and required <= obj.keys() <= required.union(optional)
+
+
+def _matches(pattern, value) -> bool:
+    return isinstance(value, str) and bool(pattern.fullmatch(value))
+
+
+def _identifier(value) -> bool:
+    return _matches(_ID, value)
+
+
+def _bounded_text(value) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= 512 and value.isprintable()
+
+
+def _explanations(values) -> bool:
+    return isinstance(values, list) and len(values) <= 32 and all(_bounded_text(value) for value in values)
+
+
+def _positive_int(value) -> bool:
+    return type(value) is int and value > 0
+
+
+def _unique_object(pairs):
+    result = dict(pairs)
+    _require(len(result) == len(pairs), "An evidence JSON object has duplicate fields.")
+    return result
+
+
+def _finite_number(value):
+    number = float(value)
+    _require(isfinite(number), "An evidence JSON number is non-finite.")
+    return number
+
+
+def _object(raw: bytes) -> dict:
+    try:
+        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                         parse_float=_finite_number, parse_constant=_finite_number)
+    except EvidenceError:
+        raise
+    except (ValueError, RecursionError):
+        raise EvidenceError("An evidence JSON object is unreadable.") from None
+    _require(isinstance(obj, dict), "An evidence JSON object is required.")
+    return obj
+
+
+def _path_parts(name) -> list[str]:
+    _require(isinstance(name, str) and 0 < len(name) <= 512, "An evidence path is missing or invalid.")
+    parts = name.split("/")
+    _require(all(part not in (".", "..") and _matches(_PATH_COMPONENT, part) for part in parts),
+             "An evidence path is unsafe.")
+    return parts
+
+
+def _read_regular(root: Path, name: str) -> bytes:
+    parts = _path_parts(name)
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    file_flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    try:
+        with ExitStack() as stack:
+            directory = os.open(root, directory_flags)
+            stack.callback(os.close, directory)
+            for part in parts[:-1]:
+                directory = os.open(part, directory_flags, dir_fd=directory)
+                stack.callback(os.close, directory)
+            descriptor = os.open(parts[-1], file_flags, dir_fd=directory)
+            with os.fdopen(descriptor, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                _require(stat.S_ISREG(info.st_mode), "An evidence artifact is not a regular file.")
+                _require(info.st_size <= _MAX_ARTIFACT_BYTES, "An evidence artifact is oversized.")
+                raw = stream.read(_MAX_ARTIFACT_BYTES + 1)
+                _require(len(raw) <= _MAX_ARTIFACT_BYTES, "An evidence artifact is oversized.")
+                return raw
+    except OSError:
+        raise EvidenceError("An evidence artifact is unavailable or unsafe.") from None
+
+
+def read_artifact(root: Path, ref: dict) -> bytes:
+    """Read a bounded regular artifact relative to the bundle and check its digest."""
+    _require(_fields(ref, {"path", "sha256"}) and _matches(_SHA, ref["sha256"]),
+             "An evidence artifact digest reference is missing or invalid.")
+    raw = _read_regular(root, ref["path"])
+    _require(sha256(raw).hexdigest() == ref["sha256"], "An evidence artifact digest does not match.")
+    return raw
+
+
+def _source(value) -> bool:
+    if not _fields(value, {"revision", "working_tree"}):
+        return False
+    state, revision = value["working_tree"], value["revision"]
+    return ((state == "unknown" and revision is None)
+            or (state in ("clean", "dirty") and _matches(_REVISION, revision)))
+
+
+def _destination(broker: str, value) -> bool:
+    if broker == "rabbitmq":
+        return _fields(value, {"queue"}) and _identifier(value["queue"])
+    return (
+        _fields(value, {"subject", "stream", "consumer"})
+        and _identifier(value["stream"]) and _identifier(value["consumer"])
+        and isinstance(value["subject"], str) and 0 < len(value["subject"]) <= 192
+        and all(_matches(_SUBJECT_PART, part) for part in value["subject"].split("."))
+    )
+
+
+def _valid_image(name: str, value) -> bool:
+    reference = re.compile(rf"docker\.io/library/{name}:[A-Za-z0-9_][A-Za-z0-9._-]{{0,127}}@sha256:[0-9a-f]{{64}}")
+    return (
+        _fields(value, {"reference", "image_id", "platform"})
+        and _matches(reference, value["reference"])
+        and _matches(re.compile(r"sha256:[0-9a-f]{64}"), value["image_id"])
+        and _matches(re.compile(r"[a-z0-9]+/[a-z0-9_]+(?:/[a-z0-9_]+)?"), value["platform"])
+    )
+
+
+def _validate_start(details: dict, manifest: dict, index: dict) -> None:
+    broker, mode = manifest["broker"], manifest["mode"]
+    _require(details["namespace"] == manifest["run_id"]
+             and details["destination"] == manifest["destination"]
+             and details["fixture_sha256"] == index["fixture_sha256"]
+             and details["fault"] == index["fault"] and details["source"] == index["source"],
+             "A trial start disagrees with its attributed run or comparison.")
+    seed, request = details["seed"], details["request"]
+    _require(_fields(seed, {"item_id", "stock"}) and _identifier(seed["item_id"])
+             and type(seed["stock"]) is int and seed["stock"] >= 0,
+             "The trial seed is invalid.")
+    _require(_fields(request, _MESSAGE_IDS | {"operation_type", "payload"})
+             and all(_identifier(request[key]) for key in _MESSAGE_IDS)
+             and request["operation_type"] == "reserve_inventory"
+             and _fields(request["payload"], {"item_id", "quantity"})
+             and _identifier(request["payload"]["item_id"]) and _positive_int(request["payload"]["quantity"]),
+             "The trial request is invalid.")
+
+    invocation = details["invocation"]
+    _require(_fields(invocation, {"command", "arguments"}) and invocation["command"] == "retry-lab compare-brokers",
+             "The sanitized command is invalid.")
+    args = invocation["arguments"]
+    _require(_fields(args, {"project", "output"}, {"broker", "mode", "scenario"})
+             and _matches(_PROJECT, args["project"]) and args["output"] == "<fresh-output>"
+             and args.get("broker", broker) == broker and args.get("mode", mode) == mode
+             and args.get("scenario", "inventory") == "inventory",
+             "The sanitized trial arguments are invalid.")
+
+    dependencies = details["dependencies"]
+    package_names = {"aio-pika", "aiormq", "psycopg"}
+    if broker == "jetstream":
+        package_names.add("nats-py")
+    _require(_fields(dependencies, {"python", "interpreter", "platform", "architecture", "packages", "uv_lock_sha256"})
+             and _matches(_VERSION, dependencies["python"])
+             and all(_identifier(dependencies[key]) for key in ("interpreter", "platform", "architecture"))
+             and _matches(_SHA, dependencies["uv_lock_sha256"])
+             and _fields(dependencies["packages"], package_names)
+             and all(_matches(_VERSION, value) for value in dependencies["packages"].values()),
+             "The trial dependency identity is invalid.")
+    images = details["images"]
+    required_image = "nats" if broker == "jetstream" else "rabbitmq"
+    _require(_fields(images, {"postgres", required_image}, {"nats", "rabbitmq"})
+             and all(_valid_image(name, value) for name, value in images.items()),
+             "The trial service image identity is invalid.")
+    deadlines = details["deadlines_seconds"]
+    _require(isinstance(deadlines, dict) and bool(deadlines)
+             and all(_identifier(key) and type(value) in (int, float) and 0 < value <= 3600
+                     for key, value in deadlines.items()),
+             "The trial deadline settings are invalid.")
+
+
+def _result(value) -> bool:
+    return (
+        _fields(value, {"status"}, {"reservation_id", "kind", "diagnostic_id"})
+        and all(_identifier(field) for field in value.values())
+    )
+
+
+def _readback_state(value) -> bool:
+    if not (_fields(value, {"item_id", "stock", "reservations", "receipts", "results", "conflicts"})
+            and _identifier(value["item_id"]) and type(value["stock"]) is int
+            and all(isinstance(value[key], list) for key in ("reservations", "receipts", "results", "conflicts"))):
+        return False
+    for row in value["reservations"]:
+        if not (_fields(row, {"reservation_id", "item_id", "quantity", "operation_id"})
+                and type(row["quantity"]) is int
+                and all(_identifier(row[key]) for key in ("reservation_id", "item_id", "operation_id"))):
+            return False
+    return (
+        all(_fields(row, _MESSAGE_IDS | {"logical_consumer_id", "operation_type"})
+            and all(_identifier(field) for field in row.values()) for row in value["receipts"])
+        and all(_fields(row, {"operation_type", "operation_id", "result"})
+                and _identifier(row["operation_type"]) and _identifier(row["operation_id"])
+                and _result(row["result"]) for row in value["results"])
+        and all(_fields(row, _MESSAGE_IDS | {"diagnostic_id", "run_id", "logical_consumer_id",
+                                              "operation_type", "kind", "comparison_sha256"})
+                and all(_matches(_SHA, field) if key == "comparison_sha256" else _identifier(field)
+                        for key, field in row.items()) for row in value["conflicts"])
+    )
+
+
+def _native_delivery(broker: str, details: dict) -> bool:
+    native = details["native"]
+    if broker == "rabbitmq":
+        return (
+            _fields(native, {"channel_tag", "redelivered"})
+            and _positive_int(native["channel_tag"]) and type(native["redelivered"]) is bool
+            and ("channel_tag" not in details or type(details["channel_tag"]) is int
+                 and details["channel_tag"] == native["channel_tag"])
+            and ("redelivered" not in details or details["redelivered"] is native["redelivered"])
+        )
+    numbers = {"stream_sequence", "consumer_sequence", "delivery_count"}
+    return (
+        _fields(native, numbers | {"stream", "consumer"}) and not ({"channel_tag", "redelivered"} & details.keys())
+        and _identifier(native["stream"]) and _identifier(native["consumer"])
+        and all(_positive_int(native[key]) for key in numbers)
+    )
+
+
+def _native_publish(broker: str, native) -> bool:
+    if broker == "rabbitmq":
+        return _fields(native, {"routed"}) and type(native["routed"]) is bool
+    return (
+        _fields(native, {"stream", "stream_sequence"}, {"duplicate"})
+        and _identifier(native["stream"]) and _positive_int(native["stream_sequence"])
+        and type(native.get("duplicate", False)) is bool
+    )
+
+
+def _validate_event(event: str, details: dict, manifest: dict, index: dict) -> None:
+    required, optional = _EVENT_FIELDS[event]
+    _require(_fields(details, required, optional)
+             and all(_identifier(details[key]) for key in _ID_FIELDS & details.keys()),
+             "An observation has missing or invalid typed detail fields.")
+    broker = manifest["broker"]
+    if event == "run_started":
+        _validate_start(details, manifest, index)
+    elif event == "run_finished":
+        _require(details["status"] == manifest["status"] and details["reason"] == manifest["reason"]
+                 and ("phase" not in details or _identifier(details["phase"])),
+                 "The trial finish disagrees with its manifest.")
+    elif event.startswith("publish_"):
+        _require(details["destination"] == manifest["destination"], "A publication is in the wrong trial context.")
+        if event == "publish_confirmed":
+            _require(details["status"] == "confirmed" and _native_publish(broker, details["native"]),
+                     "The native publication receipt has invalid types.")
+        elif event == "publish_failed":
+            _require(details["status"] in ("unknown", "nacked", "returned", "rejected", "duplicate")
+                     and ("native" not in details or _native_publish(broker, details["native"])),
+                     "The failed publication has invalid types.")
+    elif event == "delivery_received":
+        _require(_matches(_SHA, details["body_sha256"]) and _native_delivery(broker, details),
+                 "The delivery digest or native observation has invalid types.")
+    elif event == "delivery_result":
+        _require(_result(details["result"]), "The application result has invalid types.")
+    elif event == "worker_exited":
+        _require(type(details["exit_code"]) is int and type(details["forced"]) is bool,
+                 "The recorded process exit has invalid types.")
+    elif event == "ack_attempted":
+        _require(details.get("broker_receipt", "unknown") == "unknown",
+                 "An acknowledgment attempt cannot represent a broker receipt.")
+    elif event == "ack_receipt":
+        _require(details["broker_receipt"] in ("confirmed", "unknown"),
+                 "The separately observed acknowledgment receipt is invalid.")
+    elif event == "readback_observed":
+        _require(details["namespace"] == manifest["run_id"]
+                 and details["phase"] in ("initial", "at_checkpoint", "after_recovery")
+                 and details["provenance"] == "independent_postgresql" and _readback_state(details["state"]),
+                 "An independent readback is invalid or attributed to the wrong trial.")
+
+
+def _utc_timestamp(value) -> bool:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)", value
+    ):
+        return False
+    try:
+        return datetime.fromisoformat(value).tzinfo == UTC
+    except ValueError:
+        return False
+
+
+def _validate_trace(manifest: dict, rows: list[dict], index: dict) -> None:
+    attribution = {key: manifest[key] for key in _RUN_ATTRIBUTION}
+    previous_elapsed = 0
+    readback_refs = []
+    for number, row in enumerate(rows, start=1):
+        _require(_fields(row, _ROW_FIELDS) and all(row[key] == value for key, value in attribution.items())
+                 and type(row["schema_version"]) is int and type(row["seq"]) is int and row["seq"] == number
+                 and type(row["elapsed_ms"]) is int and row["elapsed_ms"] >= previous_elapsed
+                 and _utc_timestamp(row["observed_at_utc"]), "An observation has invalid run attribution or ordering.")
+        previous_elapsed = row["elapsed_ms"]
+        event = row["event_type"]
+        _require(isinstance(event, str) and event in _EVENT_FIELDS, "An observation event type is unsupported.")
+        _validate_event(event, row["details"], manifest, index)
+        if event == "readback_observed":
+            readback_refs.append(number)
+    _require(bool(rows) and rows[0]["event_type"] == "run_started"
+             and rows[0]["details"] == manifest["started"] and rows[-1]["event_type"] == "run_finished",
+             "The trial trace lacks its attributed start or finish.")
+    _require(all(type(ref) is int for ref in manifest["readback_refs"]) and manifest["readback_refs"] == readback_refs,
+             "The trial readback references do not match its trace.")
+
+
+def _validate_index(index: dict) -> None:
+    _require(_fields(index, _INDEX_FIELDS) and type(index["schema_version"]) is int
+             and index["schema_version"] == 2 and index["scenario"] == "inventory"
+             and _identifier(index["comparison_id"]) and index["fault"] == FAULT
+             and _matches(_SHA, index["fixture_sha256"]) and _source(index["source"])
+             and index["source_scope"] in ("committed", "diagnostic")
+             and index["status"] in _RUN_STATUSES
+             and (index["reason"] is None or _bounded_text(index["reason"])),
+             "The comparison index identity is invalid.")
+    slots = index["slots"]
+    _require(_fields(slots, set(BROKERS)) and all(_fields(slots[broker], set(MODES)) for broker in BROKERS),
+             "The comparison must contain exactly four broker and mode slots.")
+    run_ids = set()
+    destinations = set()
+    for broker in BROKERS:
+        for mode in MODES:
+            slot = slots[broker][mode]
+            _require(_fields(slot, _SLOT_FIELDS)
+                     and _explanations(slot["gaps"]) and _explanations(slot["contradictions"]),
+                     "A comparison slot has invalid fields.")
+            if slot["status"] == "unstarted":
+                _require(all(slot[key] is None for key in ("run_id", "destination", "manifest", "trace"))
+                         and _bounded_text(slot["reason"]) and slot["reason"] in slot["gaps"]
+                         and not slot["contradictions"], "An unstarted trial needs an explicit gap and no run reference.")
+                continue
+            run_id, destination = slot["run_id"], slot["destination"]
+            _require(slot["status"] in _RUN_STATUSES and _identifier(run_id) and _destination(broker, destination)
+                     and (slot["reason"] is None or _bounded_text(slot["reason"])),
+                     "A started trial has invalid identity or status.")
+            parts = ("queue",) if broker == "rabbitmq" else ("stream", "subject")
+            owned = {(broker, part, destination[part]) for part in parts}
+            _require(run_id not in run_ids and not (owned & destinations),
+                     "Comparison slots reuse a run ID or broker destination.")
+            run_ids.add(run_id)
+            destinations.update(owned)
+
+
+def load_broker_index(root: Path) -> dict:
+    """Load matrix metadata and the report reference before attributing a trial."""
+    index = _object(_read_regular(root, "comparison.json"))
+    _validate_index(index)
+    _require(isinstance(index["report"], dict) and index["report"].get("path") == "report.md",
+             "The comparison report path is invalid.")
+    read_artifact(root, index["report"])
+    return index
+
+
+def load_broker_trial(root: Path, index: dict, broker: str, mode: str) -> tuple[dict, list[dict]] | None:
+    """Validate a selected trial without requiring the other slots' artifacts."""
+    _validate_index(index)
+    _require((broker, mode) in SLOTS, "An evidence slot is unknown.")
+    slot = index["slots"][broker][mode]
+    if slot["status"] == "unstarted":
+        return None
+    base = f"trials/{broker}/{mode}"
+    for key, path in (("manifest", f"{base}.manifest.json"), ("trace", f"{base}.jsonl")):
+        ref = slot[key]
+        _require(isinstance(ref, dict) and ref.get("path") == path, "A trial artifact path is invalid.")
+    manifest = _object(read_artifact(root, slot["manifest"]))
+    _require(_fields(manifest, _MANIFEST_FIELDS)
+             and type(manifest["schema_version"]) is int and manifest["schema_version"] == 2
+             and manifest["comparison_id"] == index["comparison_id"] and manifest["scenario"] == index["scenario"]
+             and manifest["broker"] == broker and manifest["mode"] == mode
+             and all(manifest[key] == slot[key] for key in ("run_id", "destination", "status", "reason", "trace"))
+             and isinstance(manifest["readback_refs"], list), "A trial manifest does not match its slot.")
+    raw = read_artifact(root, slot["trace"])
+    _require(raw.endswith(b"\n"), "The observation stream is truncated.")
+    rows = [_object(line) for line in raw.splitlines()]
+    _validate_trace(manifest, rows, index)
+    return manifest, rows
+
+
+def _json_bytes(data: dict) -> bytes:
+    return (json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+
+
+def _reference(name: str, data: bytes) -> dict:
+    _require(len(data) <= _MAX_ARTIFACT_BYTES, "An evidence artifact is oversized.")
+    return {"path": name, "sha256": sha256(data).hexdigest()}
+
+
+def _write_artifact(root: Path, name: str, data: bytes) -> None:
+    with (root / name).open("xb") as stream:
+        stream.write(data)
+
+
+def _finalize_index(root: Path, data: bytes) -> None:
+    # Expose only a complete index and do not replace any previous comparison.
+    with NamedTemporaryFile(prefix=".comparison-", dir=root) as pending:
+        pending.write(data)
+        pending.flush()
+        os.fsync(pending.fileno())
+        os.link(pending.name, root / "comparison.json")
+
+
+def write_broker_comparison(
+    root: Path, comparison_id: str, reports: list[RunReport], *,
+    fixture_sha256: str, source: dict, unstarted: dict[tuple[str, str], str] | None = None,
+) -> dict:
+    """Package supervisor verdicts and v2 observations in a newly claimed directory."""
+    index = {
+        "schema_version": 2, "scenario": "inventory", "comparison_id": comparison_id, "fault": FAULT,
+        "fixture_sha256": fixture_sha256, "source": source, "source_scope": "diagnostic",
+        "status": "incomplete", "reason": None, "report": {}, "slots": {broker: {} for broker in BROKERS},
+    }
+    artifacts = {}
+    for report in reports:
+        spec = report.spec
+        broker, mode = spec.transport, spec.mode.value
+        _require((broker, mode) in SLOTS and mode not in index["slots"][broker],
+                 "A broker and mode slot was supplied more than once or is unknown.")
+        _require(spec.comparison_id == comparison_id and spec.scenario == "inventory" and spec.fault == FAULT,
+                 "A trial does not belong to this comparison.")
+        rows = list(report.observations)
+        start = rows[0].get("details") if rows else None
+        _require(isinstance(start, dict) and start.get("destination") == spec.broker_destination,
+                 "A trial lacks its run-scoped broker destination.")
+        base = f"trials/{broker}/{mode}"
+        trace_data = b"".join((json.dumps(row, sort_keys=True, allow_nan=False) + "\n").encode() for row in rows)
+        trace_ref = _reference(f"{base}.jsonl", trace_data)
+        manifest = {
+            "schema_version": 2, "comparison_id": comparison_id, "run_id": spec.run_id, "scenario": "inventory",
+            "broker": broker, "mode": mode, "destination": start["destination"], "status": report.status.value,
+            "reason": report.reason, "trace": trace_ref, "readback_refs": list(report.readback_refs), "started": start,
+        }
+        _validate_trace(manifest, rows, index)
+        manifest_data = _json_bytes(manifest)
+        manifest_ref = _reference(f"{base}.manifest.json", manifest_data)
+        reason = [report.reason] if report.reason else []
+        index["slots"][broker][mode] = {
+            "run_id": spec.run_id, "destination": start["destination"], "status": manifest["status"],
+            "reason": report.reason, "manifest": manifest_ref, "trace": trace_ref,
+            "gaps": reason if report.status == "incomplete" else [],
+            "contradictions": reason if report.status == "failed" else [],
+        }
+        artifacts[trace_ref["path"]] = trace_data
+        artifacts[manifest_ref["path"]] = manifest_data
+
+    for (broker, mode), reason in (unstarted or {}).items():
+        _require((broker, mode) in SLOTS and mode not in index["slots"][broker],
+                 "An unstarted slot conflicts with another trial.")
+        index["slots"][broker][mode] = {
+            "run_id": None, "destination": None, "status": "unstarted", "reason": reason,
+            "manifest": None, "trace": None, "gaps": [reason], "contradictions": [],
+        }
+    _validate_index(index)
+    statuses = {slot["status"] for modes in index["slots"].values() for slot in modes.values()}
+    if statuses & {"unstarted", "incomplete"}:
+        index["reason"] = "One or more trials lack required evidence."
+    elif "failed" in statuses:
+        index.update(status="failed", reason="One or more trials contradict the expected results.")
+    else:
+        index["status"] = "verified"
+    if reports and source["working_tree"] == "clean":
+        index["source_scope"] = "committed"
+
+    lines = ["# Retry Lab broker comparison", "", f"Verdict · {index['status']}", ""]
+    for broker in BROKERS:
+        for mode in MODES:
+            slot = index["slots"][broker][mode]
+            lines.extend((f"## {broker} · {mode}", "", f"Status · {slot['status']}", ""))
+            if slot["reason"]:
+                lines.extend((slot["reason"], ""))
+            if slot["manifest"]:
+                lines.extend((f"[Manifest]({slot['manifest']['path']}) · [Trace]({slot['trace']['path']})", ""))
+    report_data = ("\n".join(lines) + "\n").encode("utf-8")
+    index["report"] = _reference("report.md", report_data)
+    index_data = _json_bytes(index)
+    _require(len(index_data) <= _MAX_ARTIFACT_BYTES, "The comparison index is oversized.")
+    _require(root.is_dir() and not root.is_symlink() and not any(root.iterdir()),
+             "The comparison export needs a newly claimed empty directory.")
+    if artifacts:
+        (root / "trials").mkdir(mode=0o700)
+        for broker in BROKERS:
+            if any(slot["run_id"] for slot in index["slots"][broker].values()):
+                (root / "trials" / broker).mkdir(mode=0o700)
+    for name, data in artifacts.items():
+        _write_artifact(root, name, data)
+    _write_artifact(root, "report.md", report_data)
+    _finalize_index(root, index_data)
+    return index

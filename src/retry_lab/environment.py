@@ -29,11 +29,21 @@ _COMPOSE_LABEL = "com.docker.compose."
 _PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 _RESOURCE_ID = re.compile(r"[a-f0-9]{64}")
 _DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
-_SERVICES = {"rabbitmq": 5672, "postgres": 5432}
+_BASE_PROFILE = "lab"
+_COMPARISON_PROFILE = "broker-comparison"
+_SERVICES = {
+    _BASE_PROFILE: {"rabbitmq": 5672, "postgres": 5432},
+    _COMPARISON_PROFILE: {"rabbitmq": 5672, "postgres": 5432, "nats": 4222},
+}
 _USER_KEYS = ("RABBITMQ_DEFAULT_USER", "POSTGRES_USER")
 _SECRET_KEYS = ("RETRY_LAB_OWNER_TOKEN", "RABBITMQ_DEFAULT_PASS", "POSTGRES_PASSWORD")
+_NATS_USER = "RETRY_LAB_NATS_USER"
+_NATS_SECRET = "RETRY_LAB_NATS_PASSWORD"
 _FINGERPRINT = "RETRY_LAB_DOCKER_HOST_FINGERPRINT"
-_STATE_KEYS = frozenset((*_USER_KEYS, *_SECRET_KEYS, _FINGERPRINT))
+_PROFILE = "RETRY_LAB_PROFILE"
+_STATE_VERSION = "RETRY_LAB_STATE_VERSION"
+_LEGACY_KEYS = frozenset((*_USER_KEYS, *_SECRET_KEYS, _FINGERPRINT))
+
 
 
 class EnvironmentError(RuntimeError):
@@ -52,12 +62,18 @@ class LabEndpoints:
     amqp_url: str = field(repr=False)
     db_dsn: str = field(repr=False)
     images: dict[str, dict[str, str]]
+    nats_url: str | None = field(default=None, repr=False)
+    nats_port: int | None = None
+    profile: str = _BASE_PROFILE
 
     def public_summary(self) -> str:
-        return (
+        summary = (
             f"Owned project {self.project} is ready. "
             f"RabbitMQ 127.0.0.1:{self.amqp_port} and PostgreSQL 127.0.0.1:{self.db_port}."
         )
+        if self.nats_port is not None:
+            summary += f" Profile {self.profile} adds JetStream 127.0.0.1:{self.nats_port}."
+        return summary
 
 
 @dataclass(frozen=True)
@@ -168,13 +184,13 @@ class _Docker:
             raise EnvironmentError("Docker returned unexpected inspection data.")
         return results
 
-    def compose_up(self, project: str, config_path: Path) -> None:
+    def compose_up(self, project: str, config_path: Path, profile: str) -> None:
         self.run(
             "compose",
             "--project-directory", str(self.root),
             "--file", str(self.root / "compose.yaml"),
             "--project-name", project,
-            "--profile", "lab",
+            "--profile", profile,
             "--env-file", str(config_path),
             "up", "--detach", "--pull", "never", "--no-build", "--no-recreate", "--wait",
             "--wait-timeout", str(max(1, math.ceil(self.deadline.remaining()))),
@@ -210,17 +226,18 @@ class _Docker:
         self.run(resource.kind, "rm", *flags, resource.key)
 
 
-def _expected(project: str) -> dict[str, dict[str, str]]:
+def _expected(project: str, profile: str) -> dict[str, dict[str, str]]:
+    services = _SERVICES[profile]
     return {
-        "container": {f"{project}-{service}-1": service for service in _SERVICES},
+        "container": {f"{project}-{service}-1": service for service in services},
         "network": {f"{project}_lab": "lab"},
-        "volume": {f"{project}_{service}-data": f"{service}-data" for service in _SERVICES},
+        "volume": {f"{project}_{service}-data": f"{service}-data" for service in services},
     }
 
 
-def _scan(docker: _Docker, project: str) -> list[_Resource]:
+def _scan(docker: _Docker, project: str, profile: str) -> list[_Resource]:
     resources = []
-    for kind, names in _expected(project).items():
+    for kind, names in _expected(project, profile).items():
         keys = docker.list_keys(kind, f"label={_COMPOSE_LABEL}project={project}")
         for name in names:
             prefix = "/?" if kind == "container" else ""
@@ -229,8 +246,10 @@ def _scan(docker: _Docker, project: str) -> list[_Resource]:
     return resources
 
 
-def _prove_ownership(resources: list[_Resource], docker: _Docker, project: str, token: str) -> None:
-    expected = _expected(project)
+def _prove_ownership(
+    resources: list[_Resource], docker: _Docker, project: str, token: str, profile: str
+) -> None:
+    expected = _expected(project, profile)
     container_ids = {resource.key for resource in resources if resource.kind == "container"}
     network_ids = {resource.name: resource.key for resource in resources if resource.kind == "network"}
     for resource in resources:
@@ -284,21 +303,36 @@ def _read_state(config: Path, docker: _Docker) -> dict[str, str]:
             values = dict(line.split("=", 1) for line in lines)
     except (OSError, UnicodeError, ValueError):
         raise EnvironmentError("The lab project has no valid private ownership configuration.") from None
+    profile = values.get(_PROFILE, _BASE_PROFILE)
+    expected = _LEGACY_KEYS
+    users, private = _USER_KEYS, _SECRET_KEYS
+    if values.keys() != _LEGACY_KEYS:
+        if values.get(_STATE_VERSION) != "1" or values.get(_PROFILE) not in _SERVICES:
+            raise EnvironmentError("The lab project's private ownership configuration is invalid.")
+        expected = expected | {_STATE_VERSION, _PROFILE}
+        if profile == _COMPARISON_PROFILE:
+            users, private = (*users, _NATS_USER), (*private, _NATS_SECRET)
+            expected = expected | {_NATS_USER, _NATS_SECRET}
     if (
-        values.keys() != _STATE_KEYS or len(lines) != len(_STATE_KEYS)
-        or any(not re.fullmatch(r"lab_[a-f0-9]{16}", values[key]) for key in _USER_KEYS)
-        or any(not re.fullmatch(r"[a-f0-9]{48}", values[key]) for key in _SECRET_KEYS)
+        values.keys() != expected or len(lines) != len(expected)
+        or any(not re.fullmatch(r"lab_[a-f0-9]{16}", values[key]) for key in users)
+        or any(not re.fullmatch(r"[a-f0-9]{48}", values[key]) for key in private)
     ):
         raise EnvironmentError("The lab project's private ownership configuration is invalid.")
     if not secrets.compare_digest(values[_FINGERPRINT], docker.fingerprint):
         raise EnvironmentError("The lab project belongs to a different checkout or local Docker context.")
+    # Legacy records are interpreted in memory and left untouched on disk.
+    values[_PROFILE] = profile
     return values
 
 
-def _write_state(config: Path, docker: _Docker) -> dict[str, str]:
-    values = {key: f"lab_{secrets.token_hex(8)}" for key in _USER_KEYS}
-    values.update({key: secrets.token_hex(24) for key in _SECRET_KEYS})
-    values[_FINGERPRINT] = docker.fingerprint
+def _write_state(config: Path, docker: _Docker, profile: str) -> dict[str, str]:
+    users, private = _USER_KEYS, _SECRET_KEYS
+    if profile == _COMPARISON_PROFILE:
+        users, private = (*users, _NATS_USER), (*private, _NATS_SECRET)
+    values = {key: f"lab_{secrets.token_hex(8)}" for key in users}
+    values.update({key: secrets.token_hex(24) for key in private})
+    values.update({_FINGERPRINT: docker.fingerprint, _PROFILE: profile, _STATE_VERSION: "1"})
     try:
         fd = os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as file:
@@ -311,49 +345,63 @@ def _write_state(config: Path, docker: _Docker) -> dict[str, str]:
     return values
 
 
-def _endpoints(
-    project: str, docker: _Docker, resources: list[_Resource], credentials: dict[str, str]
-) -> LabEndpoints:
-    expected = _expected(project)
-    if {(r.kind, r.name) for r in resources} != {
+def _verified_endpoints(
+    docker: _Docker, project: str, credentials: dict[str, str], *, require_jetstream: bool = True
+) -> LabEndpoints | None:
+    profile = credentials[_PROFILE]
+    resources = _scan(docker, project, profile)
+    _prove_ownership(resources, docker, project, credentials["RETRY_LAB_OWNER_TOKEN"], profile)
+    expected = _expected(project, profile)
+    if len(resources) != sum(map(len, expected.values())) or {(r.kind, r.name) for r in resources} != {
         (kind, name) for kind, names in expected.items() for name in names
     }:
         raise EnvironmentError(f"Local project {project} is incomplete. Reset it before starting again.")
     network_id = next(resource.key for resource in resources if resource.kind == "network")
     ports = {}
     images = {}
+    ready = True
     for resource in resources:
         if resource.kind != "container":
             continue
         service = expected["container"][resource.name]
         inspect = resource.data
         state = inspect.get("State", {})
-        if not state.get("Running") or state.get("Health", {}).get("Status") != "healthy":
-            raise EnvironmentError(f"The owned {service} service is not healthy. Check Docker readiness.")
         settings = inspect.get("NetworkSettings", {})
         networks = settings.get("Networks") or {}
-        expected_mount = f"{project}_{service}-data"
         mounts = {(mount.get("Type"), mount.get("Name")) for mount in inspect.get("Mounts", [])}
         if (
             set(networks) != {f"{project}_lab"}
             or networks[f"{project}_lab"].get("NetworkID") != network_id
-            or mounts != {("volume", expected_mount)}
+            or mounts != {("volume", f"{project}_{service}-data")}
         ):
             raise EnvironmentError(f"Cannot verify local network or volume ownership for {service}.")
-        bindings = {
-            port: binding for port, binding in (settings.get("Ports") or {}).items() if binding
-        }
-        target = f"{_SERVICES[service]}/tcp"
-        try:
-            [binding] = bindings[target]
-            port = int(binding["HostPort"])
-        except (KeyError, ValueError, TypeError):
-            raise EnvironmentError(f"The owned {service} has no single loopback binding.") from None
-        if set(bindings) != {target} or binding.get("HostIp") != "127.0.0.1" or not 0 < port <= 65535:
-            raise EnvironmentError(f"The owned {service} has an unexpected loopback binding.")
-        ports[service] = port
+        target = f"{_SERVICES[profile][service]}/tcp"
+        bindings = {key: value for key, value in (settings.get("Ports") or {}).items() if value}
+        configured = (inspect.get("HostConfig") or {}).get("PortBindings") or {}
+        if configured and (set(configured) != {target} or not _single_loopback(configured[target])):
+            raise EnvironmentError(f"The owned {service} has an unexpected configured loopback binding.")
+        if bindings:
+            if set(bindings) != {target} or not _single_loopback(bindings[target]):
+                raise EnvironmentError(f"The owned {service} has an unexpected loopback binding.")
+            try:
+                port = int(bindings[target][0]["HostPort"])
+            except (KeyError, ValueError, TypeError):
+                raise EnvironmentError(f"The owned {service} has no single loopback binding.") from None
+            if not 0 < port <= 65535:
+                raise EnvironmentError(f"The owned {service} has an unexpected loopback binding.")
+            ports[service] = port
+        elif state.get("Running"):
+            raise EnvironmentError(f"The owned {service} has no single loopback binding.")
+        if service != "nats" or require_jetstream:
+            ready &= state.get("Running") is True and (state.get("Health") or {}).get("Status") == "healthy"
         images[service] = _image_identity(docker, inspect)
+    if not ready:
+        return None
 
+    nats_port = ports.get("nats") if require_jetstream else None
+    nats_url = None
+    if nats_port is not None:
+        nats_url = f"nats://{credentials[_NATS_USER]}:{credentials[_NATS_SECRET]}@127.0.0.1:{nats_port}"
     return LabEndpoints(
         project=project,
         amqp_port=ports["rabbitmq"],
@@ -368,6 +416,16 @@ def _endpoints(
             "?hostaddr=127.0.0.1&sslmode=disable&gssencmode=disable"
         ),
         images=images,
+        nats_url=nats_url,
+        nats_port=nats_port,
+        profile=profile,
+    )
+
+
+def _single_loopback(bindings: list[dict]) -> bool:
+    return (
+        isinstance(bindings, list) and len(bindings) == 1 and isinstance(bindings[0], dict)
+        and bindings[0].get("HostIp") == "127.0.0.1"
     )
 
 
@@ -388,6 +446,29 @@ def _image_identity(docker: _Docker, container: dict) -> dict[str, str]:
     return {"reference": reference, "image_id": image_id, "platform": f"{os_name}/{architecture}"}
 
 
+async def _probe_jetstream(url: str, timeout: float) -> None:
+    try:
+        import nats
+        from nats.errors import Error as NatsError
+    except ImportError:
+        raise EnvironmentError("Install the broker-comparison extra to check JetStream readiness.") from None
+
+    async def quiet_error(_: Exception) -> None:
+        # The client may log URLs via its default callback when connection setup fails.
+        pass
+
+    try:
+        connection = await nats.connect(
+            url, connect_timeout=timeout, allow_reconnect=False, max_reconnect_attempts=1, error_cb=quiet_error,
+        )
+        try:
+            await connection.jetstream(timeout=timeout).account_info()
+        finally:
+            await connection.close()
+    except NatsError:
+        raise OSError("The owned JetStream service has not answered an authenticated readiness probe.") from None
+
+
 def _probe_connections(endpoints: LabEndpoints, timeout: float) -> None:
     async def check() -> None:
         connection = await aio_pika.connect(endpoints.amqp_url)
@@ -396,8 +477,41 @@ def _probe_connections(endpoints: LabEndpoints, timeout: float) -> None:
             cursor = await database.execute("SELECT current_database()")
             if await cursor.fetchone() != ("retry_lab",):
                 raise EnvironmentError("The owned database returned an unexpected database name.")
+        if endpoints.nats_url is not None:
+            await _probe_jetstream(endpoints.nats_url, timeout)
 
     asyncio.run(asyncio.wait_for(check(), timeout))
+
+
+def _ready(docker: _Docker, project: str, credentials: dict[str, str], *, require_jetstream: bool = True) -> LabEndpoints:
+    while True:
+        endpoints = _verified_endpoints(docker, project, credentials, require_jetstream=require_jetstream)
+        if endpoints is not None:
+            try:
+                _probe_connections(endpoints, min(5, docker.deadline.remaining()))
+            except (aio_pika.exceptions.AMQPException, psycopg.Error, OSError):
+                pass
+            else:
+                docker.deadline.remaining()
+                return endpoints
+        time.sleep(min(0.2, docker.deadline.remaining()))
+
+
+class ComparisonSession:
+    """Recheck the same owned project while the comparison holds its lock."""
+
+    def __init__(self, docker: _Docker, project: str, credentials: dict[str, str], timeout: float):
+        self._docker = docker
+        self._project = project
+        self._credentials = credentials
+        self._timeout = timeout
+        self._active = True
+
+    def ready(self) -> LabEndpoints:
+        if not self._active:
+            raise EnvironmentError("The broker comparison session is no longer active.")
+        self._docker.deadline = _Deadline("service readiness", self._timeout)
+        return _ready(self._docker, self._project, self._credentials)
 
 
 class LabEnvironment:
@@ -469,33 +583,39 @@ class LabEnvironment:
                 docker.env["DOCKER_CONFIG"] = config
                 yield docker
 
-    @staticmethod
-    def _ready(docker: _Docker, project: str, credentials: dict[str, str]) -> LabEndpoints:
-        resources = _scan(docker, project)
-        _prove_ownership(resources, docker, project, credentials["RETRY_LAB_OWNER_TOKEN"])
-        endpoints = _endpoints(project, docker, resources, credentials)
-        while True:
-            try:
-                _probe_connections(endpoints, min(5, docker.deadline.remaining()))
-                return endpoints
-            except (aio_pika.exceptions.AMQPException, psycopg.Error, OSError):
-                time.sleep(min(0.2, docker.deadline.remaining()))
-
-    def start(self, project: str) -> LabEndpoints:
+    def start(self, project: str, *, profile: str = _BASE_PROFILE) -> LabEndpoints:
+        if profile not in _SERVICES:
+            raise EnvironmentError("Use the lab or broker-comparison profile.")
         config = self._config(project)
         with self._operation(project, _Deadline("service readiness", self.startup_timeout)) as docker:
-            if config.exists() or _scan(docker, project):
+            if config.exists() or _scan(docker, project, profile):
                 raise EnvironmentError(f"Project {project} cannot be proven fresh. Choose a new name or reset it.")
             self._private_directory(self.state, create=True)
-            credentials = _write_state(config, docker)
-            docker.compose_up(project, config)
-            return self._ready(docker, project, credentials)
+            credentials = _write_state(config, docker, profile)
+            docker.compose_up(project, config, profile)
+            return _ready(docker, project, credentials)
 
     def get(self, project: str) -> LabEndpoints:
         config = self._config(project)
         self._private_directory(self.state, create=False)
         with self._operation(project, _Deadline("service readiness", self.startup_timeout)) as docker:
-            return self._ready(docker, project, _read_state(config, docker))
+            # v1 commands need the verified project scope and only their original two services.
+            return _ready(docker, project, _read_state(config, docker), require_jetstream=False)
+
+    @contextmanager
+    def comparison(self, project: str) -> Iterator[ComparisonSession]:
+        config = self._config(project)
+        self._private_directory(self.state, create=False)
+        with self._operation(project, _Deadline("ownership verification", self.startup_timeout)) as docker:
+            credentials = _read_state(config, docker)
+            if credentials[_PROFILE] != _COMPARISON_PROFILE:
+                raise EnvironmentError("Broker comparison requires a project started with the comparison profile.")
+            _verified_endpoints(docker, project, credentials)
+            session = ComparisonSession(docker, project, credentials, self.startup_timeout)
+            try:
+                yield session
+            finally:
+                session._active = False
 
     def reset(
         self, project: str, confirm: str, *, on_scope: Callable[[ResetScope], None] | None = None
@@ -507,8 +627,9 @@ class LabEnvironment:
         with self._operation(project, _Deadline("teardown", self.teardown_timeout)) as docker:
             credentials = _read_state(config, docker)
             token = credentials["RETRY_LAB_OWNER_TOKEN"]
-            resources = _scan(docker, project)
-            _prove_ownership(resources, docker, project, token)
+            profile = credentials[_PROFILE]
+            resources = _scan(docker, project, profile)
+            _prove_ownership(resources, docker, project, token, profile)
             by_kind = {
                 kind: tuple(sorted(resource.name for resource in resources if resource.kind == kind))
                 for kind in ("container", "network", "volume")
@@ -522,9 +643,9 @@ class LabEnvironment:
             for resource in resources:
                 if resource.kind == "volume":
                     [_fresh] = docker.inspect("volume", {resource.key})
-                    _prove_ownership([_fresh], docker, project, token)
+                    _prove_ownership([_fresh], docker, project, token, profile)
                 docker.remove(resource)
-            if _scan(docker, project):
+            if _scan(docker, project, profile):
                 raise EnvironmentError(f"Could not confirm completed local teardown for project {project}.")
             config.unlink()
             return scope

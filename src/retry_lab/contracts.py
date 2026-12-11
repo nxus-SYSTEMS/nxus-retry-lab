@@ -4,7 +4,7 @@ import json
 import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
@@ -192,6 +192,7 @@ class DeliveryMetadata:
 
     delivery_tag: int
     redelivered: bool
+    native: dict[str, JSONValue] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -207,6 +208,7 @@ class PublishReceipt:
     attempt_id: str
     destination: str
     status: PublishStatus
+    native: dict[str, JSONValue] = field(default_factory=dict)
 
 
 class Transport(Protocol):
@@ -229,6 +231,32 @@ class RunSpec:
     fixture: Path | None = None
     transport: str = "rabbitmq"
     comparison_id: str | None = None
+
+    @property
+    def destination(self) -> str:
+        return f"retry-lab-{self.run_id}"
+
+
+    @property
+    def broker_destination(self) -> dict[str, str]:
+        if self.transport == "jetstream":
+            return jetstream_destination(self.destination)
+        return {"queue": self.destination}
+
+
+def jetstream_destination(name: str) -> dict[str, str]:
+    """Coordinate the native publisher and the two durable consumer bindings."""
+    return {"subject": name, "stream": name, "consumer": "retry-lab-worker"}
+
+
+def matches_inventory_seed(state: dict, seed: dict) -> bool:
+    """Verify an independently read fresh inventory namespace."""
+    stock = state.get("stock")
+    return (
+        type(stock) is int and stock == seed.get("stock")
+        and state.get("item_id") == seed.get("item_id")
+        and all(state.get(key) == [] for key in ("reservations", "receipts", "results", "conflicts"))
+    )
 
 
 @dataclass(frozen=True)

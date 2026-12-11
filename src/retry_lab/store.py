@@ -415,6 +415,7 @@ class Store:
 
     def readback(
         self, run_id: str, scenario: str, *, deadline: float | None = None,
+        include_inventory_item: bool = False,
     ) -> dict[str, JSONValue]:
         if scenario not in {"inventory", "scheduling"}:
             raise ContractError("unsupported store scenario")
@@ -424,6 +425,8 @@ class Store:
             self._require_run(connection, run_id, scenario)
             if scenario == "inventory":
                 state = self._read_inventory(connection, run_id)
+                if not include_inventory_item:
+                    state.pop("item_id")
             else:
                 state = self._read_scheduling(connection, run_id)
             receipts = connection.execute(
@@ -449,14 +452,14 @@ class Store:
     @staticmethod
     def _read_inventory(connection: psycopg.Connection, run_id: str) -> dict[str, JSONValue]:
         [item] = connection.execute(
-            "SELECT stock FROM retry_lab.stock WHERE run_id = %s", (run_id,)
+            "SELECT item_id, stock FROM retry_lab.stock WHERE run_id = %s", (run_id,)
         ).fetchall()
         reservations = connection.execute(
             """SELECT reservation_id, item_id, quantity, operation_id FROM retry_lab.reservations
                 WHERE run_id = %s ORDER BY reservation_id""",
             (run_id,),
         ).fetchall()
-        return {"stock": item["stock"], "reservations": reservations}
+        return {**item, "reservations": reservations}
 
     @staticmethod
     def _read_scheduling(connection: psycopg.Connection, run_id: str) -> dict[str, JSONValue]:

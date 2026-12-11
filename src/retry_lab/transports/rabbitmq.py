@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Callable
 from uuid import uuid4
 
 import aio_pika
@@ -89,7 +90,7 @@ class RabbitTransport:
             else:
                 status = PublishStatus.UNKNOWN
 
-        return PublishReceipt(attempt_id, self._name, status)
+        return PublishReceipt(attempt_id, self._name, status, {"routed": status == PublishStatus.CONFIRMED})
 
     async def start_consumer(self) -> None:
         """Return after the broker has accepted an explicit manual-ack consumer."""
@@ -131,8 +132,11 @@ class RabbitTransport:
         self._pending = None
         return pending[1]
 
-    async def ack(self, delivery: Delivery) -> None:
-        await self._take_pending(delivery).ack(multiple=False)
+    async def ack(self, delivery: Delivery, *, on_attempt: Callable[[], None] | None = None) -> None:
+        message = self._take_pending(delivery)
+        if on_attempt is not None:
+            on_attempt()
+        await message.ack(multiple=False)
 
     async def reject(self, delivery: Delivery) -> None:
         await self._take_pending(delivery).reject(requeue=False)

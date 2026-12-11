@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 import json
 import os
@@ -5,8 +6,10 @@ import re
 import socket
 import stat
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -42,14 +45,15 @@ class LocalEngine:
             if "up" in call[0] or "rm" in call[0]
         ]
 
-    def provision(self, project, token):
+    def provision(self, project, token, *, comparison=False):
         labels = {
             "com.docker.compose.project": project,
             self.owner_label: token,
         }
-        for index, (service, port, host_port) in enumerate(
-            (("rabbitmq", 5672, 34001), ("postgres", 5432, 34002)), start=1
-        ):
+        services = [("rabbitmq", 5672, 34001), ("postgres", 5432, 34002)]
+        if comparison:
+            services.append(("nats", 4222, 34003))
+        for index, (service, port, host_port) in enumerate(services, start=1):
             name = f"{project}-{service}-1"
             container_id = str(index) * 64
             self.resources["container"][container_id] = {
@@ -80,7 +84,7 @@ class LocalEngine:
             "Id": "4" * 64,
             "Name": f"{project}_lab",
             "Labels": {**labels, "com.docker.compose.network": "lab"},
-            "Containers": {key: {} for key in self.resources["container"] if key in {"1" * 64, "2" * 64}},
+            "Containers": {str(index) * 64: {} for index in range(1, len(services) + 1)},
         }
 
     def run(self, args, *, env, timeout, **kwargs):
@@ -107,7 +111,8 @@ class LocalEngine:
             filename = Path(command[command.index("--env-file") + 1])
             credentials = dict(line.split("=", 1) for line in filename.read_text().splitlines())
             project = command[command.index("--project-name") + 1]
-            self.provision(project, credentials["RETRY_LAB_OWNER_TOKEN"])
+            profile = command[command.index("--profile") + 1]
+            self.provision(project, credentials["RETRY_LAB_OWNER_TOKEN"], comparison=profile == "broker-comparison")
             result = ""
         elif command[:2] == ["image", "inspect"]:
             result = json.dumps([{
@@ -386,3 +391,160 @@ def test_reset_refuses_running_container_without_owned_attachment(lab, environme
     with pytest.raises(environment_module.EnvironmentError, match="network ownership"):
         manager.reset("demo", "demo", on_scope=lambda _: pytest.fail("Unsafe scope was announced"))
     assert len(engine.mutations) == 1
+
+
+def _private_record(checkout, project):
+    path = checkout / ".env.retry-lab" / f"{project}.env"
+    return path, dict(line.split("=", 1) for line in path.read_text().splitlines())
+
+
+def test_start_broker_comparison_adds_only_the_owned_loopback_nats_service(lab, environment_module):
+    checkout, engine, probes = lab
+    manager = environment_module.LabEnvironment(checkout)
+    endpoints = manager.start("demo", profile="broker-comparison")
+    path, private = _private_record(checkout, "demo")
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert private["RETRY_LAB_STATE_VERSION"] == "1"
+    assert private["RETRY_LAB_PROFILE"] == "broker-comparison"
+    assert private["RETRY_LAB_NATS_USER"].startswith("lab_")
+    assert private["RETRY_LAB_NATS_PASSWORD"] != private["RABBITMQ_DEFAULT_PASS"]
+    assert endpoints.profile == "broker-comparison"
+    assert endpoints.nats_port == 34003
+    assert endpoints.nats_url == (
+        f"nats://{private['RETRY_LAB_NATS_USER']}:{private['RETRY_LAB_NATS_PASSWORD']}@127.0.0.1:34003"
+    )
+    assert {"rabbitmq", "postgres", "nats"} == set(endpoints.images)
+    assert set(engine.resources["volume"]) == {"demo_postgres-data", "demo_rabbitmq-data", "demo_nats-data"}
+    assert len(probes) == 1 and probes[0][0] == endpoints
+    assert "JetStream 127.0.0.1:34003" in endpoints.public_summary()
+    assert "broker-comparison" in endpoints.public_summary()
+    for value in (endpoints.nats_url, private["RETRY_LAB_NATS_USER"], private["RETRY_LAB_NATS_PASSWORD"]):
+        assert value not in repr(endpoints) and value not in endpoints.public_summary()
+    scope = manager.reset("demo", "demo")
+    assert scope.containers == ("demo-nats-1", "demo-postgres-1", "demo-rabbitmq-1")
+    assert scope.volumes == ("demo_nats-data", "demo_postgres-data", "demo_rabbitmq-data")
+    assert not path.exists()
+
+
+def test_default_and_legacy_records_remain_two_service_only(lab, environment_module):
+    checkout, _, probes = lab
+    manager = environment_module.LabEnvironment(checkout)
+    endpoints = manager.start("demo")
+    path, private = _private_record(checkout, "demo")
+    assert private.pop("RETRY_LAB_STATE_VERSION") == "1"
+    assert private.pop("RETRY_LAB_PROFILE") == "lab"
+    assert not any("NATS" in key for key in private)
+    path.write_text("".join(f"{key}={value}\n" for key, value in private.items()))
+    legacy = manager.get("demo")
+    assert legacy == endpoints and legacy.nats_url is None
+    assert set(legacy.images) == {"postgres", "rabbitmq"}
+    with pytest.raises(environment_module.EnvironmentError, match="comparison profile"):
+        with manager.comparison("demo"):
+            pytest.fail("legacy project was made available for comparison")
+    assert len(probes) == 2
+    scope = manager.reset("demo", "demo")
+    assert len(scope.containers) == len(scope.volumes) == 2
+
+
+def test_comparison_retains_its_lock_and_rechecks_owned_resources(lab, environment_module):
+    checkout, engine, probes = lab
+    manager = environment_module.LabEnvironment(checkout)
+    manager.start("demo", profile="broker-comparison")
+    with manager.comparison("demo") as session:
+        assert len(probes) == 1  # Verify ownership before yielding; readiness runs after output can be claimed.
+        with pytest.raises(environment_module.EnvironmentError, match="operation in progress"):
+            manager.reset("demo", "demo")
+        with pytest.raises(environment_module.EnvironmentError, match="operation in progress"):
+            with manager.comparison("demo"):
+                pytest.fail("a second comparison acquired the same project")
+        assert len(engine.mutations) == 1
+        assert session.ready().nats_port == 34003
+        changed = engine.resources["volume"]["demo_nats-data"]["Labels"]
+        original = changed[engine.owner_label]
+        changed[engine.owner_label] = "another-owner"
+        with pytest.raises(environment_module.EnvironmentError, match="ownership"):
+            session.ready()
+        changed[engine.owner_label] = original
+        assert session.ready().nats_port == 34003
+    with pytest.raises(environment_module.EnvironmentError, match="active"):
+        session.ready()
+    manager.reset("demo", "demo")
+
+
+def test_comparison_refuses_foreign_nats_and_monitoring_bind_before_yield(lab, environment_module):
+    checkout, engine, probes = lab
+    manager = environment_module.LabEnvironment(checkout)
+    manager.start("demo", profile="broker-comparison")
+    container = engine.resources["container"]["3" * 64]
+    labels = container["Config"]["Labels"]
+    owner = labels[engine.owner_label]
+    labels[engine.owner_label] = "unrelated"
+    with pytest.raises(environment_module.EnvironmentError, match="ownership"):
+        with manager.comparison("demo"):
+            pytest.fail("foreign service passed ownership verification")
+    labels[engine.owner_label] = owner
+    container["NetworkSettings"]["Ports"]["8222/tcp"] = [{"HostIp": "127.0.0.1", "HostPort": "34004"}]
+    with pytest.raises(environment_module.EnvironmentError, match="loopback"):
+        with manager.comparison("demo"):
+            pytest.fail("published monitoring passed ownership verification")
+    assert len(engine.mutations) == len(probes) == 1
+
+
+@pytest.mark.parametrize("account_unavailable", [False, True])
+def test_jetstream_readiness_uses_private_url_and_account_info(environment_module, monkeypatch, account_unavailable):
+    private_url = "nats://synthetic-user:synthetic-value@127.0.0.1:34003"
+    calls = []
+
+    class NatsError(Exception):
+        pass
+
+    class Client:
+        def jetstream(self, *, timeout):
+            assert 0 < timeout <= 2
+            return self
+
+        async def account_info(self):
+            calls.append("account_info")
+            if account_unavailable:
+                raise NatsError(private_url)
+            return object()
+
+        async def close(self):
+            calls.append("close")
+
+    async def connect(url, **options):
+        assert url == private_url
+        assert options["allow_reconnect"] is False
+        assert 0 < options["connect_timeout"] <= 2
+        calls.append("connect")
+        return Client()
+
+    monkeypatch.setitem(sys.modules, "nats", SimpleNamespace(connect=connect))
+    monkeypatch.setitem(sys.modules, "nats.errors", SimpleNamespace(Error=NatsError))
+    if account_unavailable:
+        with pytest.raises(OSError, match="authenticated readiness") as failure:
+            asyncio.run(environment_module._probe_jetstream(private_url, 2))
+        assert private_url not in str(failure.value)
+    else:
+        asyncio.run(environment_module._probe_jetstream(private_url, 2))
+    assert calls == ["connect", "account_info", "close"]
+
+
+def test_legacy_get_can_use_owned_comparison_project_without_jetstream_readiness(lab, environment_module):
+    checkout, engine, probes = lab
+    manager = environment_module.LabEnvironment(checkout, startup_timeout=1)
+    manager.start("demo", profile="broker-comparison")
+    manager.startup_timeout = 0.05
+    container = engine.resources["container"]["3" * 64]
+    container["State"]["Health"]["Status"] = "unhealthy"
+
+    legacy = manager.get("demo")
+    assert legacy.amqp_port == 34001 and legacy.db_port == 34002
+    assert set(legacy.images) == {"rabbitmq", "postgres", "nats"}
+    assert probes[-1][0].nats_url is None
+    with manager.comparison("demo") as session:
+        with pytest.raises(environment_module.EnvironmentTimeout, match="readiness"):
+            session.ready()
+        container["State"]["Health"]["Status"] = "healthy"
+        assert session.ready().nats_url == probes[0][0].nats_url
+    manager.reset("demo", "demo")
