@@ -1,0 +1,91 @@
+{
+  "archived_replay": [
+    {
+      "exit_code": 0,
+      "files_verified": 10,
+      "path": "evidence/broker-comparison/complete",
+      "status": "verified"
+    },
+    {
+      "exit_code": 2,
+      "files_verified": 4,
+      "path": "evidence/broker-comparison/incomplete",
+      "status": "incomplete"
+    },
+    {
+      "exit_code": 0,
+      "files_verified": 10,
+      "path": "evidence/broker-comparison/follow-up/complete",
+      "status": "verified"
+    },
+    {
+      "exit_code": 2,
+      "files_verified": 4,
+      "path": "evidence/broker-comparison/follow-up/incomplete",
+      "status": "incomplete"
+    }
+  ],
+  "bundles": {
+    "complete": {
+      "offline_exit_code": 0,
+      "sha256": {
+        "evidence/broker-comparison/phase-9/complete/comparison.json": "967fddfe399051a8e025a039ec18ba7470ce8f225a9baeeea4144e8b3bbcec7c",
+        "evidence/broker-comparison/phase-9/complete/report.md": "17f8716f25b4e76470efc2ddb026c2d59a360cb38bc5a19129008e1fdacbe02f",
+        "evidence/broker-comparison/phase-9/complete/trials/jetstream/naive.jsonl": "9c95c9edc3c4aef810395fc559c0236607b57ddc812eadb3059886308f3a3321",
+        "evidence/broker-comparison/phase-9/complete/trials/jetstream/naive.manifest.json": "b1ce467212cd4e67fa238f0e902933e619d682c22216baf8c66441f1ff8f32dd",
+        "evidence/broker-comparison/phase-9/complete/trials/jetstream/protected.jsonl": "35909b0acde3f4f7ba34d3816c6f31a9f7d5d373537b034c2ccacd62742cb491",
+        "evidence/broker-comparison/phase-9/complete/trials/jetstream/protected.manifest.json": "b987e8eafda0a52f27cc8ba70c498427693734416434f692c20366e7736ecc04",
+        "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/naive.jsonl": "8d8920d91f9c67820645f8664e1a8b57bc5f83f6d751f107e5d375f1a5081ad6",
+        "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/naive.manifest.json": "af60db28484043d3c4b041c16fe3302a4a4da6b3301598e043edef87a3fb896b",
+        "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/protected.jsonl": "f9120ecf8da13dbb124947e1218d602d49f019f1a165c87dbd3e55ea65c53ca2",
+        "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/protected.manifest.json": "a085a95382315f0eea8476e1638e2aeb1e1f08face0694d53384fae487e29f3b"
+      },
+      "status": "verified"
+    },
+    "incomplete": {
+      "offline_exit_code": 2,
+      "sha256": {
+        "evidence/broker-comparison/phase-9/incomplete/comparison.json": "030b35b5befb4389345493759e713648c1de79be9a6278b13b5ee05b941ccbed",
+        "evidence/broker-comparison/phase-9/incomplete/report.md": "7d4817aaffdc61bc5a4ed93ed3e3d0373e9f3049d7e6a61742676306a8a8e507",
+        "evidence/broker-comparison/phase-9/incomplete/trials/jetstream/protected.jsonl": "96aa668dceff7d07a07ffa36cfa73ae756ce0e1119a56f9c8a31f91c6a1e4a86",
+        "evidence/broker-comparison/phase-9/incomplete/trials/jetstream/protected.manifest.json": "90999b741f9fb3cd2220c0698b4c671a1d59424005c12274b9eb5bd8d54ad35c"
+      },
+      "status": "incomplete"
+    }
+  },
+  "checks": {
+    "live_acceptance": 46,
+    "service_free_with_extra": 297,
+    "service_free_without_extra": 284,
+    "starter_unittest": 48
+  },
+  "environment": {
+    "compose": "5.5.1",
+    "docker": "29.8.1 linux/arm64",
+    "host": "Darwin arm64",
+    "images": {
+      "nats": {
+        "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+      },
+      "postgres": {
+        "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+      },
+      "rabbitmq": {
+        "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+      }
+    },
+    "provisioning": "Existing local engine with the three pinned images",
+    "python": "CPython 3.11.13"
+  },
+  "executed_at": "2026-12-11T16:52:51.276755+00:00",
+  "fixture_revision_sha256": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+  "schema_version": 1,
+  "source_revision": "cd06e4873ac9b259ae5ccaa8f1dec1f990c98aa4",
+  "working_tree": "clean"
+}

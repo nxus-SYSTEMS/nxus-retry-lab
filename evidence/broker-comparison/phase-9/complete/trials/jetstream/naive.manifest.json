@@ -1,0 +1,101 @@
+{
+  "broker": "jetstream",
+  "comparison_id": "c475a76f9d7c4d47afc455ab1d037728",
+  "destination": {
+    "consumer": "retry-lab-worker",
+    "stream": "retry-lab-12eda1c17021442583f6909ea63f1115",
+    "subject": "retry-lab-12eda1c17021442583f6909ea63f1115"
+  },
+  "mode": "naive",
+  "readback_refs": [
+    2,
+    10,
+    18
+  ],
+  "reason": null,
+  "run_id": "12eda1c17021442583f6909ea63f1115",
+  "scenario": "inventory",
+  "schema_version": 2,
+  "started": {
+    "deadlines_seconds": {
+      "ack_wait": 30.0,
+      "checkpoint": 15.0,
+      "cleanup": 5.0,
+      "initialize": 5.0,
+      "publish": 10.0,
+      "redelivery": 45.0,
+      "replacement_handling": 15.0,
+      "run": 150.0,
+      "sql": 5.0,
+      "worker_exit": 5.0,
+      "worker_ready": 15.0
+    },
+    "dependencies": {
+      "architecture": "arm64",
+      "interpreter": "CPython",
+      "packages": {
+        "aio-pika": "10.2.3",
+        "aiormq": "7.2.6",
+        "nats-py": "2.17.0",
+        "psycopg": "3.3.10"
+      },
+      "platform": "Darwin",
+      "python": "3.11.13",
+      "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+    },
+    "destination": {
+      "consumer": "retry-lab-worker",
+      "stream": "retry-lab-12eda1c17021442583f6909ea63f1115",
+      "subject": "retry-lab-12eda1c17021442583f6909ea63f1115"
+    },
+    "fault": "postcommit-preack",
+    "fixture_sha256": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "images": {
+      "nats": {
+        "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+      },
+      "postgres": {
+        "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+      },
+      "rabbitmq": {
+        "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+      }
+    },
+    "invocation": {
+      "arguments": {
+        "output": "<fresh-output>",
+        "project": "retry-brokers-1d522f892534"
+      },
+      "command": "retry-lab compare-brokers"
+    },
+    "namespace": "12eda1c17021442583f6909ea63f1115",
+    "request": {
+      "event_id": "event-1",
+      "operation_id": "intent-1",
+      "operation_type": "reserve_inventory",
+      "payload": {
+        "item_id": "stock",
+        "quantity": 1
+      }
+    },
+    "seed": {
+      "item_id": "stock",
+      "stock": 10
+    },
+    "source": {
+      "revision": "cd06e4873ac9b259ae5ccaa8f1dec1f990c98aa4",
+      "working_tree": "clean"
+    }
+  },
+  "status": "verified",
+  "trace": {
+    "path": "trials/jetstream/naive.jsonl",
+    "sha256": "9c95c9edc3c4aef810395fc559c0236607b57ddc812eadb3059886308f3a3321"
+  }
+}

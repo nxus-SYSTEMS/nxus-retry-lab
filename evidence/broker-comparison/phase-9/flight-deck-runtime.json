@@ -1,0 +1,111 @@
+{
+  "artifacts": [
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/comparison.json",
+      "sha256": "967fddfe399051a8e025a039ec18ba7470ce8f225a9baeeea4144e8b3bbcec7c"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/report.md",
+      "sha256": "17f8716f25b4e76470efc2ddb026c2d59a360cb38bc5a19129008e1fdacbe02f"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/jetstream/naive.jsonl",
+      "sha256": "9c95c9edc3c4aef810395fc559c0236607b57ddc812eadb3059886308f3a3321"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/jetstream/naive.manifest.json",
+      "sha256": "b1ce467212cd4e67fa238f0e902933e619d682c22216baf8c66441f1ff8f32dd"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/jetstream/protected.jsonl",
+      "sha256": "35909b0acde3f4f7ba34d3816c6f31a9f7d5d373537b034c2ccacd62742cb491"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/jetstream/protected.manifest.json",
+      "sha256": "b987e8eafda0a52f27cc8ba70c498427693734416434f692c20366e7736ecc04"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/naive.jsonl",
+      "sha256": "8d8920d91f9c67820645f8664e1a8b57bc5f83f6d751f107e5d375f1a5081ad6"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/naive.manifest.json",
+      "sha256": "af60db28484043d3c4b041c16fe3302a4a4da6b3301598e043edef87a3fb896b"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/protected.jsonl",
+      "sha256": "f9120ecf8da13dbb124947e1218d602d49f019f1a165c87dbd3e55ea65c53ca2"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/complete/trials/rabbitmq/protected.manifest.json",
+      "sha256": "a085a95382315f0eea8476e1638e2aeb1e1f08face0694d53384fae487e29f3b"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/incomplete/comparison.json",
+      "sha256": "030b35b5befb4389345493759e713648c1de79be9a6278b13b5ee05b941ccbed"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/incomplete/report.md",
+      "sha256": "7d4817aaffdc61bc5a4ed93ed3e3d0373e9f3049d7e6a61742676306a8a8e507"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/incomplete/trials/jetstream/protected.jsonl",
+      "sha256": "96aa668dceff7d07a07ffa36cfa73ae756ce0e1119a56f9c8a31f91c6a1e4a86"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/incomplete/trials/jetstream/protected.manifest.json",
+      "sha256": "90999b741f9fb3cd2220c0698b4c671a1d59424005c12274b9eb5bd8d54ad35c"
+    },
+    {
+      "path": "evidence/broker-comparison/phase-9/qualification.json",
+      "sha256": "7ae7ca84e8035779f7ca8fd6a47f108881c722a904f5f337fa4d1f35ed61aa5b"
+    }
+  ],
+  "executed_at": "2026-12-11T16:52:51.276755+00:00",
+  "kind": "qualification",
+  "result": "PASS",
+  "schema_version": 1,
+  "scope": [
+    "FR-001",
+    "FR-002",
+    "FR-003",
+    "FR-004",
+    "FR-005",
+    "FR-006",
+    "FR-007",
+    "FR-008",
+    "FR-009"
+  ],
+  "scope_hashes": {
+    "compose.yaml": "8af8e8421f476ebdc78ac7be7507f7bb1c06435e1b3a711382d014a01ba6d908",
+    "docs/demo-runbook.md": "761357f6516586085a1fb439a952ab8d6e54a9d438f3da74e71f743a045b4162",
+    "pyproject.toml": "e297a22e5024eabc4f206b07e6a91424db43a68f07b16297dbb498bec3716dbb",
+    "scenarios/inventory.json": "98fcbd15225b45254498942cad6afdd86fec008de5d0b15ba180c0e32cb47ccc",
+    "specs/002-compare-broker-recovery/contracts/comparison-evidence.md": "44a88b6b082959819b26bc3c5415594e835edf666463a209e96f7a53465f2f27",
+    "specs/002-compare-broker-recovery/quickstart.md": "2ec5b53a32b0542816347d60545d148075f010f2671762f9288eaaee464bb040",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "810b20336277a78d6963471cf7b42d8b46d431be8771b48fb50089d146a714b6",
+    "src/retry_lab/comparison_evidence.py": "32e237b4e0dc532d47fe8a004cb954d6d9867df932723e2b04882ef75ecc2550",
+    "src/retry_lab/contracts.py": "5f54cea89106a86f29c7f1abdec1a601558d75126825a156134249e4b4032788",
+    "src/retry_lab/environment.py": "291ec750fdf2c291776820a3b457b996bd4ceba3ab0e72bc93fd653ac3f39ba1",
+    "src/retry_lab/report.py": "13b21af81fc16ff2c44678f540486aa24da8f38aac859a9ba6ad642d38a53d1e",
+    "src/retry_lab/runner.py": "14817bce2993ed690a1465afe6b05cc0d00c07cdabf4657c928e861dc1f31d21",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "252d799b31bbeda2d4fd4dd21ae1d96f545178391bc54508d0ebe86b38428030",
+    "src/retry_lab/trace.py": "31998931f483d624569284f5cc99f7423296f5cb7487178631ca5dd8fdf5c48c",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/jetstream.py": "1c1fc20a0ed1958fd0c466bae7173c57656e52fceb5f343101891eef223d2261",
+    "src/retry_lab/transports/rabbitmq.py": "2f829779b125c72f559b9135f61e03551a5b37f50b1f051afed60ecb299f5b8a",
+    "tests/acceptance/conftest.py": "026943cf0567a876936b9168cc5429f733ebe4c54b91adcb06d66a45b7cef7c1",
+    "tests/acceptance/test_broker_comparison.py": "524ec413dbf5f7c4cf28c601392825cb43d3abe7ec2a1ae1221dac6e33cac93d",
+    "tests/test_broker_comparison_evidence.py": "e8c4e959aab2206106700117a6eadb1bf05ae57f50149ce64f0fc1d4ebfbf402",
+    "tests/test_retry_cli.py": "08dced706b98d6a85988b247d8d071c222a09afe9be38b7107242075d1f94503",
+    "tests/test_retry_environment.py": "3954a049207b113e6e70c99471d94a5d0178e11f4c666edcb09722ab0c66b0fd",
+    "tests/test_retry_supervisor.py": "2bffe28a7922f46adb46e9f85031203df4da1d9c3080a1f645ff7a39535c7953",
+    "tests/test_trace_report.py": "dffc8fef3ab272d8b5ae2051a0ae167077d695493037a6720607722a3e5ba48e",
+    "uv.lock": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+  },
+  "source_revision": "cd06e4873ac9b259ae5ccaa8f1dec1f990c98aa4"
+}

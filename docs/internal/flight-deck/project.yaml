@@ -98,7 +98,7 @@
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json"
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
       ]
     },
     {
@@ -121,7 +121,7 @@
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json"
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
       ]
     },
     {
@@ -148,7 +148,7 @@
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json"
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
       ]
     },
     {
@@ -165,14 +165,15 @@
         "T024",
         "T025",
         "T030",
-        "T047"
+        "T047",
+        "T051"
       ],
       "capability_ids": [
         "shared-inventory-trial",
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json"
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
       ]
     },
     {
@@ -191,7 +192,7 @@
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json"
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
       ]
     },
     {
@@ -219,7 +220,7 @@
         "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json",
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json",
         "evidence/broker-comparison/follow-up/flight-deck-as-built.json"
       ]
     },
@@ -239,14 +240,15 @@
         "T028",
         "T029",
         "T030",
-        "T047"
+        "T047",
+        "T051"
       ],
       "capability_ids": [
         "four-slot-comparison",
         "offline-evidence"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json"
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
       ]
     },
     {
@@ -276,14 +278,15 @@
         "T041",
         "T048",
         "T049",
-        "T050"
+        "T050",
+        "T052"
       ],
       "capability_ids": [
         "offline-evidence",
         "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json",
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json",
         "evidence/broker-comparison/follow-up/flight-deck-as-built.json"
       ]
     },
@@ -317,7 +320,7 @@
         "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/follow-up/flight-deck-runtime.json",
+        "evidence/broker-comparison/phase-9/flight-deck-runtime.json",
         "evidence/broker-comparison/follow-up/flight-deck-as-built.json"
       ]
     }
