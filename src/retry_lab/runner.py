@@ -560,21 +560,28 @@ def run_broker_comparison(
                 transport=broker, comparison_id=comparison_id)
         for broker in BROKERS for mode in MODES
     ]
+    source = source_identity(root)
     raw, seed, exemplar = _load_fixture(root, specs[0], broker_comparison=True)
+    fixture_source = source_identity(root)
+    source_after = fixture_source if fixture_source != source else None
     if (seed != {"item_id": exemplar.payload["item_id"], "stock": 10}
             or type(seed["stock"]) is not int or exemplar.payload["quantity"] != 1):
         raise ContractError("The comparison requires the ten-unit inventory seed and a one-unit request.")
     fixture_digest = sha256(raw).hexdigest()
-    source = source_identity(root)
 
     reports = []
     unstarted = {}
 
     def check_source() -> str | None:
+        nonlocal source_after
+        if source_after is not None:
+            return SOURCE_CHANGED
         observed = source_identity(root)
         if observed == source:
             return None
-        if reports:
+        if not reports:
+            source_after = observed
+        else:
             latest = reports[-1]
             finish = latest.observations[-1]
             details = finish["details"]
@@ -588,11 +595,12 @@ def run_broker_comparison(
 
     with LabEnvironment(root).comparison(project) as session:
         output_root = create_output(destination, root)
-        unavailable = None
-        try:
-            lab = session.ready()
-        except EnvironmentTimeout as error:
-            unavailable = str(error)
+        unavailable = check_source()
+        if unavailable is None:
+            try:
+                lab = session.ready()
+            except EnvironmentTimeout as error:
+                unavailable = str(error)
         for index, spec in enumerate(specs):
             if unavailable is None:
                 unavailable = check_source()
@@ -619,7 +627,8 @@ def run_broker_comparison(
         check_source()
         return write_broker_comparison(
             output_root, comparison_id, reports, fixture_sha256=fixture_digest,
-            source=source, unstarted=unstarted,
+            source=source, unstarted=unstarted, source_after=source_after,
+            check_source=lambda: source_identity(root),
         )
 
 

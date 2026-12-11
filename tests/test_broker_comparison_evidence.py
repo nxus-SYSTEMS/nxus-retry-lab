@@ -4,6 +4,7 @@ from dataclasses import replace
 from hashlib import sha256
 import json
 import os
+from pathlib import Path
 import signal
 
 import pytest
@@ -766,6 +767,24 @@ def test_missing_protected_return_id_stays_incomplete_with_wrong_stock():
     assert any("record ID" in gap for gap in checked["gaps"])
 
 
+def test_v2_reports_wrong_protected_return_even_when_stock_differs(tmp_path, capsys):
+    reason = "Independent committed results differ from the scenario fixture expectations."
+    affected = _report(final_stock=7, status=RunStatus.FAILED, reason=reason)
+    replay_result = _events(affected, "delivery_result")[-1]["details"]
+    replay_result["result"] = {"status": "reserved", "reservation_id": "wrong-return"}
+    reports = [affected if (broker, mode) == ("rabbitmq", ProtectionMode.PROTECTED)
+               else _report(broker, mode) for broker, mode in _SLOTS]
+
+    live = _write(tmp_path, reports)
+    code, replay = _replay_cli(tmp_path, capsys)
+    assert code == 1 and live["status"] == replay["status"] == "failed"
+    for comparison in (live, replay):
+        slot = comparison["slots"]["rabbitmq"]["protected"]
+        assert not slot["gaps"]
+        assert "Recovery stock was 7. Expected 9." in slot["contradictions"]
+        assert any("different reservation ID" in issue for issue in slot["contradictions"])
+
+
 @pytest.mark.parametrize("witness", ("recorded", "legacy", "summary-only"))
 def test_v2_late_verification_deadline_preserves_slot_status_and_phase(witness, tmp_path, capsys):
     trials = [_report(broker, mode) for broker, mode in _SLOTS]
@@ -813,3 +832,80 @@ def test_source_drift_keeps_v2_readbacks_but_prevents_committed_qualification(tm
     assert slot["status"] == "incomplete" and slot["incomplete_phase"] == "source_identity"
     assert reason in slot["gaps"] and slot["proof"]["readbacks"]["after_recovery"]["stock"] in (8, 9)
     assert replay["slots"]["rabbitmq"]["protected"]["status"] == "verified"
+
+
+@pytest.mark.parametrize("change_during", ("fixture", "trial artifact", "rendered report", "staged index"))
+def test_v2_source_drift_during_fixture_or_artifact_write_is_diagnostic(
+    change_during, tmp_path, monkeypatch, capsys,
+):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from retry_lab import runner
+
+    checkout = Path(__file__).resolve().parents[1]
+    changed = {"revision": "d" * 40, "working_tree": "clean"}
+    source = _SOURCE
+    load_fixture = runner._load_fixture
+    write_artifact = evidence._write_artifact
+    fsync = os.fsync
+    observed_trials = []
+    identities = iter(["comparison", *(f"{broker}-{mode.value}" for broker, mode in _SLOTS)])
+
+    @contextmanager
+    def session(self, project):
+        yield SimpleNamespace(ready=lambda: None)
+
+    def load(*args, **kwargs):
+        nonlocal source
+        loaded = load_fixture(*args, **kwargs)
+        if change_during == "fixture":
+            source = changed
+        return loaded
+
+    def observe(spec, _root, _lab, *, prepared, comparison_source, **_options):
+        observed_trials.append(spec)
+        trial = _report(spec.transport, spec.mode, run_id=spec.run_id)
+        started = trial.observations[0]["details"]
+        started["fixture_sha256"] = sha256(prepared[0]).hexdigest()
+        started["source"] = comparison_source
+        return trial
+
+    def write(root, name, data):
+        nonlocal source
+        write_artifact(root, name, data)
+        if (change_during == "rendered report" and name == "report.md"
+                or change_during == "trial artifact" and name.endswith(".jsonl")):
+            source = changed
+
+    def sync_index(descriptor):
+        nonlocal source
+        fsync(descriptor)
+        if change_during == "staged index":
+            source = changed
+
+    monkeypatch.setattr(evidence.os, "fsync", sync_index)
+    monkeypatch.setattr(runner.LabEnvironment, "comparison", session)
+    monkeypatch.setattr(runner, "source_identity", lambda _: source)
+    monkeypatch.setattr(runner, "_load_fixture", load)
+    monkeypatch.setattr(runner, "_observe_run", observe)
+    monkeypatch.setattr(runner, "uuid4", lambda: SimpleNamespace(hex=next(identities)))
+    monkeypatch.setattr(evidence, "_write_artifact", write)
+
+    target = tmp_path / "export"
+    live = runner.run_broker_comparison("fixture-project", target, root=checkout)
+    code, replay = _replay_cli(target, capsys)
+    assert code == 2 and live["status"] == replay["status"] == "incomplete"
+    assert live["source_scope"] == replay["source_scope"] == "diagnostic"
+    assert live["source"] == replay["source"] == _SOURCE
+    assert live["source_after"] == replay["source_after"] == changed
+    assert evidence.SOURCE_CHANGED in replay["gaps"]
+    assert not any("disagrees" in gap for gap in replay["gaps"])
+    slot = replay["slots"]["rabbitmq"]["protected"]
+    if change_during == "fixture":
+        assert not observed_trials
+        assert slot["status"] == "unstarted"
+    else:
+        assert len(observed_trials) == 4
+        assert slot["status"] == "verified"
+        assert slot["proof"]["readbacks"]["after_recovery"]["stock"] == 9

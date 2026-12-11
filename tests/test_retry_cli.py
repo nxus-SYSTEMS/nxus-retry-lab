@@ -346,7 +346,7 @@ def test_comparison_continues_only_while_its_owned_scope_is_usable(monkeypatch, 
         tried.append((spec.transport, spec.mode.value))
         return SimpleNamespace(status=RunStatus.INCOMPLETE if len(tried) == 1 else RunStatus.VERIFIED)
 
-    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted):
+    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted, source_after, check_source):
         assert len(reports) == len(tried)
         return unstarted
 
@@ -397,7 +397,7 @@ def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, dr
             {"event_type": "run_finished", "details": {"status": "verified", "reason": None}},
         ))
 
-    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted):
+    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted, source_after, check_source):
         return reports, unstarted
 
     monkeypatch.setattr(runner, "source_identity", source_identity)

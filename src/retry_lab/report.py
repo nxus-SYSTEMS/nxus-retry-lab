@@ -788,6 +788,12 @@ def _broker_effects(manifest, rows, proof, contradictions):
         for row in (original_result["details"], replay_result["details"],
                     *parked["details"]["state"]["results"], *recovered["details"]["state"]["results"]):
             _validate_result_fields(row["result"])
+        returned = replay_result["details"]["result"]
+        if (manifest["mode"] == "protected" and len(original) == 1
+                and _same_fields({**payload, "operation_id": envelope.operation_id}, original[0])
+                and returned["status"] == "reserved"
+                and returned["reservation_id"] != original[0]["reservation_id"]):
+            contradictions.append("The protected replay returned a different reservation ID from the original.")
     else:
         matches, observed_payload = _verify_effect(
             manifest, identities, [parked["details"], recovered["details"]],
@@ -866,7 +872,7 @@ def _broker_service_scope(broker, started):
 
 def verify_broker_comparison(index: dict, trials, *, unavailable=None) -> dict:
     """Match the four v2 trials while retaining independently supported contradictions."""
-    from .comparison_evidence import BROKERS, MODES
+    from .comparison_evidence import BROKERS, MODES, SOURCE_CHANGED
 
     output = {"status": "incomplete", "gaps": [], "contradictions": [], "slots": {}}
     matrix = index.get("slots")
@@ -918,6 +924,8 @@ def verify_broker_comparison(index: dict, trials, *, unavailable=None) -> dict:
             service_scopes = [_broker_service_scope(broker, started) for candidate, started in scopes if candidate == broker]
             if len(service_scopes) == 2 and service_scopes[0] != service_scopes[1]:
                 output["gaps"].append(f"The {broker} trials disagree on the broker service identity or native settings.")
+    if "source_after" in index:
+        output["gaps"].append(SOURCE_CHANGED)
     if not output["gaps"]:
         output["status"] = "failed" if output["contradictions"] else "verified"
     return output
@@ -1014,7 +1022,7 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
                 if trial is not None:
                     trials[key] = trial
     summary = verify_broker_comparison(index, trials, unavailable=unavailable)
-    source_scope = "diagnostic" if unavailable else broker_source_scope(index["source"], trials)
+    source_scope = "diagnostic" if unavailable else broker_source_scope(index, trials)
 
     integrity = []
     if (index["status"] != summary["status"] or index["source_scope"] != source_scope
@@ -1042,7 +1050,7 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
             if saved_report != render_broker_report(index, summary, include_application_results=False):
                 integrity.append("The recorded comparison report disagrees with recomputed evidence.")
 
-    phases = set()
+    phases = {"source_identity"} if "source_after" in index else set()
     for broker in BROKERS:
         for mode in MODES:
             key = broker, mode
@@ -1069,6 +1077,8 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
         comparison_id=index["comparison_id"], source=index["source"], source_scope=source_scope,
         report=report_path,
     )
+    if "source_after" in index:
+        summary["source_after"] = index["source_after"]
     if integrity:
         summary["status"] = "incomplete"
         summary["gaps"].extend(integrity)

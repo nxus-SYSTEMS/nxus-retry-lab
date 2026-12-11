@@ -9,7 +9,8 @@ import os
 from pathlib import Path
 import re
 import stat
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from typing import Callable
 
 from .contracts import RunReport
 
@@ -407,7 +408,7 @@ def validate_broker_trace(manifest: dict, rows, *, live: bool = False) -> None:
 
 
 def _validate_index(index: dict) -> None:
-    _require(_fields(index, _INDEX_FIELDS) and type(index["schema_version"]) is int
+    _require(_fields(index, _INDEX_FIELDS, {"source_after"}) and type(index["schema_version"]) is int
              and index["schema_version"] == 2 and index["scenario"] == "inventory"
              and _identifier(index["comparison_id"]) and index["fault"] == FAULT
              and _matches(_SHA, index["fixture_sha256"]) and _source(index["source"])
@@ -415,6 +416,10 @@ def _validate_index(index: dict) -> None:
              and index["status"] in _RUN_STATUSES
              and (index["reason"] is None or _bounded_text(index["reason"])),
              "The comparison index identity is invalid.")
+    if "source_after" in index:
+        _require(_source(index["source_after"]) and index["source_after"] != index["source"]
+                 and index["status"] == "incomplete" and index["source_scope"] == "diagnostic",
+                 "The observed checkout change disagrees with the comparison index.")
     slots = index["slots"]
     _require(_fields(slots, set(BROKERS)) and all(_fields(slots[broker], set(MODES)) for broker in BROKERS),
              "The comparison must contain exactly four broker and mode slots.")
@@ -509,12 +514,21 @@ def _write_artifact(root: Path, name: str, data: bytes) -> None:
         stream.write(data)
 
 
-def _finalize_index(root: Path, data: bytes) -> None:
-    # Expose only a complete index and do not replace any previous comparison.
+def _finalize_index(
+    root: Path, data: bytes, before_publish: Callable[[], bytes | None],
+) -> None:
+    # Check after writing the staged index and before making it visible.
     with NamedTemporaryFile(prefix=".comparison-", dir=root) as pending:
         pending.write(data)
         pending.flush()
         os.fsync(pending.fileno())
+        updated = before_publish()
+        if updated is not None:
+            pending.seek(0)
+            pending.write(updated)
+            pending.truncate()
+            pending.flush()
+            os.fsync(pending.fileno())
         os.link(pending.name, root / "comparison.json")
 
 
@@ -576,8 +590,9 @@ def render_broker_report(index: dict, summary: dict, *, include_application_resu
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def broker_source_scope(source: dict, trials: dict) -> str:
-    if trials and source["working_tree"] == "clean" and all(
+def broker_source_scope(index: dict, trials: dict) -> str:
+    source = index["source"]
+    if "source_after" not in index and trials and source["working_tree"] == "clean" and all(
         manifest["started"]["source"] == source and "source_after" not in rows[-1]["details"]
         for manifest, rows in trials.values()
     ):
@@ -588,6 +603,7 @@ def broker_source_scope(source: dict, trials: dict) -> str:
 def write_broker_comparison(
     root: Path, comparison_id: str, reports: list[RunReport], *,
     fixture_sha256: str, source: dict, unstarted: dict[tuple[str, str], str] | None = None,
+    source_after: dict | None = None, check_source: Callable[[], dict] | None = None,
 ) -> dict:
     """Export the matched verdict and the original v2 observations."""
     from .report import verify_broker_comparison
@@ -597,6 +613,8 @@ def write_broker_comparison(
         "fixture_sha256": fixture_sha256, "source": source, "source_scope": "diagnostic",
         "status": "incomplete", "reason": None, "report": {}, "slots": {broker: {} for broker in BROKERS},
     }
+    if source_after is not None:
+        index["source_after"] = source_after
     artifacts = {}
     trials = {}
     for report in reports:
@@ -653,14 +671,35 @@ def write_broker_comparison(
                 slot["gaps"].append(gap)
                 summary["gaps"].append(gap)
                 summary["status"] = "incomplete"
-    index["status"] = summary["status"]
-    index["reason"] = VERDICT_REASONS[index["status"]]
-    index["source_scope"] = broker_source_scope(source, trials)
+    def prepare_publication() -> tuple[bytes, bytes]:
+        index["status"] = summary["status"]
+        index["reason"] = VERDICT_REASONS[index["status"]]
+        index["source_scope"] = broker_source_scope(index, trials)
+        report_data = render_broker_report(index, summary)
+        index["report"] = _reference("report.md", report_data)
+        index_data = _json_bytes(index)
+        _require(len(index_data) <= _MAX_ARTIFACT_BYTES, "The comparison index is oversized.")
+        return report_data, index_data
 
-    report_data = render_broker_report(index, summary)
-    index["report"] = _reference("report.md", report_data)
-    index_data = _json_bytes(index)
-    _require(len(index_data) <= _MAX_ARTIFACT_BYTES, "The comparison index is oversized.")
+    def check_publication_source() -> bytes | None:
+        if check_source is None or "source_after" in index:
+            return None
+        observed = check_source()
+        if observed == source:
+            return None
+        index["source_after"] = observed
+        summary["status"] = "incomplete"
+        summary["gaps"].append(SOURCE_CHANGED)
+        final_report, final_index = prepare_publication()
+        _validate_index(index)
+        # The initial index is still private. Update just the report in this new bundle.
+        with TemporaryDirectory(prefix=".report-", dir=root) as scratch:
+            staged = Path(scratch) / "report.md"
+            staged.write_bytes(final_report)
+            staged.replace(root / "report.md")
+        return final_index
+
+    report_data, index_data = prepare_publication()
     _require(root.is_dir() and not root.is_symlink() and not any(root.iterdir()),
              "The comparison export needs a newly claimed empty directory.")
     if artifacts:
@@ -671,5 +710,5 @@ def write_broker_comparison(
     for name, data in artifacts.items():
         _write_artifact(root, name, data)
     _write_artifact(root, "report.md", report_data)
-    _finalize_index(root, index_data)
+    _finalize_index(root, index_data, check_publication_source)
     return index
