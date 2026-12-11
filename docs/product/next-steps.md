@@ -4,6 +4,12 @@
 
 The Stage 6 inventory handoff records the clean execution at `087694e38054` on macOS ARM64 with CPython 3.11.13. Use the same post-commit, pre-acknowledgment crash for both brokers. [Qualification record](../../evidence/broker-comparison/qualification.json)
 
+The T042–T046 follow-up was verified 2026-12-10 from clean revision `10d80e823b41a535ff6d50f84a4f273044447162` with CPython 3.11.13 and local Docker Desktop on macOS ARM64. The four inventory slots verified live and again offline after exact-name reset. The original complete and incomplete bundles also replayed with all 14 recorded file hashes intact.
+
+The first `retry-lab start --profile broker-comparison` emitted useful stderr after 375.7 ms. A separate start and exact-name reset emitted useful stderr after 26.2 and 27.0 ms, respectively. The first `retry-lab compare-brokers` emitted progress after 31.6 ms and completed in 63.5 s. These single-host samples measure feedback separately from readiness and recovery.
+
+The locked setup installed the optional broker comparison dependencies in a fresh checkout. The documented pulls resolved all three Linux ARM64 image digests. Docker reused its NATS layers. A separate registry download into an empty temporary store verified the exact NATS manifest, config and all four layers. [Quickstart](../../specs/002-compare-broker-recovery/quickstart.md) · [Image setup](../demo-runbook.md#compare-rabbitmq-and-jetstream)
+
 - Reproduce the four runs and perform exact-name reset, then replay the retained comparison without broker services. [Quickstart](../../specs/002-compare-broker-recovery/quickstart.md) · [Complete comparison](../../evidence/broker-comparison/complete/report.md)
 - Review the real JetStream trial missing its checkpoint and trace the launch, readbacks, and reset through the documented cases. [Incomplete replay](../../evidence/broker-comparison/incomplete/report.md) · [Walkthroughs](../user/getting-started.md) · [Local Flight Deck](../internal/flight-deck/README.md)
 - Compare the remaining limits against the next increment. Cross-broker scheduling will check the same appointment and resource allocations after replay. Named Persona and Support/Admin acceptance, other live host platforms, and optional CLI refinements remain pending. [Roadmap](roadmap.md) · [Native tasks](../../specs/002-compare-broker-recovery/tasks.md)
