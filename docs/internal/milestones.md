@@ -1,10 +1,10 @@
 # Milestones and optional UX refinement
 
-Updated: not yet populated. No checkpoint tags created by bootstrap.
+Updated 2026-12-10.
 
 | Tag | Source commit | Purpose / timing | Relevant docs or demo |
 | --- | --- | --- | --- |
-| Pending | Pending | Scaffold only | Pending |
+| [`v0.1.0-alpha`](https://github.com/nxus-SYSTEMS/nxus-retry-lab/tree/v0.1.0-alpha) | `896deba5e5a76f957b14d17e2ba850a142dea209` | First verified local Alpha. Real RabbitMQ redelivery, atomic PostgreSQL effects, and complete and incomplete offline replay. | [Convergence verification](../../evidence/qualification/convergence-verification.json) · [Demo runbook](../demo-runbook.md) |
 
 Create **annotated, immutable tags** for useful reviewed milestones—not each tool call. Suggested names: `poc/scaffold`, `poc/planned`, `poc/mvp`, `poc/ux-01-before`, `poc/ux-01-after`, `poc/submitted`. Use `poc/budget-baseline` only when the Operator directs capture of an actual agreed work-window baseline. Names are suggestions, not mandatory gates; tags do not confer release/publication authority.[^tagging]
 
