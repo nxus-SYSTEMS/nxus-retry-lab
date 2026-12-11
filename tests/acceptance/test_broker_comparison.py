@@ -3,6 +3,7 @@
 from contextlib import suppress
 import json
 import os
+from pathlib import Path
 from selectors import DefaultSelector, EVENT_READ
 import signal
 import subprocess
@@ -10,10 +11,13 @@ import sys
 from time import monotonic
 from uuid import uuid4
 
-from retry_lab.comparison_evidence import load_broker_index, load_broker_trial
+from retry_lab.comparison_evidence import SLOTS, load_broker_index, load_broker_trial, write_broker_comparison
 from retry_lab.contracts import ProtectionMode, RunReport, RunSpec, RunStatus
 
-from conftest import ROOT
+from retry_lab.environment import LabEnvironment, _Deadline, _scan
+from retry_lab.trace import create_output, validate_output
+
+from conftest import ROOT, owned_lab_project
 
 
 def test_protected_pair_retains_the_original_committed_result(comparison_lab):
@@ -81,6 +85,125 @@ def test_full_cli_comparison_retains_four_independently_verified_trials(cli_comp
             effects[broker][mode] = _check_trial(spec, report)
     assert len(run_ids) == len(scopes) == 4
     assert effects["rabbitmq"] == effects["jetstream"] == {"naive": (9, 8, 2), "protected": (9, 9, 1)}
+
+    retained = _bundle_bytes(output)
+    project_ids = _project_resources(cli_comparison_project, "broker-comparison")
+    assert len(project_ids) == 7  # Three services, three volumes, one network.
+    with owned_lab_project(profile="lab") as (_, peer):
+        peer_ids = _project_resources(peer.project, "lab")
+        assert len(peer_ids) == 5
+        unowned_checkout = tmp_path / "unowned-checkout"
+        unowned_checkout.mkdir()
+        denied = _cli("reset", "--project", peer.project, "--confirm", peer.project, cwd=unowned_checkout)
+        assert denied.returncode == 1 and "ownership" in denied.stderr.lower(), denied.stderr
+        assert _project_resources(peer.project, "lab") == peer_ids
+        assert _project_resources(cli_comparison_project, "broker-comparison") == project_ids
+
+        reset = _cli("reset", "--project", cli_comparison_project, "--confirm", cli_comparison_project)
+        assert reset.returncode == 0, reset.stderr
+        assert json.loads(reset.stdout) == {"status": "removed", "project": cli_comparison_project}
+        assert not _project_resources(cli_comparison_project, "broker-comparison")
+        assert _project_resources(peer.project, "lab") == peer_ids
+        assert _bundle_bytes(output) == retained
+    assert not _project_resources(peer.project, "lab")
+
+    offline = _offline_report(output)
+    assert offline.returncode == 0, offline.stdout + offline.stderr
+    result = json.loads(offline.stdout)
+    assert result["status"] == "verified" and result["view"] == "recorded_replay"
+    assert result["comparison_id"] == index["comparison_id"]
+    for broker, slots in result["slots"].items():
+        assert set(slots) == {"naive", "protected"}
+        for slot in slots.values():
+            assert slot["status"] == "verified", (broker, slot)
+    assert set(result["slots"]) == set(index["slots"])
+    assert _bundle_bytes(output) == retained
+
+
+def test_missing_jetstream_checkpoint(tmp_path):
+    from retry_lab.runner import _observe_run
+
+    requested = Path(os.environ.get("RETRY_LAB_COMPARISON_EVIDENCE_DIR", str(tmp_path / "incomplete")))
+    destination = validate_output(requested, ROOT)
+    slot_key = ("jetstream", "protected")
+    unstarted = {key: "The checkpoint-loss exercise runs only protected JetStream." for key in SLOTS if key != slot_key}
+    comparison_id = uuid4().hex
+    with owned_lab_project() as (environment, endpoints):
+        spec = RunSpec(endpoints.project, uuid4().hex, "inventory", ProtectionMode.PROTECTED,
+                       transport="jetstream", comparison_id=comparison_id)
+        with environment.comparison(endpoints.project) as session:
+            output = create_output(destination, ROOT)
+            report = _observe_run(spec, ROOT, session.ready(), omit_checkpoint=True, broker_comparison=True)
+            assert report.status is RunStatus.INCOMPLETE
+            assert "Timed out awaiting checkpoint_observed." in report.reason
+            started = report.observations[0]["details"]
+            index = write_broker_comparison(output, comparison_id, [report], fixture_sha256=started["fixture_sha256"],
+                                            source=started["source"], unstarted=unstarted)
+        assert len(_project_resources(endpoints.project, "broker-comparison")) == 7
+        retained = _bundle_bytes(output)
+
+    assert not _project_resources(endpoints.project, "broker-comparison")
+    assert _bundle_bytes(output) == retained
+    assert load_broker_index(output) == index
+    assert index["status"] == "incomplete"
+    for broker, mode in unstarted:
+        slot = index["slots"][broker][mode]
+        assert slot["status"] == "unstarted" and slot["reason"] == unstarted[(broker, mode)]
+        assert all(slot[key] is None for key in ("run_id", "destination", "manifest", "trace"))
+    manifest, rows = load_broker_trial(output, index, *slot_key)
+    assert manifest["status"] == "incomplete" and manifest["run_id"] == spec.run_id
+    assert [row["event_type"] for row in rows] == [
+        "run_started", "readback_observed", "publish_attempted", "publish_confirmed", "worker_ready",
+        "delivery_received", "commit_observed", "delivery_result", "worker_exited", "run_finished",
+    ]
+    [readback] = [row for row in rows if row["event_type"] == "readback_observed"]
+    assert readback["details"]["phase"] == "initial"
+    assert readback["details"]["provenance"] == "independent_postgresql"
+    assert readback["details"]["state"]["stock"] == 10
+    assert manifest["readback_refs"] == [readback["seq"]]
+    first, committed, finished = [row["details"] for row in rows if row["event_type"] in
+                                   {"delivery_received", "commit_observed", "worker_exited"}]
+    assert first["native"]["delivery_count"] == 1
+    assert committed["boundary"] == "outer_transaction"
+    assert first["worker_id"] == committed["worker_id"] == finished["worker_id"]
+    assert finished["forced"] is True and finished["exit_code"] == -signal.SIGKILL
+
+    offline = _offline_report(output)
+    assert offline.returncode == 2, offline.stdout + offline.stderr
+    replay = json.loads(offline.stdout)
+    assert replay["status"] == "incomplete" and replay["view"] == "recorded_replay"
+    assert replay["comparison_id"] == comparison_id
+    protected = replay["slots"]["jetstream"]["protected"]
+    assert protected["status"] == "incomplete" and protected["committed_effect"] == "unknown"
+    assert any("checkpoint" in gap.lower() for gap in protected["gaps"])
+    assert protected["proof"]["checkpoint"] is None and protected["proof"]["acknowledgment"] is None
+    for broker, mode in unstarted:
+        assert replay["slots"][broker][mode]["status"] == "unstarted"
+    assert _bundle_bytes(output) == retained
+
+
+def _bundle_bytes(root):
+    return {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+
+def _project_resources(project, profile):
+    environment = LabEnvironment(ROOT)
+    with environment._operation(project, _Deadline("acceptance resource inspection", 15)) as docker:
+        return {(resource.kind, resource.name, resource.key) for resource in _scan(docker, project, profile)}
+
+
+def _cli(*arguments, cwd=ROOT):
+    return subprocess.run([sys.executable, "-m", "retry_lab", *arguments], cwd=cwd,
+                          capture_output=True, text=True, timeout=30)
+
+
+def _offline_report(output):
+    # This interpreter cannot import the optional client and the tested project has been removed.
+    return subprocess.run([
+        sys.executable, "-c",
+        "import sys; sys.modules['nats'] = None; from retry_lab.__main__ import main; "
+        "raise SystemExit(main(sys.argv[1:]))", "report", "--input", str(output),
+    ], cwd=ROOT, capture_output=True, text=True, timeout=30)
 
 
 def _check_trial(spec, report):

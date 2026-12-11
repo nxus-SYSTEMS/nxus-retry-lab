@@ -502,16 +502,11 @@ def verify_complete_leg(
     return event, matches, payload
 
 
-def read_comparison(path: Path) -> dict:
-    """Read a v1 replay bundle without opening service connections."""
+def _read_v1_comparison(root: Path, index: dict) -> dict:
     report = {"status": "incomplete", "view": "recorded_replay",
               "scenario": None, "comparison_id": None, "source_scope": "diagnostic",
               "reasons": [], "gaps": [], "legs": {}}
     try:
-        target = path.expanduser()
-        index_path = target / "comparison.json" if target.is_dir() else target
-        root = index_path.parent.resolve(strict=True)
-        index = _object(_read_regular(root / index_path.name))
         _require(type(index.get("schema_version")) is int and index["schema_version"] == 1
                  and index.get("scenario") in tuple(_SCENARIOS)
                  and _matches(_ID, index.get("comparison_id")) and index.get("status") in _STATUSES,
@@ -904,3 +899,159 @@ def verify_broker_comparison(index: dict, trials, *, unavailable=None) -> dict:
     if not output["gaps"]:
         output["status"] = "failed" if output["contradictions"] else "verified"
     return output
+
+
+_BROKER_INCOMPLETE_PHASES = {
+    "initialize": "initialize", "initial": "initial_readback", "publish": "publish",
+    "worker_ready": "worker_readiness", "delivery_received": "first_delivery",
+    "commit_observed": "checkpoint", "delivery_result": "checkpoint", "checkpoint_observed": "checkpoint",
+    "at_checkpoint": "checkpoint_readback", "worker_exit": "worker_exit", "redelivery": "redelivery",
+    "ack_attempted": "acknowledgment", "after_recovery": "recovery_readback",
+    "replacement_handling": "replacement_handling", "verification": "verification",
+}
+
+
+def _unavailable_index(gap: str, *, version: int | None = None) -> dict:
+    report = {"status": "incomplete", "view": "recorded_replay", "source_scope": "diagnostic",
+              "scenario": None, "comparison_id": None, "committed_effect": "unknown",
+              "reasons": [gap], "gaps": [gap]}
+    if version == 2:
+        report.update(schema_version=2, slots={}, contradictions=[])
+    else:
+        report["legs"] = {}
+    return report
+
+
+def _recorded_broker_phase(rows: list[dict]) -> str | None:
+    # The finish is attributed by the trace loader. Only admit established phase names.
+    finish = rows[-1]["details"]
+    if finish["status"] == "incomplete":
+        return _BROKER_INCOMPLETE_PHASES.get(finish.get("phase"))
+    return None
+
+
+def _incomplete_broker_phase(checked: dict, rows: list[dict]) -> str | None:
+    if checked["status"] != "incomplete":
+        return None
+    for gap in checked["gaps"]:
+        for phrase, phase in (
+            ("postcommit checkpoint observation", "checkpoint"),
+            ("checkpoint readback observation", "checkpoint_readback"),
+            ("initial readback observation", "initial_readback"),
+            ("recovery readback observation", "recovery_readback"),
+            ("replacement acknowledgment attempt observation", "acknowledgment"),
+        ):
+            if phrase in gap:
+                return phase
+    return _recorded_broker_phase(rows)
+
+
+def _read_v2_comparison(root: Path, index: dict) -> dict:
+    from .comparison_evidence import (
+        BROKERS, MODES, VERDICT_REASONS, EvidenceError, load_broker_trial, read_broker_report,
+        render_broker_report, validate_broker_index,
+    )
+
+    try:
+        validate_broker_index(index)
+    except EvidenceError as error:
+        return _unavailable_index(f"The v2 comparison index is unavailable. {error}", version=2)
+
+    trials = {}
+    unavailable = {}
+    for broker in BROKERS:
+        for mode in MODES:
+            key = broker, mode
+            try:
+                trial = load_broker_trial(root, index, broker, mode)
+            except EvidenceError as error:
+                unavailable[key] = str(error)
+            else:
+                if trial is not None:
+                    trials[key] = trial
+    summary = verify_broker_comparison(index, trials, unavailable=unavailable)
+    source_scope = "diagnostic"
+    if trials and not unavailable and index["source"]["working_tree"] == "clean" and all(
+        manifest["started"]["source"] == index["source"] for manifest, _ in trials.values()
+    ):
+        source_scope = "committed"
+
+    integrity = []
+    if (index["status"] != summary["status"] or index["source_scope"] != source_scope
+            or index["reason"] != VERDICT_REASONS[summary["status"]]):
+        integrity.append("The recorded comparison verdict, reason or source scope disagrees with recomputed evidence.")
+    for broker in BROKERS:
+        for mode in MODES:
+            key = broker, mode
+            saved, checked = index["slots"][broker][mode], summary["slots"][broker][mode]
+            if key not in unavailable and not _same_fields(
+                {name: checked[name] for name in ("status", "gaps", "contradictions")}, saved,
+            ):
+                integrity.append(f"The recorded {broker} {mode} summary disagrees with recomputed evidence.")
+
+    report_path = None
+    try:
+        saved_report = read_broker_report(root, index)
+    except EvidenceError as error:
+        integrity.append(f"The recorded comparison report is unavailable. {error}")
+    else:
+        report_path = index["report"]["path"]
+        if not unavailable and saved_report != render_broker_report(index, summary):
+            # Early v2 reports omitted the application-result lines; all other bytes must agree.
+            if saved_report != render_broker_report(index, summary, include_application_results=False):
+                integrity.append("The recorded comparison report disagrees with recomputed evidence.")
+
+    phases = set()
+    for broker in BROKERS:
+        for mode in MODES:
+            key = broker, mode
+            saved, checked = index["slots"][broker][mode], summary["slots"][broker][mode]
+            checked.update(run_id=saved["run_id"], manifest=None, trace=None, readback_refs=[])
+            if key not in trials:
+                if saved["status"] == "unstarted" and saved["reason"] == _READINESS_TIMEOUT:
+                    checked["incomplete_phase"] = "service_readiness"
+                    phases.add("service_readiness")
+                continue
+            manifest, rows = trials[key]
+            checked.update(manifest=saved["manifest"]["path"], trace=saved["trace"]["path"],
+                           readback_refs=manifest["readback_refs"])
+            phase = _incomplete_broker_phase(checked, rows)
+            if phase is not None:
+                checked["incomplete_phase"] = phase
+                phases.add(phase)
+                recorded_phase = _recorded_broker_phase(rows)
+                if recorded_phase is not None and recorded_phase != phase:
+                    integrity.append(f"The recorded incomplete phase for {broker} {mode} disagrees with its proof.")
+
+    summary.update(
+        schema_version=2, view="recorded_replay", scenario=index["scenario"],
+        comparison_id=index["comparison_id"], source=index["source"], source_scope=source_scope,
+        report=report_path,
+    )
+    if integrity:
+        summary["status"] = "incomplete"
+        summary["gaps"].extend(integrity)
+    if summary["status"] == "incomplete":
+        summary["committed_effect"] = "unknown"
+        if len(phases) == 1:
+            summary["incomplete_phase"] = phases.pop()
+    summary["reasons"] = [*summary["gaps"], *summary["contradictions"]]
+    return summary
+
+
+def read_comparison(path: Path) -> dict:
+    """Dispatch a contained v1 or v2 index without opening service connections."""
+    from .comparison_evidence import EvidenceError, read_evidence_index
+
+    try:
+        target = path.expanduser()
+        index_path = target / "comparison.json" if target.is_dir() else target
+        root = index_path.parent.resolve(strict=True)
+        index = read_evidence_index(root, index_path.name)
+    except EvidenceError as error:
+        return _unavailable_index(f"The comparison index is unavailable. {error}")
+    except (OSError, RuntimeError, ValueError):
+        return _unavailable_index("The comparison index is unavailable.")
+    if type(index.get("schema_version")) is int and index["schema_version"] == 2:
+        return _read_v2_comparison(root, index)
+    return _read_v1_comparison(root, index)

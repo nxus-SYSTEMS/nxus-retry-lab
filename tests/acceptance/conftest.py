@@ -22,11 +22,11 @@ def lab():
 
 
 @contextmanager
-def _owned_comparison_project():
+def owned_lab_project(*, profile="broker-comparison"):
     environment = LabEnvironment(ROOT)
     name = f"retry-brokers-{uuid.uuid4().hex[:12]}"
     try:
-        yield environment, environment.start(name, profile="broker-comparison")
+        yield environment, environment.start(name, profile=profile)
     finally:
         if (environment.state / f"{name}.env").is_file():
             environment.reset(name, name)
@@ -34,13 +34,13 @@ def _owned_comparison_project():
 
 @pytest.fixture(scope="session")
 def comparison_lab():
-    with _owned_comparison_project() as (environment, endpoints):
+    with owned_lab_project() as (environment, endpoints):
         with environment.comparison(endpoints.project) as session:
             yield session.ready()
 
 
 @pytest.fixture
 def cli_comparison_project():
-    with _owned_comparison_project() as (_, endpoints):
+    with owned_lab_project() as (_, endpoints):
         # The CLI child acquires this project's operation lock itself.
         yield endpoints.project

@@ -21,11 +21,52 @@ jobs:
           version: "0.9.20"
       - name: Install locked dependencies
         run: uv sync --locked --python 3.11
+      - name: Verify CPython 3.11 without NATS
+        run: |
+          .venv/bin/python - <<'PYTHON'
+          import importlib.util
+          import sys
+
+          if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 11):
+              raise SystemExit("Expected CPython 3.11")
+          if importlib.util.find_spec("nats") is not None:
+              raise SystemExit("The baseline install unexpectedly includes NATS")
+          PYTHON
       - name: Run starter unittest checks
         env:
           PYTHONPATH: src
         run: .venv/bin/python -m unittest discover -s tests -v
       - name: Run service-free retry lab tests
+        env:
+          PYTHONPATH: src
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider tests --ignore=tests/acceptance
+
+  broker-comparison:
+    name: CPython 3.11 locked broker comparison checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@803947b9bd8e9f986429fa0c5a41c367cd732b41 # v7.2.1
+        with:
+          version: "0.9.20"
+      - name: Install locked comparison dependencies
+        run: uv sync --locked --python 3.11 --extra broker-comparison
+      - name: Verify CPython 3.11 with JetStream
+        run: |
+          .venv/bin/python - <<'PYTHON'
+          import sys
+          from importlib.metadata import version
+
+          from nats.js.client import JetStreamContext
+
+          if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 11):
+              raise SystemExit("Expected CPython 3.11")
+          print(f"nats-py {version('nats-py')}: {JetStreamContext.__name__}")
+          PYTHON
+      - name: Run service-free broker comparison tests
         env:
           PYTHONPATH: src
         run: .venv/bin/python -m pytest -q -p no:cacheprovider tests --ignore=tests/acceptance

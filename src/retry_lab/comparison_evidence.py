@@ -18,6 +18,11 @@ BROKERS = ("rabbitmq", "jetstream")
 MODES = ("naive", "protected")
 SLOTS = frozenset((broker, mode) for broker in BROKERS for mode in MODES)
 FAULT = "postcommit-preack"
+VERDICT_REASONS = {
+    "verified": None,
+    "failed": "One or more trials contradict the expected results.",
+    "incomplete": "One or more trials lack required or matching evidence.",
+}
 
 _MAX_ARTIFACT_BYTES = 1 << 20
 _RUN_STATUSES = ("verified", "failed", "incomplete")
@@ -429,13 +434,28 @@ def _validate_index(index: dict) -> None:
             destinations.update(owned)
 
 
-def load_broker_index(root: Path) -> dict:
-    """Load matrix metadata and the report reference before attributing a trial."""
-    index = _object(_read_regular(root, "comparison.json"))
+def read_evidence_index(root: Path, name: str = "comparison.json") -> dict:
+    """Read a bounded index before selecting a supported evidence version."""
+    return _object(_read_regular(root, name))
+
+
+def validate_broker_index(index: dict) -> None:
+    """Validate v2 matrix attribution independently of any referenced bytes."""
     _validate_index(index)
+
+
+def read_broker_report(root: Path, index: dict) -> bytes:
+    """Check the report reference without treating it as verification input."""
     _require(isinstance(index["report"], dict) and index["report"].get("path") == "report.md",
              "The comparison report path is invalid.")
-    read_artifact(root, index["report"])
+    return read_artifact(root, index["report"])
+
+
+def load_broker_index(root: Path) -> dict:
+    """Load matrix metadata and the report reference before attributing a trial."""
+    index = read_evidence_index(root)
+    validate_broker_index(index)
+    read_broker_report(root, index)
     return index
 
 
@@ -487,7 +507,7 @@ def _finalize_index(root: Path, data: bytes) -> None:
         os.link(pending.name, root / "comparison.json")
 
 
-def render_broker_report(index: dict, summary: dict) -> bytes:
+def render_broker_report(index: dict, summary: dict, *, include_application_results: bool = True) -> bytes:
     """Render the checked proof and retain links to the underlying trace rows."""
     lines = ["# Retry Lab broker comparison", "", f"Verdict · {summary['status']}", ""]
     lines.extend(f"- {gap}" for gap in summary["gaps"])
@@ -522,7 +542,8 @@ def render_broker_report(index: dict, summary: dict) -> bytes:
             for phase, readback in proof["readbacks"].items():
                 lines.append(f"- Independent {phase.replace('_', ' ')} readback at observation {readback['seq']}. "
                              f"Stock {readback['stock']} with {len(readback['reservations'])} reservation records.")
-            for application in proof["application_results"]:
+            applications = proof["application_results"] if include_application_results else ()
+            for application in applications:
                 outcome = application["result"]
                 detail = f"{application['disposition']}, {outcome['status']}"
                 if "reservation_id" in outcome:
@@ -611,10 +632,7 @@ def write_broker_comparison(
                 summary["gaps"].append(gap)
                 summary["status"] = "incomplete"
     index["status"] = summary["status"]
-    if index["status"] == "incomplete":
-        index["reason"] = "One or more trials lack required or matching evidence."
-    elif index["status"] == "failed":
-        index["reason"] = "One or more trials contradict the expected results."
+    index["reason"] = VERDICT_REASONS[index["status"]]
     if trials and source["working_tree"] == "clean" and all(
         manifest["started"]["source"] == source for manifest, _ in trials.values()
     ):

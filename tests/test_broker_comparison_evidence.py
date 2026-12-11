@@ -578,3 +578,159 @@ def test_rabbitmq_separate_receipt_can_only_record_unknown(broker_receipt, statu
     if status == "verified":
         assert result["proof"]["acknowledgment"]["receipt"] == "unknown"
         assert result["proof"]["acknowledgment"]["receipt_seq"] == attempt["seq"] + 1
+
+
+def _replay_cli(path, capsys):
+    from retry_lab.__main__ import main
+
+    code = main(["report", "--input", str(path)])
+    stream = capsys.readouterr()
+    return code, json.loads(stream.out)
+
+
+def test_v2_offline_replay_has_identical_directory_and_index_results(tmp_path, capsys, monkeypatch):
+    import socket
+
+    _write(tmp_path)
+    monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: pytest.fail("replay opened a socket"))
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 0
+    assert result["schema_version"] == 2 and result["view"] == "recorded_replay"
+    assert result["status"] == "verified" and result["source_scope"] == "committed"
+    assert result["slots"]["rabbitmq"]["protected"]["manifest"] == "trials/rabbitmq/protected.manifest.json"
+    assert result["slots"]["jetstream"]["protected"]["proof"]["acknowledgment"]["receipt"] == "confirmed"
+    assert result["slots"]["rabbitmq"]["naive"]["proof"]["acknowledgment"]["receipt"] == "unknown"
+    alternate = tmp_path / "saved-index.json"
+    (tmp_path / "comparison.json").rename(alternate)
+    assert verification.read_comparison(alternate) == result
+
+
+@pytest.mark.parametrize("kind", ("missing", "truncated", "bad-matrix", "duplicate-key"))
+def test_v2_unavailable_index_uses_exit_two_without_attributing_slots(kind, tmp_path, capsys):
+    index = _write(tmp_path)
+    path = tmp_path / "comparison.json"
+    if kind == "missing":
+        path.unlink()
+    elif kind == "truncated":
+        path.write_text('{"schema_version":2,')
+    elif kind == "bad-matrix":
+        index["slots"]["rabbitmq"].pop("protected")
+        _json(path, index)
+    else:
+        path.write_text(path.read_text().replace('"schema_version": 2', '"schema_version": 2, "schema_version": 2', 1))
+    code, result = _replay_cli(path, capsys)
+    assert code == 2 and result["status"] == "incomplete"
+    assert result["view"] == "recorded_replay" and not result.get("slots") and not result.get("legs")
+    assert any("index" in gap.lower() for gap in result["gaps"])
+
+
+@pytest.mark.parametrize("kind", ("tampered-trace", "hash-valid-substitution"))
+def test_bad_v2_slot_keeps_independent_sibling_proof_and_contradictions(kind, tmp_path, capsys):
+    index = _write(tmp_path, _ac07_reports())
+    selected = index["slots"]["rabbitmq"]["naive"]
+    path = tmp_path / selected["trace"]["path"]
+    if kind == "tampered-trace":
+        path.write_bytes(path.read_bytes() + b"{}\n")
+    else:
+        foreign = index["slots"]["rabbitmq"]["protected"]
+        transplant = (tmp_path / foreign["manifest"]["path"]).read_bytes()
+        (tmp_path / selected["manifest"]["path"]).write_bytes(transplant)
+        selected["manifest"]["sha256"] = sha256(transplant).hexdigest()
+        _json(tmp_path / "comparison.json", index)
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 2 and result["status"] == "incomplete"
+    assert result["slots"]["rabbitmq"]["naive"]["committed_effect"] == "unknown"
+    assert result["slots"]["rabbitmq"]["protected"]["status"] == "verified"
+    assert result["slots"]["jetstream"]["protected"]["status"] == "failed"
+    assert any("Recovery stock was 7" in issue for issue in result["contradictions"])
+
+
+@pytest.mark.parametrize("summary_change", ("comparison-verdict", "comparison-reason", "slot-summary",
+                                            "report-digest", "report-content", "report-application-result"))
+def test_saved_v2_summary_must_agree_with_recomputed_proof(summary_change, tmp_path, capsys):
+    index = _write(tmp_path)
+    if summary_change == "comparison-verdict":
+        index["status"] = "failed"
+    elif summary_change == "comparison-reason":
+        index["reason"] = "A claim unsupported by observations."
+    elif summary_change == "slot-summary":
+        index["slots"]["jetstream"]["protected"]["contradictions"].append("Claim unsupported by observations.")
+    else:
+        artifact = tmp_path / index["report"]["path"]
+        raw = artifact.read_bytes()
+        if summary_change == "report-application-result":
+            raw = raw.replace(b"reservation " + bytes([96]) + b"reservation-first",
+                              b"reservation " + bytes([96]) + b"invented-result", 1)
+        else:
+            raw = raw.replace(b"Verdict \xc2\xb7 verified", b"Verdict \xc2\xb7 failed")
+        artifact.write_bytes(raw)
+        if summary_change != "report-digest":
+            index["report"]["sha256"] = sha256(raw).hexdigest()
+    _json(tmp_path / "comparison.json", index)
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 2 and result["status"] == "incomplete"
+    assert result["slots"]["jetstream"]["protected"]["status"] == "verified"
+    assert not result["contradictions"]
+    assert any("recorded" in gap.lower() and ("summary" in gap.lower() or "report" in gap.lower()
+                                             or "verdict" in gap.lower()) for gap in result["gaps"])
+
+
+def test_v2_complete_observed_contradiction_has_exit_one(tmp_path, capsys):
+    _write(tmp_path, _ac07_reports())
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 1 and result["status"] == "failed"
+    assert not result["gaps"] and result["view"] == "recorded_replay"
+    assert any("Recovery stock was 7. Expected 9." in issue for issue in result["contradictions"])
+
+
+@pytest.mark.parametrize("saved_phase", ("checkpoint_observed", "publish"))
+def test_v2_missing_checkpoint_replays_observed_prefix_and_names_unknown_effect(saved_phase, tmp_path, capsys):
+    report = _report("jetstream")
+    reason = "Timed out awaiting checkpoint_observed. Inspect the retained evidence before retrying."
+    finish = report.observations[-1]
+    finish["details"] = {"status": "incomplete", "reason": reason, "phase": saved_phase}
+    rows = [*report.observations[:8], _events(report, "worker_exited")[0], finish]
+    report = _with_observations(replace(report, reason=reason, status=RunStatus.INCOMPLETE), rows)
+    missing = {slot: "The checkpoint-loss test did not start this slot." for slot in _SLOTS
+               if slot != ("jetstream", ProtectionMode.PROTECTED)}
+    _write(tmp_path, [report], unstarted=missing)
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 2 and result["status"] == "incomplete"
+    trial = result["slots"]["jetstream"]["protected"]
+    assert trial["incomplete_phase"] == "checkpoint"
+    assert trial["committed_effect"] == "unknown"
+    assert trial["proof"]["publication"]["acceptance_seq"] == 4
+    assert "after_recovery" not in trial["proof"]["readbacks"]
+    assert not result["contradictions"]
+    if saved_phase == "publish":
+        assert any("recorded incomplete phase" in gap.lower() for gap in result["gaps"])
+
+
+@pytest.mark.parametrize("source", (
+    {"revision": "a" * 40, "working_tree": "dirty"},
+    {"revision": None, "working_tree": "unknown"},
+))
+def test_v2_replays_outcome_but_marks_unclean_source_as_diagnostic(source, tmp_path, capsys):
+    reports = [_report(broker, mode) for broker, mode in _SLOTS]
+    for report in reports:
+        report.observations[0]["details"]["source"] = source
+    write_broker_comparison(tmp_path, "comparison", reports, source=source, fixture_sha256=_FIXTURE)
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 0 and result["status"] == "verified"
+    assert result["source"] == source and result["source_scope"] == "diagnostic"
+
+
+
+def test_v2_earlier_presentation_without_application_result_lines_still_verifies(tmp_path, capsys):
+    index = _write(tmp_path)
+    artifact = tmp_path / index["report"]["path"]
+    lines = artifact.read_bytes().splitlines(keepends=True)
+    results = [line for line in lines if line.startswith(b"- Application result at observation ")]
+    assert len(results) == 8
+    old_report = b"".join(line for line in lines if line not in results)
+    artifact.write_bytes(old_report)
+    index["report"]["sha256"] = sha256(old_report).hexdigest()
+    _json(tmp_path / "comparison.json", index)
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 0 and result["status"] == "verified"
+    assert result["slots"]["rabbitmq"]["protected"]["proof"]["application_results"][1]["disposition"] == "replayed"

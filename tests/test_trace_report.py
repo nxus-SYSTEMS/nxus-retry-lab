@@ -339,3 +339,13 @@ def test_missing_id_in_independently_read_stored_result_is_incomplete(tmp_path):
 
     rewrite_trace(root, "protected", change)
     assert read_report(root)["status"] == "incomplete"
+
+
+@pytest.mark.parametrize("scenario", ("inventory", "scheduling"))
+def test_legacy_replay_keeps_mode_leg_projection_through_dispatch(tmp_path, scenario):
+    root = bundle(tmp_path, scenario)
+    directory_view = read_report(root)
+    assert directory_view == read_report(root / "comparison.json")
+    assert directory_view["status"] == "verified" and directory_view["view"] == "recorded_replay"
+    assert set(directory_view["legs"]) == {"naive", "protected"}
+    assert "slots" not in directory_view
