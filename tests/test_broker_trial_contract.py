@@ -67,7 +67,7 @@ def test_scheduling_comparison_uses_the_same_fixed_slot_and_distinct_native_targ
     if broker == "jetstream":
         with pytest.raises(contracts.ContractError, match="transport"):
             _load_fixture(root, spec)
-    invalid = contracts.RunSpec("proof", "invalid", "scheduling", mode, fault="precommit-preack",
+    invalid = contracts.RunSpec("proof", "invalid", "scheduling", mode, fault="precommit",
                                 transport=broker, comparison_id="comparison")
     with pytest.raises(contracts.ContractError, match="fault"):
         _load_fixture(root, invalid, broker_comparison=True)
@@ -85,4 +85,17 @@ def test_scheduling_comparison_rejects_a_nonempty_seed(tmp_path):
     changed.write_text(json.dumps(fixture))
     spec = contracts.RunSpec("proof", "trial", "scheduling", contracts.ProtectionMode.PROTECTED, fixture=changed)
     with pytest.raises(contracts.ContractError, match="fixture"):
+        _load_fixture(root, spec, broker_comparison=True)
+
+
+def test_legacy_protected_inventory_retains_the_precommit_selector():
+    from pathlib import Path
+    from retry_lab.runner import _load_fixture
+
+    root = Path(__file__).resolve().parents[1]
+    spec = contracts.RunSpec("proof", "legacy-precommit", "inventory", contracts.ProtectionMode.PROTECTED,
+                             fault="precommit")
+    _, seed, envelope = _load_fixture(root, spec)
+    assert seed["stock"] == 10 and envelope.operation_type == "reserve_inventory"
+    with pytest.raises(contracts.ContractError, match="fault"):
         _load_fixture(root, spec, broker_comparison=True)

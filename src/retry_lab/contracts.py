@@ -253,7 +253,7 @@ class RunSpec:
         )
         fault_allowed = self.fault == "postcommit-preack" or (
             not broker_comparison and self.scenario == "inventory"
-            and self.mode == ProtectionMode.PROTECTED and self.fault == "precommit-preack"
+            and self.mode == ProtectionMode.PROTECTED and self.fault == "precommit"
         )
         if self.scenario not in _OPERATIONS or not transport_allowed or not fault_allowed:
             raise ContractError("unsupported scenario, fault or transport")
