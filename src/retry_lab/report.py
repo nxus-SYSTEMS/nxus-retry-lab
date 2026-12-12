@@ -1093,9 +1093,10 @@ def verify_broker_comparison(index: dict, trials, *, unavailable=None) -> dict:
         for mode in MODES:
             key = (broker, mode)
             slot = matrix[broker][mode]
-            if key in unavailable or key not in trials:
-                gap = unavailable.get(key) or slot.get("reason") or "The trial did not supply observations."
-                result = _broker_result(gap)
+            if key in unavailable:
+                result = _broker_result(unavailable[key])
+            elif key not in trials:
+                result = _broker_result(slot.get("reason") or "The trial did not supply observations.")
                 if slot["status"] == "unstarted":
                     result["status"] = "unstarted"
             else:
@@ -1208,19 +1209,21 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
     from .comparison_evidence import (
         BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, SCHEDULING_FIXTURE_SOURCE_UNVERIFIED, VERDICT_REASONS,
         EvidenceError, broker_source_scope,
-        load_broker_trial, read_broker_report, render_broker_report, validate_broker_index,
+        load_broker_trial, read_broker_report, render_broker_report, replay_index_slot_issues,
     )
 
     try:
-        validate_broker_index(index)
+        index_issues = replay_index_slot_issues(index)
     except EvidenceError as error:
         return _unavailable_index(f"The v2 comparison index is unavailable. {error}", version=2)
 
     trials = {}
-    unavailable = {}
+    unavailable = dict(index_issues)
     for broker in BROKERS:
         for mode in MODES:
             key = broker, mode
+            if key in index_issues:
+                continue
             try:
                 trial = load_broker_trial(root, index, broker, mode)
             except EvidenceError as error:
@@ -1268,7 +1271,10 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
         for mode in MODES:
             key = broker, mode
             saved, checked = index["slots"][broker][mode], summary["slots"][broker][mode]
-            checked.update(run_id=saved["run_id"], manifest=None, trace=None, readback_refs=[])
+            checked.update(run_id=None, manifest=None, trace=None, readback_refs=[])
+            if key in index_issues:
+                continue
+            checked["run_id"] = saved["run_id"]
             if key not in trials:
                 phase = unstarted_phases.get(saved["reason"])
                 if saved["status"] == "unstarted" and phase is not None:

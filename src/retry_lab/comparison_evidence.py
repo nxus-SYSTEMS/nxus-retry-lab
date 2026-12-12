@@ -452,7 +452,7 @@ def validate_broker_trace(manifest: dict, rows, *, live: bool = False) -> None:
     _validate_trace(manifest, rows, live=live)
 
 
-def _validate_index(index: dict) -> None:
+def _validate_index(index: dict, *, isolate_slots: bool = False) -> dict[tuple[str, str], str]:
     _require(_fields(index, _INDEX_FIELDS, {"source_after"}) and type(index["schema_version"]) is int
              and index["schema_version"] == 2 and index["scenario"] in SCENARIOS
              and _identifier(index["comparison_id"]) and index["fault"] == FAULT
@@ -468,31 +468,60 @@ def _validate_index(index: dict) -> None:
     slots = index["slots"]
     _require(_fields(slots, set(BROKERS)) and all(_fields(slots[broker], set(MODES)) for broker in BROKERS),
              "The comparison must contain exactly four broker and mode slots.")
-    run_ids = set()
-    destinations = set()
+    issues = {}
+    claims = {}
+
     for broker in BROKERS:
         for mode in MODES:
+            key = broker, mode
             slot = slots[broker][mode]
-            _require(_fields(slot, _SLOT_FIELDS, {"incomplete_phase"})
-                     and _explanations(slot["gaps"]) and _explanations(slot["contradictions"])
-                     and ("incomplete_phase" not in slot or slot["status"] == "incomplete"
-                          and _identifier(slot["incomplete_phase"])),
-                     "A comparison slot has invalid fields.")
-            if slot["status"] == "unstarted":
-                _require(all(slot[key] is None for key in ("run_id", "destination", "manifest", "trace"))
-                         and _bounded_text(slot["reason"]) and slot["reason"] in slot["gaps"]
-                         and not slot["contradictions"], "An unstarted trial needs an explicit gap and no run reference.")
-                continue
-            run_id, destination = slot["run_id"], slot["destination"]
-            _require(slot["status"] in _RUN_STATUSES and _identifier(run_id) and _destination(broker, destination)
-                     and (slot["reason"] is None or _bounded_text(slot["reason"])),
-                     "A started trial has invalid identity or status.")
-            parts = ("queue",) if broker == "rabbitmq" else ("stream", "subject")
-            owned = {(broker, part, destination[part]) for part in parts}
-            _require(run_id not in run_ids and not (owned & destinations),
-                     "Comparison slots reuse a run ID or broker destination.")
-            run_ids.add(run_id)
-            destinations.update(owned)
+            try:
+                _validate_slot(slot, broker)
+            except EvidenceError as error:
+                issues[key] = str(error)
+            # A malformed summary can still claim an identity that makes another slot ambiguous.
+            for identity in _slot_identity_claims(slot, broker):
+                claims.setdefault(identity, []).append(key)
+
+    for owners in claims.values():
+        if len(owners) > 1:
+            for key in owners:
+                issues.setdefault(key, "Comparison slots reuse a run ID or broker destination.")
+    if issues and (not isolate_slots or index["scenario"] != "scheduling"):
+        raise EvidenceError(next(iter(issues.values())))
+    return issues
+
+
+def _validate_slot(slot, broker: str) -> None:
+    _require(_fields(slot, _SLOT_FIELDS, {"incomplete_phase"})
+             and _explanations(slot["gaps"]) and _explanations(slot["contradictions"])
+             and ("incomplete_phase" not in slot or slot["status"] == "incomplete"
+                  and _identifier(slot["incomplete_phase"])),
+             "A comparison slot has invalid fields.")
+    if slot["status"] == "unstarted":
+        _require(all(slot[key] is None for key in ("run_id", "destination", "manifest", "trace"))
+                 and _bounded_text(slot["reason"]) and slot["reason"] in slot["gaps"]
+                 and not slot["contradictions"], "An unstarted trial needs an explicit gap and no run reference.")
+    else:
+        _require(slot["status"] in _RUN_STATUSES and _identifier(slot["run_id"])
+                 and _destination(broker, slot["destination"])
+                 and (slot["reason"] is None or _bounded_text(slot["reason"])),
+                 "A started trial has invalid identity or status.")
+
+
+def _slot_identity_claims(slot, broker: str):
+    if not isinstance(slot, dict):
+        return
+    run_id = slot.get("run_id")
+    if _identifier(run_id):
+        yield ("run_id", run_id)
+    destination = slot.get("destination")
+    if isinstance(destination, dict):
+        parts = ("queue",) if broker == "rabbitmq" else ("stream", "subject")
+        for part in parts:
+            name = destination.get(part)
+            if isinstance(name, str):
+                yield (broker, part, name)
 
 
 def read_evidence_index(root: Path, name: str = "comparison.json") -> dict:
@@ -503,6 +532,11 @@ def read_evidence_index(root: Path, name: str = "comparison.json") -> dict:
 def validate_broker_index(index: dict) -> None:
     """Validate v2 matrix attribution independently of any referenced bytes."""
     _validate_index(index)
+
+
+def replay_index_slot_issues(index: dict) -> dict[tuple[str, str], str]:
+    """Validate the comparison index and identify any isolated scheduling slot errors."""
+    return _validate_index(index, isolate_slots=True)
 
 
 def read_broker_report(root: Path, index: dict) -> bytes:
@@ -522,8 +556,11 @@ def load_broker_index(root: Path) -> dict:
 
 def load_broker_trial(root: Path, index: dict, broker: str, mode: str) -> tuple[dict, list[dict]] | None:
     """Validate a selected trial without requiring the other slots' artifacts."""
-    _validate_index(index)
-    _require((broker, mode) in SLOTS, "An evidence slot is unknown.")
+    issues = _validate_index(index, isolate_slots=True)
+    key = broker, mode
+    _require(key in SLOTS, "An evidence slot is unknown.")
+    if key in issues:
+        raise EvidenceError(issues[key])
     slot = index["slots"][broker][mode]
     if slot["status"] == "unstarted":
         return None

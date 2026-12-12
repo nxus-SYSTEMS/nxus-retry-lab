@@ -1331,3 +1331,58 @@ def test_scheduling_recovery_readback_outlives_missing_trial_observations(tmp_pa
     if gap:
         assert any(gap in issue for issue in replay["slots"][broker]["protected"]["gaps"])
         assert replay["committed_effect"] == "unknown"
+
+
+@pytest.mark.parametrize(("problem", "excluded", "diagnostic"), [
+    ("missing summary field", {("rabbitmq", "naive")}, "invalid fields"),
+    ("non-object summary", {("rabbitmq", "naive")}, "invalid fields"),
+    ("duplicate run ID", {("rabbitmq", "naive"), ("jetstream", "naive")}, "reuse a run ID"),
+    ("duplicate destination", {("rabbitmq", "naive"), ("rabbitmq", "protected")}, "reuse a run ID"),
+    ("malformed duplicate destination", {("rabbitmq", "naive"), ("rabbitmq", "protected")}, "reuse a run ID"),
+])
+def test_scheduling_replay_isolates_invalid_slot_index_entries(tmp_path, capsys, problem, excluded, diagnostic):
+    reports = [
+        _scheduling_complete_contradiction() if slot == ("jetstream", ProtectionMode.PROTECTED)
+        else _scheduling_report(*slot) for slot in _SLOTS
+    ]
+    index = _write_scheduling(tmp_path, reports)
+    assert index["status"] == "failed"
+    naive = index["slots"]["rabbitmq"]["naive"]
+    if problem == "duplicate run ID":
+        naive["run_id"] = index["slots"]["jetstream"]["naive"]["run_id"]
+    if "duplicate destination" in problem:
+        naive["destination"] = index["slots"]["rabbitmq"]["protected"]["destination"].copy()
+    if problem in ("missing summary field", "malformed duplicate destination"):
+        del naive["gaps"]
+    if problem == "non-object summary":
+        index["slots"]["rabbitmq"]["naive"] = None
+    _json(tmp_path / "comparison.json", index)
+
+    exit_code, replay = _replay_cli(tmp_path, capsys)
+    assert exit_code == 2 and replay["status"] == "incomplete"
+    assert replay["source_scope"] == "diagnostic" and replay["committed_effect"] == "unknown"
+    assert len(replay["slots"]) == 2
+    for broker, mode in evidence.SLOTS:
+        slot = replay["slots"][broker][mode]
+        if (broker, mode) in excluded:
+            assert slot["status"] == "incomplete" and slot["committed_effect"] == "unknown"
+            assert slot["run_id"] is None and slot["trace"] is None and slot["manifest"] is None
+            assert not slot["proof"]["readbacks"]
+        else:
+            assert slot["status"] == ("failed" if (broker, mode) == ("jetstream", "protected") else "verified")
+            assert slot["proof"]["readbacks"]["after_recovery"]["appointments"]
+    assert any(diagnostic in gap for gap in replay["gaps"])
+    assert any("different appointment ID" in item for item in replay["contradictions"])
+
+
+@pytest.mark.parametrize("problem", ("invalid identity", "incomplete matrix"))
+def test_scheduling_replay_refuses_comparison_wide_index_errors(tmp_path, capsys, problem):
+    index = _write_scheduling(tmp_path)
+    if problem == "invalid identity":
+        index["comparison_id"] = None
+    else:
+        del index["slots"]["rabbitmq"]["naive"]
+    _json(tmp_path / "comparison.json", index)
+    code, replay = _replay_cli(tmp_path, capsys)
+    assert code == 2 and replay["status"] == "incomplete" and replay["slots"] == {}
+    assert any("comparison index is unavailable" in item for item in replay["gaps"])
