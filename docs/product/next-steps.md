@@ -1,5 +1,11 @@
 # Retry Lab review
 
+## Cross-broker scheduling review
+
+The local ARM64 run qualified all four scheduling trials at clean revision `4c593592dfba1f42a5be6eb7f2134744e88dcafe`. After scoped reset, the complete comparison replayed as verified and the separate real JetStream capture identified the withheld checkpoint with the final effect unknown. The synthetic contradiction is available independently. [Qualification](../../evidence/scheduling-broker-comparison/qualification.json) · [Walkthroughs](../user/getting-started.md#cross-broker-scheduling)
+
+The next Spec-Kit step is Converge when requested by the operator. Human review with the selected Personas and Support/Admin role remains pending. The standalone Option B missing-proof exercise, additional brokers or crash points, and broader host qualification remain deferred. [Native tasks](../../specs/003-compare-scheduling-recovery/tasks.md) · [Backlog](backlog.md)
+
 ## Broker comparison
 
 The Stage 6 inventory handoff records the clean execution at `087694e38054` on macOS ARM64 with CPython 3.11.13. Use the same post-commit, pre-acknowledgment crash for both brokers. [Qualification record](../../evidence/broker-comparison/qualification.json)

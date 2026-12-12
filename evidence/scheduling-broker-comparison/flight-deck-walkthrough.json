@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "kind": "qualification",
+  "executed_at": "2026-12-12T15:41:04.351749+00:00",
+  "source_revision": "97f286cb38ebb96297292efa9beb9bdb086c30ad",
+  "result": "PASS",
+  "scope": [
+    "FR-003",
+    "FR-005",
+    "FR-006",
+    "FR-007",
+    "FR-008"
+  ],
+  "scope_hashes": {
+    "docs/user/walkthroughs/scheduling-ac-01-shared-checkpoint.md": "fded84455a78484b5ac5123b2459e65b05dcb05b6516803d5031f6ab9075de05",
+    "docs/user/walkthroughs/scheduling-ac-02-protected-recovery.md": "7f9f0884a408fe9d6126717aed9023c973640f1bf59d98620f2c71402b35a646",
+    "docs/user/walkthroughs/scheduling-ac-03-naive-control.md": "07749eeee799d349c08d4780b93bb98ab75a0e3101dc30e2dfb19314ee6a5eff",
+    "docs/user/walkthroughs/scheduling-ac-04-four-slot-report.md": "6f06d536bebd2fc7bc77850255a4770eb9ba3b2fa0b57d1cf9de3e3166d4fffa",
+    "docs/user/walkthroughs/scheduling-ac-06-offline-review.md": "fa96fbd5688e1f05a17f8cdd98a7a37c98a35d737843e71ef060d03281876c96",
+    "docs/user/walkthroughs/scheduling-ac-07-incomplete-trial.md": "f714fe4d0065a1d8a6056d2b31c5aa84a395b52a99e7f955429dafba556016c1",
+    "docs/user/walkthroughs/scheduling-ac-07-observed-contradiction.md": "369f153d3b9248229c654b6de8bcecec03a2b2edee085a01e60a1cb47f7ddf30",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-01.png": "a2565cd9aa5595d8e0670f598d1d5536857e2468f71feb052daeeac2e6bccb29",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-02.png": "ae1a2dc702af2b79d270af00bfb793d946bb70a6d0bfdd30f4125bc3afb77c02",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-03.png": "630503624766cd63665af9a8d866177aa17e8c0dd2c527e82d52359e0034b395",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-04-annotation.svg": "a1caf5289e2616c747cc16d2b0364e46017e6acf93ea9897e15f2988525b3e52",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-04.png": "6d9e3c53612a8c7afc122ae104724adda65365f493908b0ac49fbbb795638b6a",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-06-annotation.svg": "a1caf5289e2616c747cc16d2b0364e46017e6acf93ea9897e15f2988525b3e52",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-06.png": "9113780d6a438f575b5ecbedf9abc6930be3133d37cc1f4d5df8f75922c6e303",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-07-contradiction.png": "556f7b8b2ff9bc4bc3cbb03f4b9ba40a11a40327ecf36196daeae7d0b722ce12",
+    "assets/ui/walkthroughs/scheduling/scheduling-ac-07-incomplete.png": "9160cbcd6965e8673ceb5241f3cc1e13848f551db8be4b7333236a66c1fbdcc9",
+    "assets/ui/walkthroughs/scheduling/scheduling-reset-annotation.svg": "8daf8e6c815312dd07794c44b196cbbac52a0f6429e1556f9d2501765c11e74a",
+    "docs/user/walkthroughs/catalog.json": "565d31922be4be34579462e1bbd716ffffb92ab8417157a5479d26481aebe5ee",
+    "docs/user/walkthroughs/controls.md": "9da5f681e9f559de53f6cbffa5c3d8e858e1ae397126558df9b55998d9fa247e",
+    "assets/ui/walkthroughs/manifest.json": "68e2f68772fae68e73e04b9887cfaf62370932fdf7594af5bf42da163fff77cd",
+    "docs/internal/as-built/architecture.md": "0904baa8798eeb9b314c8342e05ddc513e7c2fcd2a07be56ae999f40ba7e6255",
+    "docs/internal/as-built/code-walkthrough.md": "2ab6815f83f678989fe66d021731b44255d517f906869899eee14f0d3f6e0ada",
+    "tests/test_retry_walkthrough_coverage.py": "ba61d958fd436183fac94f955db838b94e7b6644ac9911959a4d8986ed0eab52",
+    "tools/poc-docs/check_walkthroughs.py": "5a1c127e657c6d44176e6aa6d36cca5f7ad4ded58fe106022eeab16624bb5b85"
+  },
+  "artifacts": [
+    {
+      "path": "docs/user/walkthroughs/scheduling-ac-01-shared-checkpoint.md",
+      "sha256": "fded84455a78484b5ac5123b2459e65b05dcb05b6516803d5031f6ab9075de05"
+    },
+    {
+      "path": "docs/user/walkthroughs/scheduling-ac-02-protected-recovery.md",
+      "sha256": "7f9f0884a408fe9d6126717aed9023c973640f1bf59d98620f2c71402b35a646"
+    },
+    {
+      "path": "docs/user/walkthroughs/scheduling-ac-03-naive-control.md",
+      "sha256": "07749eeee799d349c08d4780b93bb98ab75a0e3101dc30e2dfb19314ee6a5eff"
+    },
+    {
+      "path": "docs/user/walkthroughs/scheduling-ac-04-four-slot-report.md",
+      "sha256": "6f06d536bebd2fc7bc77850255a4770eb9ba3b2fa0b57d1cf9de3e3166d4fffa"
+    },
+    {
+      "path": "docs/user/walkthroughs/scheduling-ac-06-offline-review.md",
+      "sha256": "fa96fbd5688e1f05a17f8cdd98a7a37c98a35d737843e71ef060d03281876c96"
+    },
+    {
+      "path": "docs/user/walkthroughs/scheduling-ac-07-incomplete-trial.md",
+      "sha256": "f714fe4d0065a1d8a6056d2b31c5aa84a395b52a99e7f955429dafba556016c1"
+    },
+    {
+      "path": "docs/user/walkthroughs/scheduling-ac-07-observed-contradiction.md",
+      "sha256": "369f153d3b9248229c654b6de8bcecec03a2b2edee085a01e60a1cb47f7ddf30"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-01.png",
+      "sha256": "a2565cd9aa5595d8e0670f598d1d5536857e2468f71feb052daeeac2e6bccb29"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-02.png",
+      "sha256": "ae1a2dc702af2b79d270af00bfb793d946bb70a6d0bfdd30f4125bc3afb77c02"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-03.png",
+      "sha256": "630503624766cd63665af9a8d866177aa17e8c0dd2c527e82d52359e0034b395"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-04-annotation.svg",
+      "sha256": "a1caf5289e2616c747cc16d2b0364e46017e6acf93ea9897e15f2988525b3e52"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-04.png",
+      "sha256": "6d9e3c53612a8c7afc122ae104724adda65365f493908b0ac49fbbb795638b6a"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-06-annotation.svg",
+      "sha256": "a1caf5289e2616c747cc16d2b0364e46017e6acf93ea9897e15f2988525b3e52"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-06.png",
+      "sha256": "9113780d6a438f575b5ecbedf9abc6930be3133d37cc1f4d5df8f75922c6e303"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-07-contradiction.png",
+      "sha256": "556f7b8b2ff9bc4bc3cbb03f4b9ba40a11a40327ecf36196daeae7d0b722ce12"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-07-incomplete.png",
+      "sha256": "9160cbcd6965e8673ceb5241f3cc1e13848f551db8be4b7333236a66c1fbdcc9"
+    },
+    {
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-reset-annotation.svg",
+      "sha256": "8daf8e6c815312dd07794c44b196cbbac52a0f6429e1556f9d2501765c11e74a"
+    },
+    {
+      "path": "docs/user/walkthroughs/catalog.json",
+      "sha256": "565d31922be4be34579462e1bbd716ffffb92ab8417157a5479d26481aebe5ee"
+    },
+    {
+      "path": "docs/user/walkthroughs/controls.md",
+      "sha256": "9da5f681e9f559de53f6cbffa5c3d8e858e1ae397126558df9b55998d9fa247e"
+    },
+    {
+      "path": "assets/ui/walkthroughs/manifest.json",
+      "sha256": "68e2f68772fae68e73e04b9887cfaf62370932fdf7594af5bf42da163fff77cd"
+    },
+    {
+      "path": "docs/internal/as-built/architecture.md",
+      "sha256": "0904baa8798eeb9b314c8342e05ddc513e7c2fcd2a07be56ae999f40ba7e6255"
+    },
+    {
+      "path": "docs/internal/as-built/code-walkthrough.md",
+      "sha256": "2ab6815f83f678989fe66d021731b44255d517f906869899eee14f0d3f6e0ada"
+    }
+  ]
+}

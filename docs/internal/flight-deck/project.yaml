@@ -3,13 +3,13 @@
   "project": {
     "id": "nxus-retry-lab",
     "title": "nxus-retry-lab",
-    "objective": "Compare RabbitMQ and JetStream at the same inventory crash boundary using independent PostgreSQL proof and offline replay."
+    "objective": "Compare RabbitMQ and JetStream scheduling recovery at the same crash point with independent booking proof."
   },
   "sources": {
-    "specification": "specs/002-compare-broker-recovery/spec.md",
-    "tasks": "specs/002-compare-broker-recovery/tasks.md"
+    "specification": "specs/003-compare-scheduling-recovery/spec.md",
+    "tasks": "specs/003-compare-scheduling-recovery/tasks.md"
   },
-  "scope_version": "002-compare-broker-recovery",
+  "scope_version": "003-compare-scheduling-recovery",
   "elements": [
     {
       "id": "functional",
@@ -19,34 +19,31 @@
         "FR-002",
         "FR-003",
         "FR-004",
-        "FR-005",
-        "FR-006",
-        "FR-007"
+        "FR-008"
       ]
     },
     {
       "id": "ux",
       "title": "User experience",
       "requirement_ids": [
-        "FR-001",
-        "FR-006",
-        "FR-008",
-        "FR-009"
+        "FR-003",
+        "FR-005",
+        "FR-006"
       ]
     },
     {
       "id": "safety",
       "title": "Safety and ownership",
       "requirement_ids": [
-        "FR-003",
-        "FR-007",
-        "FR-009"
+        "FR-005",
+        "FR-007"
       ]
     },
     {
       "id": "verification",
       "title": "Verification",
       "requirement_ids": [
+        "FR-001",
         "FR-002",
         "FR-003",
         "FR-004",
@@ -60,284 +57,211 @@
       "id": "training",
       "title": "Documentation and training",
       "requirement_ids": [
-        "FR-006",
-        "FR-008"
+        "FR-003",
+        "FR-005",
+        "FR-006"
       ]
     },
     {
       "id": "readiness",
       "title": "Repository readiness",
       "requirement_ids": [
-        "FR-001",
-        "FR-008",
-        "FR-009"
+        "FR-006",
+        "FR-007",
+        "FR-008"
       ]
     }
   ],
   "requirements": [
     {
       "id": "FR-001",
-      "title": "Matched local comparison",
+      "title": "Matched four isolated trials",
       "task_ids": [
+        "T004",
         "T007",
-        "T008",
-        "T009",
         "T012",
-        "T016",
+        "T013",
         "T017",
-        "T018",
-        "T020",
-        "T022",
-        "T023",
-        "T024",
-        "T030"
+        "T019",
+        "T021",
+        "T029"
       ],
       "capability_ids": [
         "owned-local-profile",
-        "shared-inventory-trial",
+        "scheduling-boundary",
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json"
       ]
     },
     {
       "id": "FR-002",
-      "title": "Witness the crash boundary",
+      "title": "Witness commit before acknowledgment",
       "task_ids": [
+        "T010",
         "T012",
         "T013",
-        "T016",
-        "T017",
-        "T020",
-        "T022",
-        "T024",
-        "T026",
+        "T015",
+        "T021",
+        "T023",
         "T029",
-        "T030"
+        "T031"
       ],
       "capability_ids": [
-        "shared-inventory-trial",
+        "scheduling-boundary",
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json"
       ]
     },
     {
       "id": "FR-003",
-      "title": "Establish genuine redelivery",
+      "title": "Attribute native broker retry",
       "task_ids": [
-        "T011",
-        "T012",
+        "T010",
         "T013",
-        "T014",
         "T015",
-        "T016",
         "T017",
-        "T019",
-        "T020",
+        "T018",
         "T021",
-        "T024",
-        "T025",
-        "T029",
-        "T030"
+        "T031"
       ],
       "capability_ids": [
-        "shared-inventory-trial",
-        "four-slot-comparison"
+        "scheduling-boundary",
+        "four-slot-comparison",
+        "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json",
+        "evidence/scheduling-broker-comparison/flight-deck-walkthrough.json"
       ]
     },
     {
       "id": "FR-004",
-      "title": "Preserve the protected business result",
+      "title": "Verify the preserved booking",
       "task_ids": [
-        "T006",
-        "T008",
-        "T012",
+        "T011",
+        "T014",
+        "T015",
         "T016",
-        "T017",
-        "T019",
+        "T018",
         "T021",
-        "T024",
-        "T025",
-        "T030",
-        "T047",
-        "T051"
+        "T029"
       ],
       "capability_ids": [
-        "shared-inventory-trial",
+        "scheduling-boundary",
         "four-slot-comparison"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json"
       ]
     },
     {
       "id": "FR-005",
-      "title": "Demonstrate the duplicate effect",
+      "title": "Classify proof gaps and contradictions",
       "task_ids": [
-        "T019",
-        "T020",
-        "T021",
-        "T022",
-        "T024",
-        "T025",
-        "T030"
-      ],
-      "capability_ids": [
-        "four-slot-comparison"
-      ],
-      "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
-      ]
-    },
-    {
-      "id": "FR-006",
-      "title": "Distinguish delivery from business effects",
-      "task_ids": [
-        "T014",
-        "T015",
-        "T016",
-        "T019",
-        "T021",
-        "T023",
-        "T024",
-        "T025",
-        "T028",
-        "T029",
-        "T030",
-        "T039",
-        "T040"
-      ],
-      "capability_ids": [
-        "shared-inventory-trial",
-        "four-slot-comparison",
-        "offline-evidence",
-        "review-and-training"
-      ],
-      "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json",
-        "evidence/broker-comparison/follow-up/flight-deck-as-built.json"
-      ]
-    },
-    {
-      "id": "FR-007",
-      "title": "Classify evidence",
-      "task_ids": [
-        "T005",
-        "T010",
-        "T019",
-        "T021",
-        "T022",
-        "T023",
-        "T024",
-        "T025",
-        "T026",
-        "T028",
-        "T029",
-        "T030",
-        "T047",
-        "T051"
-      ],
-      "capability_ids": [
-        "four-slot-comparison",
-        "offline-evidence"
-      ],
-      "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json"
-      ]
-    },
-    {
-      "id": "FR-008",
-      "title": "Reproduce and review offline",
-      "task_ids": [
-        "T001",
-        "T002",
-        "T005",
-        "T010",
-        "T025",
-        "T026",
-        "T027",
-        "T028",
-        "T029",
-        "T030",
-        "T031",
-        "T032",
-        "T033",
-        "T034",
-        "T035",
-        "T036",
-        "T037",
-        "T038",
-        "T039",
-        "T040",
-        "T041",
-        "T048",
-        "T049",
-        "T050",
-        "T052"
-      ],
-      "capability_ids": [
-        "offline-evidence",
-        "review-and-training"
-      ],
-      "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json",
-        "evidence/broker-comparison/follow-up/flight-deck-as-built.json"
-      ]
-    },
-    {
-      "id": "FR-009",
-      "title": "Keep the experiment local and bounded",
-      "task_ids": [
-        "T003",
-        "T004",
-        "T007",
-        "T009",
-        "T013",
         "T016",
         "T018",
         "T022",
         "T023",
+        "T025",
         "T026",
-        "T029",
-        "T030",
-        "T031",
-        "T037",
-        "T038",
-        "T039",
-        "T040",
-        "T049"
+        "T027",
+        "T032"
       ],
       "capability_ids": [
-        "owned-local-profile",
-        "shared-inventory-trial",
+        "four-slot-comparison",
         "offline-evidence",
         "review-and-training"
       ],
       "evidence_refs": [
-        "evidence/broker-comparison/phase-9/flight-deck-runtime.json",
-        "evidence/broker-comparison/follow-up/flight-deck-as-built.json"
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json",
+        "evidence/scheduling-broker-comparison/flight-deck-walkthrough.json"
+      ]
+    },
+    {
+      "id": "FR-006",
+      "title": "Retain reproducible offline evidence",
+      "task_ids": [
+        "T006",
+        "T009",
+        "T022",
+        "T023",
+        "T024",
+        "T025",
+        "T027",
+        "T029",
+        "T032",
+        "T035"
+      ],
+      "capability_ids": [
+        "offline-evidence",
+        "review-and-training"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json",
+        "evidence/scheduling-broker-comparison/flight-deck-walkthrough.json"
+      ]
+    },
+    {
+      "id": "FR-007",
+      "title": "Keep the lab local and scoped",
+      "task_ids": [
+        "T003",
+        "T017",
+        "T019",
+        "T023",
+        "T026",
+        "T027",
+        "T029",
+        "T036"
+      ],
+      "capability_ids": [
+        "owned-local-profile",
+        "offline-evidence",
+        "review-and-training"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json",
+        "evidence/scheduling-broker-comparison/flight-deck-walkthrough.json"
+      ]
+    },
+    {
+      "id": "FR-008",
+      "title": "Preserve baseline behavior and review",
+      "task_ids": [
+        "T002",
+        "T021",
+        "T024",
+        "T027",
+        "T028",
+        "T038"
+      ],
+      "capability_ids": [
+        "offline-evidence",
+        "review-and-training"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/flight-deck-runtime.json",
+        "evidence/scheduling-broker-comparison/flight-deck-walkthrough.json"
       ]
     }
   ],
   "capabilities": [
     {
       "id": "owned-local-profile",
-      "title": "Owned comparison profile and scoped reset",
+      "title": "Owned comparison scope and reset",
       "depends_on": [],
       "requirement_ids": [
         "FR-001",
-        "FR-009"
+        "FR-007"
       ]
     },
     {
-      "id": "shared-inventory-trial",
-      "title": "Shared inventory crash and redelivery proof",
+      "id": "scheduling-boundary",
+      "title": "Shared A07 scheduling crash boundary",
       "depends_on": [
         "owned-local-profile"
       ],
@@ -345,74 +269,71 @@
         "FR-001",
         "FR-002",
         "FR-003",
-        "FR-004",
-        "FR-006",
-        "FR-009"
+        "FR-004"
       ]
     },
     {
       "id": "four-slot-comparison",
-      "title": "Protected and naïve outcomes on both brokers",
+      "title": "Matched scheduling modes on both brokers",
       "depends_on": [
-        "shared-inventory-trial"
+        "scheduling-boundary"
       ],
       "requirement_ids": [
         "FR-001",
         "FR-002",
         "FR-003",
         "FR-004",
-        "FR-005",
-        "FR-006",
-        "FR-007"
+        "FR-005"
       ]
     },
     {
       "id": "offline-evidence",
-      "title": "Source-bound evidence and offline replay",
+      "title": "Source-bound scheduling replay",
       "depends_on": [
         "four-slot-comparison"
       ],
       "requirement_ids": [
+        "FR-005",
         "FR-006",
         "FR-007",
-        "FR-008",
-        "FR-009"
+        "FR-008"
       ]
     },
     {
       "id": "review-and-training",
-      "title": "Reproduction and source-linked walkthroughs",
+      "title": "Scheduling walkthroughs and preserved controls",
       "depends_on": [
         "offline-evidence"
       ],
       "requirement_ids": [
+        "FR-003",
+        "FR-005",
         "FR-006",
-        "FR-008",
-        "FR-009"
+        "FR-007",
+        "FR-008"
       ]
     }
   ],
   "gaps": [
     {
       "id": "persona-acceptance",
-      "title": "Named Persona and Support/Admin acceptance remain pending",
+      "title": "Named Persona and Support/Admin human acceptance pending",
       "state": "DEFERRED",
       "requirement_ids": [
-        "FR-008",
-        "FR-009"
+        "FR-006",
+        "FR-008"
       ],
-      "reference": "specs/002-compare-broker-recovery/spec.md"
+      "reference": "docs/internal/persona-story-test-index.md"
     },
     {
       "id": "other-hosts",
-      "title": "Other host and architecture combinations are unqualified",
+      "title": "Additional host and image platforms await qualification",
       "state": "DEFERRED",
       "requirement_ids": [
         "FR-001",
-        "FR-008",
-        "FR-009"
+        "FR-007"
       ],
-      "reference": "specs/002-compare-broker-recovery/plan.md"
+      "reference": "specs/003-compare-scheduling-recovery/plan.md"
     }
   ]
 }
