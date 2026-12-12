@@ -646,7 +646,9 @@ def render_broker_report(index: dict, summary: dict, *, include_application_resu
                 lines.append(f"- Application result at observation {application['seq']} ({detail}).")
             acknowledgment = proof["acknowledgment"]
             if acknowledgment:
-                line = f"- Replacement acknowledgment attempt at observation {acknowledgment['attempt_seq']}."
+                attempt_seq = acknowledgment["attempt_seq"]
+                line = (f"- Replacement acknowledgment attempt at observation {attempt_seq}."
+                        if attempt_seq is not None else "- Replacement acknowledgment attempt missing.")
                 if acknowledgment["receipt_seq"] is not None:
                     line += (f" Broker receipt {acknowledgment['receipt']} at observation "
                              f"{acknowledgment['receipt_seq']}.")

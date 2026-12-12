@@ -1270,3 +1270,64 @@ def test_scheduling_replay_rejects_changed_summaries_and_artifacts(tmp_path, cap
     code, replay = _replay_cli(root, capsys)
     assert code == 2 and replay["status"] == "incomplete"
     assert replay["slots"]["jetstream"]["protected"]["status"] == "verified"
+
+
+@pytest.mark.parametrize(("broker", "omitted", "gap"), [
+    ("rabbitmq", "ack_attempted", "replacement acknowledgment attempt"),
+    ("jetstream", "ack_attempted", "replacement acknowledgment attempt"),
+    ("jetstream", "delivery_result", "replacement application result"),
+    ("jetstream", "commit_observed", "replacement outer commit"),
+    ("rabbitmq", "checkpoint_observed", "postcommit checkpoint"),
+    ("rabbitmq", "checkpoint_readback", "checkpoint readback"),
+    ("rabbitmq", None, None),
+])
+def test_scheduling_recovery_readback_outlives_missing_trial_observations(tmp_path, capsys, broker, omitted, gap):
+    report = _scheduling_report(broker)
+    recovered = next(
+        row["details"]["state"] for row in _events(report, "readback_observed")
+        if row["details"]["phase"] == "after_recovery"
+    )
+    recovered["allocations"][0]["resource_id"] = "different-synthetic-equipment"
+
+    def keep(row):
+        event, details = row["event_type"], row["details"]
+        if omitted == "checkpoint_observed":
+            return event != omitted
+        if omitted == "checkpoint_readback":
+            return event != "readback_observed" or details["phase"] != "at_checkpoint"
+        return event != omitted or details.get("worker_id") != "replacement"
+
+    expected = RunStatus.INCOMPLETE if omitted else RunStatus.FAILED
+    reason = f"Missing {gap}." if gap else "Observed a different equipment allocation."
+    report = _with_observations(replace(report, status=expected, reason=reason),
+                                [row for row in report.observations if keep(row)])
+    report.observations[-1]["details"].update(status=expected.value, reason=reason)
+
+    live = verification.verify_broker_trial(_manifest(report), report.observations[:-1], live=True)
+    assert live["status"] == expected.value
+    if gap:
+        assert any(gap in issue for issue in live["gaps"])
+    assert len(live["proof"]["deliveries"]) == 2
+    assert live["proof"]["readbacks"]["after_recovery"]["allocations"] == recovered["allocations"]
+    assert any("allocation" in issue for issue in live["contradictions"])
+    assert live["committed_effect"] == ("unknown" if gap else "observed")
+    if omitted == "ack_attempted":
+        ack = live["proof"]["acknowledgment"]
+        if broker == "jetstream":
+            assert ack["attempt_seq"] is None and ack["receipt"] == "confirmed"
+        else:
+            assert ack is None
+
+    reports = [
+        report if slot == (broker, ProtectionMode.PROTECTED) else _scheduling_report(*slot) for slot in _SLOTS
+    ]
+    index = _write_scheduling(tmp_path, reports)
+    assert index["status"] == expected.value
+    exit_code, replay = _replay_cli(tmp_path, capsys)
+    assert exit_code == (2 if gap else 1)
+    assert replay["status"] == expected.value
+    assert replay["slots"][broker]["protected"]["proof"] == live["proof"]
+    assert replay["slots"][broker]["protected"]["contradictions"] == live["contradictions"]
+    if gap:
+        assert any(gap in issue for issue in replay["slots"][broker]["protected"]["gaps"])
+        assert replay["committed_effect"] == "unknown"
