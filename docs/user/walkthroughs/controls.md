@@ -47,3 +47,25 @@ Target 1 marks the reset command. The recorded result identifies the removed tes
 
 ![Recorded opt-in start, exact reset and successful replay of the preserved export](../../../assets/ui/walkthroughs/broker-comparison/ac-08.png)
 ![Separate target marking the exact-name reset command](../../../assets/ui/walkthroughs/broker-comparison/ac-08-annotation.svg)
+
+## Scheduling comparison controls
+
+### Setup and selection
+
+Control 1 highlights the scheduling selector in the owned three-service profile.
+
+![Recorded startup and verified four-slot scheduling result](../../../assets/ui/walkthroughs/scheduling/scheduling-ac-04.png)
+![Separate control 1 annotation marking the scheduling comparison command](../../../assets/ui/walkthroughs/scheduling/scheduling-ac-04-annotation.svg)
+
+### Inspect the retained report
+
+Control 1 marks the report command. The recorded view replays the comparison after scoped reset and labels the verdict as verified.
+
+![Recorded reset and service-free report with a verified result](../../../assets/ui/walkthroughs/scheduling/scheduling-ac-06.png)
+![Separate control 1 annotation marking the retained report command](../../../assets/ui/walkthroughs/scheduling/scheduling-ac-06-annotation.svg)
+
+### Reset and recover
+
+Control 1 marks the two matching project-name arguments required before removal. Keep the complete or incomplete export outside the project.
+
+![Separate control 1 annotation marking exact-name reset in the original above](../../../assets/ui/walkthroughs/scheduling/scheduling-reset-annotation.svg)

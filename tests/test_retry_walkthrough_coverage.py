@@ -31,7 +31,7 @@ class RetryWalkthroughCoverage(unittest.TestCase):
 
     def test_role_and_control_groups_cover_run_inspection_and_recovery(self):
         controls = {control["id"]: control for control in self.catalog["controls"]
-                    if not control["id"].startswith("broker-")}
+                    if not control["id"].startswith(("broker-", "scheduling-"))}
         self.assertEqual(
             {key: (row["role"], row["group"]) for key, row in controls.items()},
             {
@@ -51,7 +51,7 @@ class RetryWalkthroughCoverage(unittest.TestCase):
     def test_all_eight_comparison_cases_have_native_sources_and_distinct_evidence_steps(self):
         expected = [f"AC-{number:02}" for number in range(1, 9)]
         cases = json.loads((ROOT / "tests/fixtures/supplied_scenarios.json").read_text())["scenario_ids"]
-        self.assertEqual(cases[10:], expected)
+        self.assertEqual(cases[10:18], expected)
         controls = {
             "broker-launch": ("operator", "launch-and-compare", "ac-04"),
             "broker-inspection": ("reviewer", "inspect-observations", "ac-05"),
@@ -78,3 +78,26 @@ class RetryWalkthroughCoverage(unittest.TestCase):
                 self.assertTrue(flow["steps"][2]["interactive"])
                 self.assertEqual(flow["steps"][2]["visual_ids"], [case.lower()])
                 self.assertEqual(flow["steps"][2]["control_ids"], ["broker-inspection", "broker-reset"])
+
+
+    def test_scheduling_has_distinct_proof_walkthroughs_and_preserved_baselines(self):
+        expected = {f"scheduling-ac-{number:02d}" for number in (1, 2, 3, 4, 6)}
+        expected.update(("scheduling-ac-07-incomplete", "scheduling-ac-07-contradiction"))
+        flows = {flow["id"]: flow for flow in self.catalog["flows"]}
+        scheduling = {key for key in flows if key.startswith("scheduling-")}
+        self.assertEqual(scheduling, expected)
+        self.assertEqual(len({flows[key]["document"] for key in expected}), len(expected))
+        for key in expected:
+            with self.subTest(case=key):
+                flow = flows[key]
+                self.assertIn("specs/003-compare-scheduling-recovery/spec.md", flow["source_ids"])
+                self.assertTrue(flow["steps"][2]["interactive"])
+                self.assertEqual(flow["steps"][2]["visual_ids"], [key])
+                self.assertTrue(all((ROOT / path).is_file() for path in flow["evidence_refs"]))
+        self.assertEqual(flows["scheduling-ac-07-incomplete"]["mode"], "offline")
+        self.assertEqual(flows["scheduling-ac-07-contradiction"]["mode"], "recorded-simulation")
+        for key in ("a08", "a09"):
+            self.assertIn("scheduling-AC-05", flows[key]["source_ids"])
+        self.assertIn("scheduling-AC-08", flows["ac-05"]["source_ids"])
+        groups = {row["group"] for row in self.catalog["controls"] if row["id"].startswith("scheduling-")}
+        self.assertEqual(groups, {"launch-and-compare", "inspect-observations", "reset-and-recover"})

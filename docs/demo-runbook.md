@@ -194,3 +194,16 @@ The reader recomputes the verdict using the index, contained manifests and trace
 In a disposable copy, replace `event-1` and `intent-1` in the [inventory fixture](../scenarios/inventory.json) with `event-exercise-1` and `intent-exercise-1`. Keep starting stock and quantity fixed. Use a new project and export parent, then rerun the four-slot comparison. Look for the changed fixture digest and the exact new event and operation IDs preserved through both deliveries in each trial. Check that the two naïve outcomes still end at stock 8 with two reservations and the two protected outcomes at stock 9 with one. Reset only that exercise project. Label the modified checkout and its export as diagnostic exercise material.
 
 For a compact presentation flow with recorded playback, use the [broker comparison demo script](internal/video-notes.md#broker-comparison-demo-script).
+
+## Compare scheduling on RabbitMQ and JetStream
+
+Use the same owned local comparison profile and clean checkout for all four scheduling trials. Follow the guarded scheduling quickstart for setup, external output, exact-name reset, and offline replay in both locked dependency profiles. Use the project and export values created in the quickstart's guarded block. The omitted selector and explicit ``--scenario inventory`` keep the established inventory workflow. [Scheduling quickstart](../specs/003-compare-scheduling-recovery/quickstart.md)
+
+```sh
+.venv/bin/retry-lab compare-brokers --project "$LAB_PROJECT" --scenario scheduling --output "$LAB_EXPORT/scheduling"
+.venv/bin/retry-lab report --input evidence/scheduling-broker-comparison/complete
+```
+
+After reset, the retained comparison replays with exit 0. Both modes kept one original appointment and the same four allocations in each run. Protected mode returned its original appointment ID. Naïve mode reported ``resource_conflict``. The separate real JetStream checkpoint-omission bundle replays with exit 2 and an unknown final effect. [Complete report](../evidence/scheduling-broker-comparison/complete/report.md) · [Incomplete report](../evidence/scheduling-broker-comparison/incomplete/report.md)
+
+The 2026-12-12 host sample flushed useful progress in 30.8 ms at startup, 27.7 ms for comparison, and 38.1 ms for scoped reset. Readiness, recovery and teardown times are recorded separately. [Qualification](../evidence/scheduling-broker-comparison/qualification.json)

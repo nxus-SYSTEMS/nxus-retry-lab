@@ -329,7 +329,8 @@
         "US3",
         "A08",
         "FR-007",
-        "FR-009"
+        "FR-009",
+        "scheduling-AC-05"
       ],
       "document": "docs/user/walkthroughs/a08-resource-contention.md",
       "status": "implemented",
@@ -375,7 +376,8 @@
         "A09",
         "FR-002",
         "FR-003",
-        "FR-007"
+        "FR-007",
+        "scheduling-AC-05"
       ],
       "document": "docs/user/walkthroughs/a09-changed-slot.md",
       "status": "implemented",
@@ -662,7 +664,8 @@
         "FR-006",
         "FR-007",
         "FR-008",
-        "specs/002-compare-broker-recovery/spec.md"
+        "specs/002-compare-broker-recovery/spec.md",
+        "scheduling-AC-08"
       ],
       "document": "docs/user/walkthroughs/ac-05-offline-review.md",
       "status": "implemented",
@@ -846,6 +849,340 @@
         "evidence/broker-comparison/complete/comparison.json",
         "evidence/broker-comparison/qualification.json"
       ]
+    },
+    {
+      "id": "scheduling-ac-01",
+      "source_ids": [
+        "scheduling-AC-01",
+        "US1",
+        "FR-001",
+        "FR-002",
+        "FR-004",
+        "specs/003-compare-scheduling-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/scheduling-ac-01-shared-checkpoint.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "scheduling-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "scheduling-ac-01"
+          ],
+          "control_ids": [
+            "scheduling-inspection",
+            "scheduling-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/complete/comparison.json",
+        "evidence/scheduling-broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "scheduling-ac-02",
+      "source_ids": [
+        "scheduling-AC-02",
+        "US1",
+        "FR-003",
+        "FR-004",
+        "specs/003-compare-scheduling-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/scheduling-ac-02-protected-recovery.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "scheduling-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "scheduling-ac-02"
+          ],
+          "control_ids": [
+            "scheduling-inspection",
+            "scheduling-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/complete/comparison.json",
+        "evidence/scheduling-broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "scheduling-ac-03",
+      "source_ids": [
+        "scheduling-AC-03",
+        "US2",
+        "FR-001",
+        "FR-004",
+        "specs/003-compare-scheduling-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/scheduling-ac-03-naive-control.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "scheduling-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "scheduling-ac-03"
+          ],
+          "control_ids": [
+            "scheduling-inspection",
+            "scheduling-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/complete/comparison.json",
+        "evidence/scheduling-broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "scheduling-ac-04",
+      "source_ids": [
+        "scheduling-AC-04",
+        "US2",
+        "FR-003",
+        "FR-005",
+        "specs/003-compare-scheduling-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/scheduling-ac-04-four-slot-report.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "scheduling-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "scheduling-ac-04"
+          ],
+          "control_ids": [
+            "scheduling-inspection",
+            "scheduling-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/complete/comparison.json",
+        "evidence/scheduling-broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "scheduling-ac-06",
+      "source_ids": [
+        "scheduling-AC-06",
+        "US3",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "specs/003-compare-scheduling-recovery/spec.md"
+      ],
+      "document": "docs/user/walkthroughs/scheduling-ac-06-offline-review.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "scheduling-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "scheduling-ac-06"
+          ],
+          "control_ids": [
+            "scheduling-inspection",
+            "scheduling-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/complete/comparison.json",
+        "evidence/scheduling-broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "scheduling-ac-07-incomplete",
+      "source_ids": [
+        "scheduling-AC-07",
+        "US3",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "specs/003-compare-scheduling-recovery/spec.md",
+        "scheduling-AC-07-incomplete"
+      ],
+      "document": "docs/user/walkthroughs/scheduling-ac-07-incomplete-trial.md",
+      "status": "implemented",
+      "mode": "offline",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "scheduling-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "scheduling-ac-07-incomplete"
+          ],
+          "control_ids": [
+            "scheduling-inspection",
+            "scheduling-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/incomplete/comparison.json",
+        "evidence/scheduling-broker-comparison/qualification.json"
+      ]
+    },
+    {
+      "id": "scheduling-ac-07-contradiction",
+      "source_ids": [
+        "scheduling-AC-07",
+        "US3",
+        "FR-005",
+        "FR-006",
+        "specs/003-compare-scheduling-recovery/spec.md",
+        "scheduling-AC-07-contradiction"
+      ],
+      "document": "docs/user/walkthroughs/scheduling-ac-07-observed-contradiction.md",
+      "status": "implemented",
+      "mode": "recorded-simulation",
+      "steps": [
+        {
+          "number": 0,
+          "anchor": "arrange-the-workspace",
+          "interactive": false
+        },
+        {
+          "number": 1,
+          "anchor": "launch-the-lab",
+          "interactive": false,
+          "control_ids": [
+            "scheduling-launch"
+          ]
+        },
+        {
+          "number": 2,
+          "anchor": "run-the-case",
+          "interactive": true,
+          "visual_ids": [
+            "scheduling-ac-07-contradiction"
+          ],
+          "control_ids": [
+            "scheduling-inspection",
+            "scheduling-reset"
+          ]
+        }
+      ],
+      "gap_refs": [
+        "docs/internal/persona-story-test-index.md"
+      ],
+      "evidence_refs": [
+        "evidence/scheduling-broker-comparison/synthetic-contradiction.json",
+        "evidence/scheduling-broker-comparison/qualification.json"
+      ]
     }
   ],
   "controls": [
@@ -913,6 +1250,39 @@
       "visual_ids": [
         "ac-08",
         "ac-08-annotation"
+      ]
+    },
+    {
+      "id": "scheduling-launch",
+      "label": "Select the scheduling comparison",
+      "role": "operator",
+      "group": "launch-and-compare",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "scheduling-ac-04",
+        "scheduling-ac-04-annotation"
+      ]
+    },
+    {
+      "id": "scheduling-inspection",
+      "label": "Replay and inspect the retained report",
+      "role": "reviewer",
+      "group": "inspect-observations",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "scheduling-ac-06",
+        "scheduling-ac-06-annotation"
+      ]
+    },
+    {
+      "id": "scheduling-reset",
+      "label": "Confirm and reset the owned scheduling project",
+      "role": "operator",
+      "group": "reset-and-recover",
+      "document": "docs/user/walkthroughs/controls.md",
+      "visual_ids": [
+        "scheduling-ac-06",
+        "scheduling-reset-annotation"
       ]
     }
   ]

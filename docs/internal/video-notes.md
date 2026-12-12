@@ -1,5 +1,18 @@
 # Video production notes
 
+## Scheduling comparison demo script
+
+Updated 2026-12-12 for clean execution revision ``4c593592dfba1f42a5be6eb7f2134744e88dcafe``. Use the terminal excerpts and the retained evidence to keep the walkthrough within five minutes. [Scheduling runbook](../demo-runbook.md#compare-scheduling-on-rabbitmq-and-jetstream) · [Qualification](../../evidence/scheduling-broker-comparison/qualification.json)
+
+| Time | Show |
+| --- | --- |
+| 0:00–0:40 | Introduce the synthetic A07 appointment, four resources, and the shared post-commit crash point. Show local startup and the scheduling selector. |
+| 0:40–2:10 | Use all four verified slots. Compare the RabbitMQ flag with JetStream delivery count. Show one protected replay ID and a naïve capacity conflict. |
+| 2:10–3:20 | Show the same appointment and four allocation rows at the parked checkpoint and after recovery. Reset the owned project and replay the complete bundle. |
+| 3:20–4:40 | Show the real partial capture and exit 2. Identify what was observed, which checkpoint was withheld, and why the final effect is unknown. Link the separately labeled synthetic exit 1 case. |
+
+For a short team exercise, copy the synthetic payload in memory and change the timestamp from ``2030-01-15T14:00:00Z`` to ``2030-01-15T09:00:00-05:00``. Compare ``Envelope.to_bytes()`` and ``Envelope.operation_semantics()``. The wire bytes differ while the canonical booking intent is the same. [Executable verifier case](../../tests/test_broker_comparison_evidence.py) · [Setup and review controls](../user/walkthroughs/controls.md#scheduling-comparison-controls)
+
 Reviewed 2026-12-10 against clean integrated source `15772f7664d7c6c2379a2f0809b01a95932b2aae`. The local 3:30 producer package contains a [script](../../media/script.md), [captions](../../media/captions.vtt), [shot list and specific capture cues](../../media/shot-list.md), [editable diagram and text equivalent](../../media/architecture.md), and [observed timeline](../../media/observed-timeline.md).
 
 - Open with inventory. The broker marked the original message redelivered in each leg. Independent readback ended with two naïve reservations and one protected reservation. The protected path returned the original ID. [Inventory replay](../../evidence/inventory/report.md)

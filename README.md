@@ -1,8 +1,10 @@
 # nxus-retry-lab
 
-A headless local lab for reproducing a worker crash after a PostgreSQL commit and before the worker acknowledges delivery. Compare RabbitMQ and NATS JetStream across naïve and protected inventory runs, then check the committed results through an independent database connection.
+A headless local lab for reproducing a worker crash after a PostgreSQL commit and before the worker acknowledges delivery. Compare RabbitMQ and NATS JetStream across naïve and protected inventory and scheduling runs, then check the committed results through an independent database connection.
 
 ## Start and review
+
+- [Scheduling comparison setup](docs/demo-runbook.md#compare-scheduling-on-rabbitmq-and-jetstream), [four-trial report](evidence/scheduling-broker-comparison/complete/report.md), and [real incomplete trial](evidence/scheduling-broker-comparison/incomplete/report.md).
 
 - [Local setup, run, reset, and offline review](docs/demo-runbook.md)
 - [Inventory broker comparison setup](docs/demo-runbook.md#compare-rabbitmq-and-jetstream) and [recorded four-run result](evidence/broker-comparison/complete/report.md)

@@ -1,0 +1,101 @@
+{
+  "broker": "jetstream",
+  "comparison_id": "d8f691ee84cb453aa4a4d23b31ce8def",
+  "destination": {
+    "consumer": "retry-lab-worker",
+    "stream": "retry-lab-d4a7441a75ee4193a9de11ed8be5be72",
+    "subject": "retry-lab-d4a7441a75ee4193a9de11ed8be5be72"
+  },
+  "mode": "protected",
+  "readback_refs": [
+    2
+  ],
+  "reason": "Timed out awaiting checkpoint_observed. Inspect the retained evidence before retrying.",
+  "run_id": "d4a7441a75ee4193a9de11ed8be5be72",
+  "scenario": "scheduling",
+  "schema_version": 2,
+  "started": {
+    "deadlines_seconds": {
+      "ack_wait": 30.0,
+      "checkpoint": 15.0,
+      "cleanup": 5.0,
+      "initialize": 5.0,
+      "publish": 10.0,
+      "redelivery": 45.0,
+      "replacement_handling": 15.0,
+      "run": 150.0,
+      "sql": 5.0,
+      "worker_exit": 5.0,
+      "worker_ready": 15.0
+    },
+    "dependencies": {
+      "architecture": "arm64",
+      "interpreter": "CPython",
+      "packages": {
+        "aio-pika": "10.2.3",
+        "aiormq": "7.2.6",
+        "nats-py": "2.17.0",
+        "psycopg": "3.3.10"
+      },
+      "platform": "Darwin",
+      "python": "3.11.13",
+      "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+    },
+    "destination": {
+      "consumer": "retry-lab-worker",
+      "stream": "retry-lab-d4a7441a75ee4193a9de11ed8be5be72",
+      "subject": "retry-lab-d4a7441a75ee4193a9de11ed8be5be72"
+    },
+    "fault": "postcommit-preack",
+    "fixture_sha256": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "images": {
+      "nats": {
+        "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+      },
+      "postgres": {
+        "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+      },
+      "rabbitmq": {
+        "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+      }
+    },
+    "invocation": {
+      "arguments": {
+        "output": "<fresh-output>",
+        "project": "retry-brokers-1f5378f70365",
+        "scenario": "scheduling"
+      },
+      "command": "retry-lab compare-brokers"
+    },
+    "namespace": "d4a7441a75ee4193a9de11ed8be5be72",
+    "request": {
+      "event_id": "booking-event",
+      "operation_id": "booking-intent",
+      "operation_type": "book_appointment",
+      "payload": {
+        "equipment_id": "equipment-1",
+        "location_id": "location-1",
+        "patient_id": "patient-1",
+        "provider_id": "provider-1",
+        "room_id": "room-1",
+        "slot_start_utc": "2030-01-15T14:00:00Z"
+      }
+    },
+    "seed": {},
+    "source": {
+      "revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree": "clean"
+    }
+  },
+  "status": "incomplete",
+  "trace": {
+    "path": "trials/jetstream/protected.jsonl",
+    "sha256": "43a0f694fa9034741124946734b8ad050dbd94505366c0c286e538c9756ae724"
+  }
+}

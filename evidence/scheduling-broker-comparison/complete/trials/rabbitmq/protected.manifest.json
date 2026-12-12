@@ -1,0 +1,97 @@
+{
+  "broker": "rabbitmq",
+  "comparison_id": "de2f5cec3a3e4a53ab328539fb0e801b",
+  "destination": {
+    "queue": "retry-lab-941a223700a242f8b1f8afad7be9f602"
+  },
+  "mode": "protected",
+  "readback_refs": [
+    2,
+    10,
+    18
+  ],
+  "reason": null,
+  "run_id": "941a223700a242f8b1f8afad7be9f602",
+  "scenario": "scheduling",
+  "schema_version": 2,
+  "started": {
+    "deadlines_seconds": {
+      "checkpoint": 15.0,
+      "cleanup": 5.0,
+      "initialize": 5.0,
+      "publish": 10.0,
+      "redelivery": 45.0,
+      "replacement_handling": 15.0,
+      "run": 150.0,
+      "sql": 5.0,
+      "worker_exit": 5.0,
+      "worker_ready": 15.0
+    },
+    "dependencies": {
+      "architecture": "arm64",
+      "interpreter": "CPython",
+      "packages": {
+        "aio-pika": "10.2.3",
+        "aiormq": "7.2.6",
+        "psycopg": "3.3.10"
+      },
+      "platform": "Darwin",
+      "python": "3.11.13",
+      "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+    },
+    "destination": {
+      "queue": "retry-lab-941a223700a242f8b1f8afad7be9f602"
+    },
+    "fault": "postcommit-preack",
+    "fixture_sha256": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "images": {
+      "nats": {
+        "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+      },
+      "postgres": {
+        "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+      },
+      "rabbitmq": {
+        "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+      }
+    },
+    "invocation": {
+      "arguments": {
+        "output": "<fresh-output>",
+        "project": "retry-sched-e39e9d0f8014",
+        "scenario": "scheduling"
+      },
+      "command": "retry-lab compare-brokers"
+    },
+    "namespace": "941a223700a242f8b1f8afad7be9f602",
+    "request": {
+      "event_id": "booking-event",
+      "operation_id": "booking-intent",
+      "operation_type": "book_appointment",
+      "payload": {
+        "equipment_id": "equipment-1",
+        "location_id": "location-1",
+        "patient_id": "patient-1",
+        "provider_id": "provider-1",
+        "room_id": "room-1",
+        "slot_start_utc": "2030-01-15T14:00:00Z"
+      }
+    },
+    "seed": {},
+    "source": {
+      "revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree": "clean"
+    }
+  },
+  "status": "verified",
+  "trace": {
+    "path": "trials/rabbitmq/protected.jsonl",
+    "sha256": "db1b8d4200129af3eee3e2bccb25a092d824fadf3a2e2a430a4a28eabdfc51a5"
+  }
+}

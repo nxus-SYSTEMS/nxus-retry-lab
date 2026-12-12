@@ -1,5 +1,33 @@
 # As-built architecture
 
+## Cross-broker scheduling recovery
+
+Reviewed 2026-12-12 against clean runtime revision ``4c593592dfba1f42a5be6eb7f2134744e88dcafe``. The scheduling selector reuses the owned three-service profile, the shared comparison lock and supervisor, and one PostgreSQL booking store. [Clean qualification](../../../evidence/scheduling-broker-comparison/qualification.json) · [Supervisor](../../../src/retry_lab/runner.py)
+
+```mermaid
+sequenceDiagram
+    participant S as Supervisor
+    participant B as Selected message broker
+    participant W as Original worker
+    participant P as PostgreSQL
+    participant R as Replacement worker
+    S->>P: Independently read empty trial scope
+    S->>B: Publish the A07 envelope once
+    B->>W: Deliver original message
+    W->>P: Commit the appointment and allocations
+    W-->>S: Park after commit before acknowledgment
+    S->>P: Independently read the parked booking
+    S-->>W: Stop the parked worker and confirm exit
+    B->>R: Redeliver the matching envelope
+    R->>P: Apply capacity rules or return the saved result
+    R->>B: Attempt acknowledgment
+    S->>P: Independently read the recovered booking
+```
+
+Each run has a distinct PostgreSQL namespace and broker destination. RabbitMQ supplies its redelivery flag for the run queue. JetStream matches the accepted stream sequence and durable consumer and advances the delivery count. Both modes retain one appointment and the same four allocation rows. Protected replay returns the committed appointment ID and naïve replay returns ``resource_conflict``. [Booking transaction](../../../src/retry_lab/store.py) · [Four live slots](../../../evidence/scheduling-broker-comparison/complete/report.md)
+
+The v2 writer binds the exact published bytes to the delivery digests and uses canonical scheduling intent for comparisons. Independent PostgreSQL readbacks establish the committed effect. The offline reader validates the index, manifests, trace references and recorded report, then recomputes the verdict. The deliberate JetStream checkpoint omission retains the attributable prefix with an unknown final effect. Showing another comparison or operating system requires another qualification. [Evidence writer](../../../src/retry_lab/comparison_evidence.py) · [Offline verifier](../../../src/retry_lab/report.py) · [Real partial capture](../../../evidence/scheduling-broker-comparison/incomplete/report.md)
+
 Broker comparison reviewed on 2026-12-11 against clean execution revision `50c8c182b5079931e1516a3a2df5eb8a4fdc813f`. The follow-up records the cold NATS pull, four inventory trials, scoped reset and offline replay. [Follow-up qualification](../../../evidence/broker-comparison/follow-up/qualification.json) · [Original qualification](../../../evidence/broker-comparison/qualification.json)
 
 Reviewed on 2026-12-10 against clean execution revision `9425cabb99d1cda3738346fcef20d8e5d617b65f`. The A10 record binds the clean-checkout comparisons, scoped reset, and offline reports to that revision. [Clean-checkout evidence](../../../evidence/qualification/clean-checkout.json)

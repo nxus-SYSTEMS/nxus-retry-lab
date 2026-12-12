@@ -450,6 +450,257 @@
       "limitations": [
         "Historical source revision. Recorded terminal text excerpt with normalized command arguments."
       ]
+    },
+    {
+      "id": "scheduling-ac-01",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-01.png",
+      "sha256": "a2565cd9aa5595d8e0670f598d1d5536857e2468f71feb052daeeac2e6bccb29",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-01",
+      "action": "Inspect the publication, initial readback and parked checkpoint",
+      "result": "Each broker and mode uses the same crash boundary and the same fixture. Its run namespace is distinct.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-02",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-02.png",
+      "sha256": "ae1a2dc702af2b79d270af00bfb793d946bb70a6d0bfdd30f4125bc3afb77c02",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-02",
+      "action": "Match protected results to the witnessed booking rows",
+      "result": "Both replacements returned their own original appointment ID and left their four allocation records unchanged.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-03",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-03.png",
+      "sha256": "630503624766cd63665af9a8d866177aa17e8c0dd2c527e82d52359e0034b395",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-03",
+      "action": "Check capacity conflict and the retained row set",
+      "result": "Both naïve replacements returned @@resource_conflict@@. The replay added zero bookings and zero allocations.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-04",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-04.png",
+      "sha256": "6d9e3c53612a8c7afc122ae104724adda65365f493908b0ac49fbbb795638b6a",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-04",
+      "action": "Start the owned profile and select the scheduling scenario",
+      "result": "Four verified slots and a verified aggregate compare booking effects under the same post-commit crash.",
+      "role": "operator",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-04-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-04-annotation.svg",
+      "sha256": "a1caf5289e2616c747cc16d2b0364e46017e6acf93ea9897e15f2988525b3e52",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-04",
+      "action": "Start the owned profile and select the scheduling scenario",
+      "result": "Control 1 highlights the command in the original terminal excerpt.",
+      "role": "operator",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": "scheduling-ac-04",
+      "placements": [
+        {
+          "x": 20,
+          "y": 164,
+          "width": 1620,
+          "height": 38
+        }
+      ],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-06",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-06.png",
+      "sha256": "9113780d6a438f575b5ecbedf9abc6930be3133d37cc1f4d5df8f75922c6e303",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-06",
+      "action": "Replay the retained index with the base dependencies",
+      "result": "The same report reproduced the verdict after reset in both locked profiles. The complete and incomplete bundle hashes remained intact.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-06-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-06-annotation.svg",
+      "sha256": "a1caf5289e2616c747cc16d2b0364e46017e6acf93ea9897e15f2988525b3e52",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-06",
+      "action": "Replay the retained index with the base dependencies",
+      "result": "Control 1 highlights the command in the original terminal excerpt.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": "scheduling-ac-06",
+      "placements": [
+        {
+          "x": 20,
+          "y": 164,
+          "width": 1620,
+          "height": 38
+        }
+      ],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-07-incomplete",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-07-incomplete.png",
+      "sha256": "9160cbcd6965e8673ceb5241f3cc1e13848f551db8be4b7333236a66c1fbdcc9",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-07-incomplete",
+      "action": "Inspect the missing checkpoint in the retained JetStream trial",
+      "result": "Replay named the missing checkpoint and returned exit 2 with the final committed effect unknown.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
+    },
+    {
+      "id": "scheduling-ac-07-contradiction",
+      "kind": "screenshot",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-ac-07-contradiction.png",
+      "sha256": "556f7b8b2ff9bc4bc3cbb03f4b9ba40a11a40327ecf36196daeae7d0b722ce12",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-07-contradiction",
+      "action": "Run the labeled service-free verifier case",
+      "result": "The complete synthetic comparison returned exit 1. The real checkpoint-omission capture is covered by its own walkthrough.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": null,
+      "placements": [],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized. Service-free synthetic evidence."
+      ]
+    },
+    {
+      "id": "scheduling-reset-annotation",
+      "kind": "annotation",
+      "path": "assets/ui/walkthroughs/scheduling/scheduling-reset-annotation.svg",
+      "sha256": "8daf8e6c815312dd07794c44b196cbbac52a0f6429e1556f9d2501765c11e74a",
+      "source_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+      "working_tree_state": "clean",
+      "scenario": "scheduling-ac-06",
+      "action": "Confirm exact-name scoped reset",
+      "result": "Control 1 highlights the project and its matching reset confirmation.",
+      "role": "reviewer",
+      "viewport": {
+        "width": 1660,
+        "height": 400
+      },
+      "width": 1660,
+      "height": 400,
+      "source_visual_id": "scheduling-ac-06",
+      "placements": [
+        {
+          "x": 20,
+          "y": 96,
+          "width": 1620,
+          "height": 36
+        }
+      ],
+      "limitations": [
+        "Historical source revision. Local rendering of recorded output or proof excerpts. External export path normalized."
+      ]
     }
   ]
 }

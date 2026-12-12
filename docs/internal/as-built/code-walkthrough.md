@@ -1,5 +1,20 @@
 # Code walkthrough
 
+## Cross-broker scheduling command and proof
+
+Reviewed 2026-12-12 against clean runtime revision ``4c593592dfba1f42a5be6eb7f2134744e88dcafe``. [Runbook](../../demo-runbook.md#compare-scheduling-on-rabbitmq-and-jetstream) · [Clean qualification](../../../evidence/scheduling-broker-comparison/qualification.json)
+
+| Follow the implementation | What it verifies |
+| --- | --- |
+| [Command parser](../../../src/retry_lab/__main__.py) and [comparison orchestration](../../../src/retry_lab/runner.py) | ``compare-brokers --scenario scheduling`` selects the same A07 fixture for four broker/mode slots. ``run_broker_comparison`` validates output and project ownership, reads the allowlisted fixture at the recorded clean revision, and rechecks source through finalization. |
+| [Versioned envelope](../../../src/retry_lab/contracts.py) and [scheduling validation](../../../src/retry_lab/scenarios/scheduling.py) | ``Envelope.to_bytes`` retains the validated wire timestamp. ``operation_semantics`` normalizes the UTC slot for matching intent. |
+| [Shared supervisor](../../../src/retry_lab/runner.py), [RabbitMQ transport](../../../src/retry_lab/transports/rabbitmq.py), and [JetStream transport](../../../src/retry_lab/transports/jetstream.py) | ``_observe_run`` follows publisher acceptance, first delivery, outer commit, paused checkpoint, forced worker exit, and matching redelivery. It records the replacement acknowledgment attempt and any separate broker confirmation. |
+| [PostgreSQL store](../../../src/retry_lab/store.py) and [booking verifier](../../../src/retry_lab/report.py) | The same transaction enforces resource capacity. Independent reads verify the same appointment and resource allocation records. Protected mode returns the saved appointment ID. Naïve mode returns a capacity conflict. |
+| [v2 evidence writer](../../../src/retry_lab/comparison_evidence.py) and [reader](../../../src/retry_lab/report.py) | ``write_broker_comparison`` attributes slots and publishes hashed artifacts. ``read_comparison`` validates and recomputes from the retained files. Invalid or absent proof can leave one result unknown while sibling facts remain available. |
+| [Live scheduling checks](../../../tests/acceptance/test_scheduling_broker_comparison.py) | The retained comparison repeats all four trials. A separate, test-only protected JetStream trial deliberately withholds checkpoint observation and verifies offline exit 2 after exact-name reset. |
+
+[Complete report](../../../evidence/scheduling-broker-comparison/complete/report.md) · [Incomplete report](../../../evidence/scheduling-broker-comparison/incomplete/report.md) · [Synthetic contradiction](../../../evidence/scheduling-broker-comparison/synthetic-contradiction.json)
+
 Reviewed on 2026-12-11 against clean execution revision `50c8c182b5079931e1516a3a2df5eb8a4fdc813f`. The follow-up qualification records the cold setup, live tests, runtime and artifact hashes. [Follow-up qualification](../../../evidence/broker-comparison/follow-up/qualification.json) · [Original qualification](../../../evidence/broker-comparison/qualification.json) · [Architecture](architecture.md)
 
 ## Broker comparison

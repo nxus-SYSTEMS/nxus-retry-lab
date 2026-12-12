@@ -1,0 +1,250 @@
+{
+  "bundles": {
+    "complete": {
+      "offline_exit_code": 0,
+      "replayed_in_both_profiles": true,
+      "sha256": {
+        "comparison.json": "496fdbadec7afc82c39417d6f622506760d35bc84bb351c07011b73d4ba3ab59",
+        "report.md": "2fd9ef44990eb536722ae03e22d442dccf72d16ef7229cd08403bcac6a19de39",
+        "trials/jetstream/naive.jsonl": "63870d36bb3c4d73e739d7d4973fcd359cbeb2ecb6a47b0bf03f4ebacd3a3848",
+        "trials/jetstream/naive.manifest.json": "7ed64b780614c6c11fc6c894e7fd26c248b6d1bedb47c40a3959a5187adff93a",
+        "trials/jetstream/protected.jsonl": "6899fb55f6ecbe0864c929f22c889bd71c1f189086d6ea38d9d897d0d61258a8",
+        "trials/jetstream/protected.manifest.json": "23e9436c70ff5fc3edc1ec98608238dbaa190641d9c02cbbce0f6773217b7b99",
+        "trials/rabbitmq/naive.jsonl": "bfd5eee28aa7e6f403f636750a7f96a857c5c8d1689a8533dd72deb129a635da",
+        "trials/rabbitmq/naive.manifest.json": "b0a585774de24e73d90ed75134ab2dbeb3816a70f462855216a16aa4d6afaaf0",
+        "trials/rabbitmq/protected.jsonl": "db1b8d4200129af3eee3e2bccb25a092d824fadf3a2e2a430a4a28eabdfc51a5",
+        "trials/rabbitmq/protected.manifest.json": "9b44f43871db71f358a31d3b8532c9126935c278645b21885d23df81909f3efb"
+      },
+      "status": "verified",
+      "unchanged_after_scoped_reset": true
+    },
+    "incomplete": {
+      "effect": "unknown",
+      "offline_exit_code": 2,
+      "phase": "checkpoint",
+      "replayed_in_both_profiles": true,
+      "sha256": {
+        "comparison.json": "69f191254275fe74ac794767df36da0fa72b344dbe5634a12ed8fabe5c33d967",
+        "report.md": "1908d94164329bc6dbfffd0571f683278d589fb2d6fdd7482f52602d067ddcb4",
+        "trials/jetstream/protected.jsonl": "43a0f694fa9034741124946734b8ad050dbd94505366c0c286e538c9756ae724",
+        "trials/jetstream/protected.manifest.json": "981de241d4e98f705220677ffe6be075e3452d40dd943b8c96415789f64aa50d"
+      },
+      "status": "incomplete",
+      "unchanged_after_scoped_reset": true
+    }
+  },
+  "checks": {
+    "ci_profiles": "Existing base and broker-comparison profiles verified locally.",
+    "legacy_evidence": "Archived Alpha and inventory artifacts unchanged from b6c177c.",
+    "live_acceptance": 49,
+    "service_free_with_extra": 355,
+    "service_free_without_extra": 342,
+    "starter_unittest": 48,
+    "synthetic_demo_failure": "handoff",
+    "synthetic_demo_success": "complete"
+  },
+  "environment": {
+    "compose": "5.5.1",
+    "docker_context": "desktop-linux",
+    "docker_server": "29.8.1 linux/arm64",
+    "docker_transport": "local Unix socket",
+    "host": "Darwin arm64",
+    "host_version": "26.7",
+    "images": {
+      "nats": {
+        "image_id": "sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/nats:2.15.3-alpine@sha256:24598944c0a44021356e234d5334f5d6a7b0916dc0062db250e171d19ac9bb6f"
+      },
+      "postgres": {
+        "image_id": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7"
+      },
+      "rabbitmq": {
+        "image_id": "sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a",
+        "platform": "linux/arm64",
+        "reference": "docker.io/library/rabbitmq:4.3.8-alpine@sha256:e1fe6a0e703f0e6a94bfdeb8b2dc65e2531d721973f4b5bd52e4acc704ad019a"
+      }
+    },
+    "packages_and_lock": {
+      "architecture": "arm64",
+      "interpreter": "CPython",
+      "packages": {
+        "aio-pika": "10.2.3",
+        "aiormq": "7.2.6",
+        "psycopg": "3.3.10"
+      },
+      "platform": "Darwin",
+      "python": "3.11.13",
+      "uv_lock_sha256": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+    }
+  },
+  "execution_date": "2026-12-12",
+  "feedback": {
+    "compare-brokers": {
+      "elapsed_seconds": 62.938,
+      "first_useful_progress_ms": 27.7,
+      "guideline_ms": 400,
+      "invocation": [
+        "retry-lab",
+        "compare-brokers",
+        "--project",
+        "retry-sched-e39e9d0f8014",
+        "--scenario",
+        "scheduling",
+        "--output",
+        "<external>/complete"
+      ],
+      "load_average_1_5_15m": [
+        3.66,
+        4.73,
+        4.15
+      ],
+      "user_impact": "Useful progress appeared within the guideline."
+    },
+    "reset": {
+      "elapsed_seconds": 1.579,
+      "first_useful_progress_ms": 38.1,
+      "guideline_ms": 400,
+      "invocation": [
+        "retry-lab",
+        "reset",
+        "--project",
+        "retry-sched-e39e9d0f8014",
+        "--confirm",
+        "retry-sched-e39e9d0f8014"
+      ],
+      "load_average_1_5_15m": [
+        4.12,
+        4.61,
+        4.15
+      ],
+      "user_impact": "Useful progress appeared within the guideline."
+    },
+    "start": {
+      "elapsed_seconds": 6.934,
+      "first_useful_progress_ms": 30.8,
+      "guideline_ms": 400,
+      "invocation": [
+        "retry-lab",
+        "start",
+        "--project",
+        "retry-sched-e39e9d0f8014",
+        "--profile",
+        "broker-comparison"
+      ],
+      "load_average_1_5_15m": [
+        3.19,
+        4.66,
+        4.12
+      ],
+      "user_impact": "Useful progress appeared within the guideline."
+    }
+  },
+  "scope": {
+    "failure_boundary": "postcommit-preack",
+    "fixture": "synthetic A07 scheduling",
+    "human_acceptance": "pending",
+    "other_hosts": "unqualified"
+  },
+  "source": {
+    "fixture_sha256": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe",
+    "working_tree": "clean"
+  },
+  "source_sha256": {
+    "compose.yaml": "8af8e8421f476ebdc78ac7be7507f7bb1c06435e1b3a711382d014a01ba6d908",
+    "pyproject.toml": "e297a22e5024eabc4f206b07e6a91424db43a68f07b16297dbb498bec3716dbb",
+    "scenarios/scheduling.json": "cfb8776866de2b07552a09964bf3f3b2c045d17fc1177252f274d0d9e0506cf9",
+    "src/retry_lab/__init__.py": "63b57acf6b9568c49156d37b74a13254bed19be32a0cf517b085abd93bc4d351",
+    "src/retry_lab/__main__.py": "25342b0fdb1b9e3e0fc2ed11580684f9c72e17e908638515e946ce8ccf61bea6",
+    "src/retry_lab/comparison_evidence.py": "ac394ba89983d98852cc2036661cd2ee37ff2bec9b09397af7ce2b37ab55bdef",
+    "src/retry_lab/contracts.py": "6e6d55cd08352c83d16c4c53c48aace5f2c48f3fa251fb8d8df1fc2d135af5ae",
+    "src/retry_lab/environment.py": "291ec750fdf2c291776820a3b457b996bd4ceba3ab0e72bc93fd653ac3f39ba1",
+    "src/retry_lab/report.py": "b842f97d1c6a63ee2dd52ca37581428f430ad627f6acaed1eb9ec9cdd4de4ff5",
+    "src/retry_lab/runner.py": "4eb1e9eed48dd9b44e28cce15e58b8a8a99f82519afcc513cb7f361723fb79e1",
+    "src/retry_lab/scenarios/__init__.py": "fe55b91dd8eb2d0774873443c2c337f3e3b9d51aae998f95404d21302a022ad7",
+    "src/retry_lab/scenarios/inventory.py": "5d2a41ff0767b0fff9d2abde9bb6b562a1b8c1b00d46afda597d1addd880ee3f",
+    "src/retry_lab/scenarios/scheduling.py": "bd554caefdf994585500b39807dcd4b6d406b975638054c6506314af46d0cc8d",
+    "src/retry_lab/store.py": "252d799b31bbeda2d4fd4dd21ae1d96f545178391bc54508d0ebe86b38428030",
+    "src/retry_lab/trace.py": "0a143f4985a2c4d74823b19a61a2951c0a9905dae0f38e03325b4436b531e193",
+    "src/retry_lab/transports/__init__.py": "d43c4f04aea187ba9f398888d7622ef9f64ef5ced45aaaba1ef458b347f61903",
+    "src/retry_lab/transports/jetstream.py": "1c1fc20a0ed1958fd0c466bae7173c57656e52fceb5f343101891eef223d2261",
+    "src/retry_lab/transports/rabbitmq.py": "2f829779b125c72f559b9135f61e03551a5b37f50b1f051afed60ecb299f5b8a",
+    "tests/acceptance/test_scheduling_broker_comparison.py": "00f8656e791a3c3dcfe3ea3c54fbd3d3f30ae7cbee84fdce0bdd419d3e70992f",
+    "uv.lock": "91c804d9b00e88f04e6a8815aca00225ebbf6879a48b81562e33e6547bea33ad"
+  },
+  "trial_phases": {
+    "jetstream/naive": {
+      "checkpoint_elapsed_ms": 167,
+      "deadlines_seconds": {
+        "ack_wait": 30.0,
+        "checkpoint": 15.0,
+        "cleanup": 5.0,
+        "initialize": 5.0,
+        "publish": 10.0,
+        "redelivery": 45.0,
+        "replacement_handling": 15.0,
+        "run": 150.0,
+        "sql": 5.0,
+        "worker_exit": 5.0,
+        "worker_ready": 15.0
+      },
+      "original_exit_to_redelivery_ms": 29988,
+      "run_elapsed_ms": 30221
+    },
+    "jetstream/protected": {
+      "checkpoint_elapsed_ms": 200,
+      "deadlines_seconds": {
+        "ack_wait": 30.0,
+        "checkpoint": 15.0,
+        "cleanup": 5.0,
+        "initialize": 5.0,
+        "publish": 10.0,
+        "redelivery": 45.0,
+        "replacement_handling": 15.0,
+        "run": 150.0,
+        "sql": 5.0,
+        "worker_exit": 5.0,
+        "worker_ready": 15.0
+      },
+      "original_exit_to_redelivery_ms": 29974,
+      "run_elapsed_ms": 30228
+    },
+    "rabbitmq/naive": {
+      "checkpoint_elapsed_ms": 167,
+      "deadlines_seconds": {
+        "checkpoint": 15.0,
+        "cleanup": 5.0,
+        "initialize": 5.0,
+        "publish": 10.0,
+        "redelivery": 45.0,
+        "replacement_handling": 15.0,
+        "run": 150.0,
+        "sql": 5.0,
+        "worker_exit": 5.0,
+        "worker_ready": 15.0
+      },
+      "original_exit_to_redelivery_ms": 109,
+      "run_elapsed_ms": 323
+    },
+    "rabbitmq/protected": {
+      "checkpoint_elapsed_ms": 162,
+      "deadlines_seconds": {
+        "checkpoint": 15.0,
+        "cleanup": 5.0,
+        "initialize": 5.0,
+        "publish": 10.0,
+        "redelivery": 45.0,
+        "replacement_handling": 15.0,
+        "run": 150.0,
+        "sql": 5.0,
+        "worker_exit": 5.0,
+        "worker_ready": 15.0
+      },
+      "original_exit_to_redelivery_ms": 110,
+      "run_elapsed_ms": 317
+    }
+  }
+}

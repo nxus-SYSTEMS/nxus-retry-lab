@@ -1,0 +1,13 @@
+{
+  "case": "synthetic complete scheduling contradiction",
+  "contradictions": [
+    "jetstream protected \u00b7 Protected scheduling replay recorded a different appointment ID from the original."
+  ],
+  "failed_slot": "jetstream/protected",
+  "gaps": [],
+  "offline_exit_code": 1,
+  "provenance": "synthetic verifier fixture; no service connections",
+  "source": "tests/test_broker_comparison_evidence.py::test_scheduling_complete_evidence_reports_contradiction",
+  "status": "failed",
+  "verifier_execution_revision": "4c593592dfba1f42a5be6eb7f2134744e88dcafe"
+}

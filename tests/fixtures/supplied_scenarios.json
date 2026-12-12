@@ -17,6 +17,16 @@
     "AC-05",
     "AC-06",
     "AC-07",
-    "AC-08"
+    "AC-08",
+    "scheduling-AC-01",
+    "scheduling-AC-02",
+    "scheduling-AC-03",
+    "scheduling-AC-04",
+    "scheduling-AC-05",
+    "scheduling-AC-06",
+    "scheduling-AC-07",
+    "scheduling-AC-08",
+    "scheduling-AC-07-incomplete",
+    "scheduling-AC-07-contradiction"
   ]
 }

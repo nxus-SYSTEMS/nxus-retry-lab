@@ -1,5 +1,15 @@
 # Persona, story, code and test index
 
+## Cross-broker scheduling
+
+The clean run used `4c593592dfba1f42a5be6eb7f2134744e88dcafe` on 2026-12-12. Named Persona pins remain pending. [Scheduling qualification](../../evidence/scheduling-broker-comparison/qualification.json)
+
+| Persona and origin | Native story and code | Executed evidence and remaining review |
+| --- | --- | --- |
+| Scheduling engineer pending. Supplied four-trial brief and existing A07 control. | [US1 · Protected recovery](../../specs/003-compare-scheduling-recovery/spec.md#user-story-1--verify-protected-booking-recovery-p1) · [Shared supervisor](../../src/retry_lab/runner.py) | AC-01 and AC-02. Protected RabbitMQ and JetStream trials kept their respective original IDs and four allocations. [Observed evidence and tests](../../evidence/scheduling-broker-comparison/complete/report.md) |
+| Application engineer pending. Inferred from the scheduling negative control and supported RabbitMQ controls. | [US2 · Naïve control](../../specs/003-compare-scheduling-recovery/spec.md#user-story-2--set-the-naïve-control-alongside-protected-recovery-p2) · [Booking store](../../src/retry_lab/store.py) | AC-03–AC-05. Both naïve trials returned a capacity conflict. A07–A09 and the inventory regression passed in the live suite. [Observed evidence and tests](../../tests/acceptance/test_rabbitmq_scheduling.py) |
+| Reviewer and Support/Admin pending. Inferred from offline replay and scoped recovery requirements. | [US3 · Reproduce and review](../../specs/003-compare-scheduling-recovery/spec.md#user-story-3--reproduce-and-review-the-result-p3) · [Offline verifier](../../src/retry_lab/report.py) | AC-06–AC-08. Exact scoped reset, unaffected sibling resources, and the real incomplete replay were exercised. Review recovery and escalation with the intended roles after Persona selection. [Observed evidence and tests](../../evidence/scheduling-broker-comparison/incomplete/report.md) |
+
 ## Broker comparison
 
 The source-bound run used `087694e380544bde45a803f9e8055bc105ba52ff` on macOS ARM64 with CPython 3.11.13. Named Persona pins and validation with the intended roles remain pending. [Native story index](../product/user-stories.md) · [Qualification, scope hashes and environment](../../evidence/broker-comparison/qualification.json)

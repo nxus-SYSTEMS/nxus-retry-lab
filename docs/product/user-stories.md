@@ -1,5 +1,15 @@
 # User stories
 
+## Cross-broker scheduling
+
+| Story | Intended role and origin | Cases |
+| --- | --- | --- |
+| [US1 · Protected recovery](../../specs/003-compare-scheduling-recovery/spec.md#user-story-1--verify-protected-booking-recovery-p1) | Scheduling engineer pending. Supplied four-trial brief and existing A07 control. | AC-01 and AC-02 |
+| [US2 · Naïve control](../../specs/003-compare-scheduling-recovery/spec.md#user-story-2--set-the-naïve-control-alongside-protected-recovery-p2) | Application engineer pending. Inferred from the scheduling negative control and supported RabbitMQ controls. | AC-03–AC-05 |
+| [US3 · Reproduce and review](../../specs/003-compare-scheduling-recovery/spec.md#user-story-3--reproduce-and-review-the-result-p3) | Reviewer and Support/Admin pending. Inferred from offline replay and scoped recovery requirements. | AC-06–AC-08 |
+
+AC-05 reuses the RabbitMQ capacity and slot-change walkthroughs. AC-08 reuses archived inventory review. [Contention](../user/walkthroughs/a08-resource-contention.md) · [Changed slot](../user/walkthroughs/a09-changed-slot.md) · [Inventory replay](../user/walkthroughs/ac-05-offline-review.md)
+
 ## Broker comparison
 
 The native scope and acceptance detail are in the [broker comparison specification](../../specs/002-compare-broker-recovery/spec.md). Story origin records where each need came from. Named Persona selection and human validation remain pending. [Persona and test trace](../internal/persona-story-test-index.md)
