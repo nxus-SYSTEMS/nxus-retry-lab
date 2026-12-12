@@ -560,6 +560,18 @@ def run_broker_comparison(
     project: str, output: Path, *, scenario: str = "inventory", root: Path | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> dict:
+    return _run_broker_comparison(project, output, scenario=scenario, root=root, progress=progress)
+
+
+def _capture_incomplete_scheduling(project: str, output: Path, *, root: Path) -> dict:
+    """Acceptance-only capture of a real trial with the checkpoint observation withheld."""
+    return _run_broker_comparison(project, output, scenario="scheduling", root=root, omit_checkpoint=True)
+
+
+def _run_broker_comparison(
+    project: str, output: Path, *, scenario: str, root: Path | None,
+    progress: Callable[[str], None] | None = None, omit_checkpoint: bool = False,
+) -> dict:
     root = (root or Path.cwd()).resolve()
     destination = validate_output(Path(output), root)
     comparison_id = uuid4().hex
@@ -618,17 +630,22 @@ def run_broker_comparison(
             except EnvironmentTimeout as error:
                 unavailable = str(error)
         for index, spec in enumerate(specs):
+            key = spec.transport, spec.mode.value
+            if omit_checkpoint and key != ("jetstream", "protected"):
+                unstarted[key] = "The scheduling checkpoint-loss exercise runs only protected JetStream."
+                continue
             if unavailable is None:
                 unavailable = check_source()
             if unavailable is not None:
-                unstarted[spec.transport, spec.mode.value] = unavailable
+                unstarted[key] = unavailable
                 continue
             if progress:
                 progress(f"Trial {index + 1} of {len(specs)}. {spec.transport} {spec.mode.value}.")
             envelope = replace(exemplar, run_id=spec.run_id)
+            observation_options = {"omit_checkpoint": True} if omit_checkpoint else {}
             result = _observe_run(
                 spec, root, lab, prepared=(raw, seed, envelope),
-                broker_comparison=True, comparison_source=source,
+                broker_comparison=True, comparison_source=source, **observation_options,
             )
             reports.append(result)
             unavailable = check_source()

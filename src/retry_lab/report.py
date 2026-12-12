@@ -828,8 +828,15 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
     _in_order((acceptance, ready, first, committed, original_result))
     if scheduling:
         # A deliberately withheld checkpoint still leaves an attributable publication and first delivery.
+        proof["request"] = {"published": started["request"], "canonical_intent": envelope.operation_semantics()}
         proof["deliveries"].append({"seq": first["seq"], **first["details"]})
         proof["application_results"].append({"seq": original_result["seq"], **original_result["details"]})
+        if not events["checkpoint_observed"]:
+            exits = [row for row in events["worker_exited"] if row["details"]["worker_id"] == original_worker]
+            if len(exits) == 1 and exits[0]["seq"] > original_result["seq"] and _same_fields(
+                {"exit_code": -SIGKILL, "forced": True}, exits[0]["details"]
+            ):
+                proof["worker_exit"] = {"seq": exits[0]["seq"], **exits[0]["details"]}
         checkpoint = _one(events["checkpoint_observed"], "postcommit checkpoint")
     _require(_same_fields({"name": "postcommit-preack", "preceding": "outer_commit"}, checkpoint["details"]),
              "The named checkpoint was not reached after the outer transaction committed.")
@@ -1194,8 +1201,10 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
     else:
         report_path = index["report"]["path"]
         if not unavailable and saved_report != render_broker_report(index, summary):
-            # Early v2 reports omitted the application-result lines; all other bytes must agree.
-            if saved_report != render_broker_report(index, summary, include_application_results=False):
+            # Early inventory v2 reports omitted application-result lines.
+            if index["scenario"] != "inventory" or saved_report != render_broker_report(
+                index, summary, include_application_results=False,
+            ):
                 integrity.append("The recorded comparison report disagrees with recomputed evidence.")
 
     phases = {"source_identity"} if "source_after" in index else set()
@@ -1230,6 +1239,8 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
         comparison_id=index["comparison_id"], source=index["source"], source_scope=source_scope,
         report=report_path,
     )
+    if index["scenario"] == "scheduling":
+        summary.update(fixture_sha256=index["fixture_sha256"], fault=index["fault"])
     if "source_after" in index:
         summary["source_after"] = index["source_after"]
     if integrity:

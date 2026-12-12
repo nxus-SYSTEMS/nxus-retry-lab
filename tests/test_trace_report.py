@@ -387,3 +387,28 @@ def test_committed_scheduling_blob_must_exist_at_the_recorded_revision(monkeypat
 
     monkeypatch.setattr(trace, "_git_output", missing)
     assert trace.committed_fixture_digest(tmp_path, revision, "scheduling") is None
+
+
+@pytest.mark.parametrize(("relative", "scenario", "status", "version"), (
+    ("scheduling", "scheduling", "verified", 1),
+    ("inventory", "inventory", "verified", 1),
+    ("broker-comparison/phase-9/complete", "inventory", "verified", 2),
+    ("broker-comparison/phase-9/incomplete", "inventory", "incomplete", 2),
+))
+def test_retained_archives_replay_without_services_or_optional_client(monkeypatch, relative, scenario, status, version):
+    import socket
+    import sys
+
+    def no_network(*_args, **_kwargs):
+        pytest.fail("Offline evidence attempted a network connection")
+
+    monkeypatch.setattr(socket, "create_connection", no_network)
+    monkeypatch.setitem(sys.modules, "nats", None)
+    directory = ROOT / "evidence" / relative
+    index = directory / "comparison.json"
+    before = {path: sha256(path.read_bytes()).hexdigest() for path in directory.rglob("*") if path.is_file()}
+    direct = read_report(index)
+    assert read_report(directory) == direct
+    assert (direct["scenario"], direct["status"], direct["view"]) == (scenario, status, "recorded_replay")
+    assert json.loads(index.read_bytes())["schema_version"] == version
+    assert all(sha256(path.read_bytes()).hexdigest() == digest for path, digest in before.items())

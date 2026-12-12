@@ -1078,24 +1078,16 @@ def _scheduling_report(broker="rabbitmq", mode=ProtectionMode.PROTECTED, *, slot
     return replace(base, spec=spec, observations=rows)
 
 
-def _scheduling_manifest(report):
-    return {"schema_version": 2, "comparison_id": "comparison", "scenario": "scheduling",
-            "run_id": report.spec.run_id, "broker": report.spec.transport, "mode": report.spec.mode.value,
-            "destination": report.spec.broker_destination, "status": report.status.value,
-            "reason": report.reason, "readback_refs": list(report.readback_refs),
-            "started": report.observations[0]["details"]}
-
-
 @pytest.mark.parametrize("broker,mode", _SLOTS)
 def test_v2_accepts_the_typed_scheduling_trace(broker, mode):
     report = _scheduling_report(broker, mode)
-    evidence.validate_broker_trace(_scheduling_manifest(report), report.observations)
+    evidence.validate_broker_trace(_manifest(report), report.observations)
 
 
 @pytest.mark.parametrize("substitution", ("manifest", "trace", "invocation", "snapshot", "result"))
 def test_v2_refuses_cross_scenario_scheduling_attribution(substitution):
     report = _scheduling_report()
-    manifest = _scheduling_manifest(report)
+    manifest = _manifest(report)
     rows = report.observations
     if substitution == "manifest":
         manifest["scenario"] = "inventory"
@@ -1129,7 +1121,7 @@ def test_v2_writes_and_reads_a_scheduling_matrix(tmp_path):
 @pytest.mark.parametrize("broker", ("rabbitmq", "jetstream"))
 def test_protected_scheduling_proves_original_commit_and_replay(broker):
     report = _scheduling_report(broker, slot="2030-01-15T09:00:00-05:00")
-    checked = verification.verify_broker_trial(_scheduling_manifest(report), report.observations)
+    checked = verification.verify_broker_trial(_manifest(report), report.observations)
     assert checked["status"] == "verified", checked["gaps"]
     proof = checked["proof"]
     assert proof["readbacks"]["initial"]["appointments"] == []
@@ -1149,7 +1141,7 @@ def test_scheduling_retains_proven_contradictions_alongside_a_result_gap():
     replay = next(row["details"] for row in rows if row["event_type"] == "delivery_result"
                   and row["details"]["worker_id"] == "replacement")
     replay["result"]["appointment_id"] = "another-booking"
-    checked = verification.verify_broker_trial(_scheduling_manifest(report), rows)
+    checked = verification.verify_broker_trial(_manifest(report), rows)
     assert checked["status"] == "incomplete" and checked["committed_effect"] == "unknown"
     assert any("record ID" in gap for gap in checked["gaps"])
     assert any("allocation" in issue for issue in checked["contradictions"])
@@ -1190,7 +1182,7 @@ def test_scheduling_naive_control_checks_returns_and_committed_effects_independe
     else:
         recovered["results"].append({"operation_id": "intent", "operation_type": "book_appointment",
                                      "result": {"status": "booked", "appointment_id": "some-booking"}})
-    checked = verification.verify_broker_trial(_scheduling_manifest(report), rows)
+    checked = verification.verify_broker_trial(_manifest(report), rows)
     assert checked["status"] == "failed" and checked["committed_effect"] == "observed"
     clue = {"return": "resource_conflict", "extra-allocation": "allocation", "receipt": "receipt", "stored": "result"}
     assert any(clue[mutation] in issue for issue in checked["contradictions"])
@@ -1213,3 +1205,68 @@ def test_scheduling_matrix_refuses_unmatched_trial_metadata(tmp_path, capsys, fi
     assert index["status"] == "incomplete"
     code, result = _replay_cli(tmp_path, capsys)
     assert code == 2 and any(clue in gap for gap in result["gaps"])
+
+
+def _scheduling_complete_contradiction():
+    synthetic = _scheduling_report("jetstream", ProtectionMode.PROTECTED)
+    replay = _events(synthetic, "delivery_result")[1]["details"]
+    replay["result"]["appointment_id"] = "unexpected-booking"
+    reason = "Synthetic contradiction in the protected scheduling return."
+    synthetic.observations[-1]["details"].update(status="failed", reason=reason)
+    return replace(synthetic, status=RunStatus.FAILED, reason=reason)
+
+
+def test_scheduling_complete_evidence_reports_contradiction(tmp_path, capsys):
+    synthetic = _scheduling_complete_contradiction()
+    live = verification.verify_broker_trial(_manifest(synthetic), synthetic.observations[:-1], live=True)
+    assert live["status"] == "failed"
+    reports = [synthetic if slot == ("jetstream", ProtectionMode.PROTECTED) else _scheduling_report(*slot)
+               for slot in _SLOTS]
+    index = _write_scheduling(tmp_path, reports)
+    assert index["status"] == "failed"
+    code, replay = _replay_cli(tmp_path / "comparison.json", capsys)
+    assert code == 1 and replay["status"] == "failed" and replay["view"] == "recorded_replay"
+    assert replay["slots"]["jetstream"]["protected"]["contradictions"] == live["contradictions"]
+    assert replay["slots"]["rabbitmq"]["protected"]["status"] == "verified"
+
+    (tmp_path / index["slots"]["rabbitmq"]["naive"]["trace"]["path"]).write_text("{}\n")
+    code, incomplete = _replay_cli(tmp_path, capsys)
+    assert code == 2 and incomplete["status"] == "incomplete"
+    assert incomplete["slots"]["rabbitmq"]["naive"]["committed_effect"] == "unknown"
+    assert incomplete["slots"]["jetstream"]["protected"]["contradictions"] == live["contradictions"]
+
+
+def test_scheduling_replay_exposes_source_bound_input_and_readbacks(tmp_path, capsys):
+    index = _write_scheduling(tmp_path)
+    code, replay = _replay_cli(tmp_path, capsys)
+    assert code == 0 and replay["fixture_sha256"] == index["fixture_sha256"]
+    assert replay["fault"] == "postcommit-preack"
+    proof = replay["slots"]["jetstream"]["protected"]["proof"]
+    assert proof["request"]["canonical_intent"]["payload"]["slot_start_utc"] == "2030-01-15T14:00:00Z"
+    assert proof["request"]["published"]["operation_type"] == "book_appointment"
+    report_text = (tmp_path / index["report"]["path"]).read_text()
+    assert "postcommit-preack" in report_text and "provider-1" in report_text
+    assert "jetstream-protected-booking" in report_text
+
+
+@pytest.mark.parametrize("change", ("omitted-results", "altered-summary", "substituted-manifest"))
+def test_scheduling_replay_rejects_changed_summaries_and_artifacts(tmp_path, capsys, change):
+    index = _write_scheduling(tmp_path)
+    root = tmp_path
+    if change == "omitted-results":
+        report_path = root / index["report"]["path"]
+        report_path.write_text("".join(line for line in report_path.read_text().splitlines(keepends=True)
+                                     if not line.startswith("- Application result")))
+        index["report"]["sha256"] = sha256(report_path.read_bytes()).hexdigest()
+    elif change == "altered-summary":
+        index["slots"]["rabbitmq"]["naive"]["gaps"] = ["Unsupported verdict claim."]
+    else:
+        old_slot = index["slots"]["rabbitmq"]["naive"]
+        different = index["slots"]["rabbitmq"]["protected"]
+        source = (root / different["manifest"]["path"]).read_bytes()
+        (root / old_slot["manifest"]["path"]).write_bytes(source)
+        old_slot["manifest"]["sha256"] = sha256(source).hexdigest()
+    _json(root / "comparison.json", index)
+    code, replay = _replay_cli(root, capsys)
+    assert code == 2 and replay["status"] == "incomplete"
+    assert replay["slots"]["jetstream"]["protected"]["status"] == "verified"

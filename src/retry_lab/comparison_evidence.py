@@ -579,7 +579,12 @@ def _finalize_index(
 
 def render_broker_report(index: dict, summary: dict, *, include_application_results: bool = True) -> bytes:
     """Render the checked proof and retain links to the underlying trace rows."""
-    lines = ["# Retry Lab broker comparison", "", f"Verdict · {summary['status']}", ""]
+    scheduling = index["scenario"] == "scheduling"
+    title = "Retry Lab scheduling broker comparison" if scheduling else "Retry Lab broker comparison"
+    lines = [f"# {title}", "", f"Verdict · {summary['status']}", ""]
+    if scheduling:
+        lines.extend((f"Failure boundary · `{index['fault']}`", "",
+                      f"Fixture SHA-256 · `{index['fixture_sha256']}`", ""))
     lines.extend(f"- {gap}" for gap in summary["gaps"])
     if summary["gaps"]:
         lines.append("")
@@ -591,6 +596,12 @@ def render_broker_report(index: dict, summary: dict, *, include_application_resu
             if slot["manifest"]:
                 lines.extend((f"[Manifest]({slot['manifest']['path']}) · [Trace]({slot['trace']['path']})", ""))
             proof = verified["proof"]
+            if scheduling and "request" in proof:
+                intent = proof["request"]["canonical_intent"]
+                payload = intent["payload"]
+                resources = ", ".join(payload[f"{kind}_id"] for kind in ("patient", "provider", "room", "equipment"))
+                lines.append(f"- Booking intent `{intent['operation_id']}` at `{payload['slot_start_utc']}` "
+                             f"in `{payload['location_id']}` with resources {resources}.")
             publication = proof["publication"]
             if publication:
                 lines.append(f"- Publisher attempt at observation {publication['attempt_seq']}. "
@@ -610,9 +621,16 @@ def render_broker_report(index: dict, summary: dict, *, include_application_resu
             if worker_exit:
                 lines.append(f"- Original worker exit at observation {worker_exit['seq']}.")
             for phase, readback in proof["readbacks"].items():
-                if index["scenario"] == "scheduling":
+                if scheduling:
                     effects = (f"{len(readback['appointments'])} appointment records and "
                                f"{len(readback['allocations'])} resource allocation records.")
+                    for appointment in readback["appointments"]:
+                        record_id = appointment["appointment_id"]
+                        assigned = [f"{row['resource_kind']} {row['resource_id']}" for row in readback["allocations"]
+                                    if row["appointment_id"] == record_id]
+                        effects += f" Appointment `{record_id}`."
+                        if assigned:
+                            effects += f" Allocations {', '.join(assigned)}."
                 else:
                     effects = f"Stock {readback['stock']} with {len(readback['reservations'])} reservation records."
                 lines.append(f"- Independent {phase.replace('_', ' ')} readback at observation {readback['seq']}. "

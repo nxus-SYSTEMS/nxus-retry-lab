@@ -113,3 +113,48 @@ def test_scheduling_public_four_trial_comparison_and_scoped_reset(tmp_path):
     summary = json.loads(replay.stdout)
     assert (summary["view"], summary["status"], summary["scenario"]) == ("recorded_replay", "verified", "scheduling")
     assert _bundle_bytes(output) == retained
+
+
+def test_missing_jetstream_scheduling_checkpoint(tmp_path):
+    import json
+    import os
+    from pathlib import Path
+
+    from retry_lab.comparison_evidence import SLOTS, load_broker_trial
+    from retry_lab.runner import _capture_incomplete_scheduling
+    from conftest import owned_lab_project
+    from test_broker_comparison import _bundle_bytes, _offline_report, _project_resources
+
+    requested = os.environ.get("RETRY_LAB_SCHEDULING_EVIDENCE_DIR")
+    output = Path(requested) if requested else tmp_path / "incomplete"
+    with owned_lab_project() as (_, lab):
+        index = _capture_incomplete_scheduling(lab.project, output, root=ROOT)
+        assert index["scenario"] == "scheduling" and index["status"] == "incomplete"
+        if requested:
+            assert index["source_scope"] == "committed"
+        target = ("jetstream", "protected")
+        for broker, mode in SLOTS - {target}:
+            unstarted = index["slots"][broker][mode]
+            assert unstarted["status"] == "unstarted" and "only protected JetStream" in unstarted["reason"]
+            assert all(unstarted[key] is None for key in ("run_id", "destination", "manifest", "trace"))
+        manifest, rows = load_broker_trial(output, index, *target)
+        assert manifest["status"] == "incomplete"
+        assert "checkpoint" in manifest["reason"]
+        [first] = _observed(rows, "delivery_received")
+        assert first["native"]["delivery_count"] == 1
+        assert _observed(rows, "commit_observed")[0]["boundary"] == "outer_transaction"
+        assert not _observed(rows, "checkpoint_observed")
+        assert [row["phase"] for row in _observed(rows, "readback_observed")] == ["initial"]
+        assert len(_project_resources(lab.project, "broker-comparison")) == 7
+        retained = _bundle_bytes(output)
+
+    assert not _project_resources(lab.project, "broker-comparison")
+    result = _offline_report(output)
+    assert result.returncode == 2, result.stdout + result.stderr
+    replay = json.loads(result.stdout)
+    assert replay["view"] == "recorded_replay" and replay["incomplete_phase"] == "checkpoint"
+    slot = replay["slots"]["jetstream"]["protected"]
+    assert slot["committed_effect"] == "unknown" and any("checkpoint" in gap for gap in slot["gaps"])
+    assert slot["proof"]["publication"] and len(slot["proof"]["deliveries"]) == 1
+    assert slot["proof"]["checkpoint"] is None and slot["proof"]["acknowledgment"] is None
+    assert _bundle_bytes(output) == retained
