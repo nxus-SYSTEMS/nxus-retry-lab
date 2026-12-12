@@ -12,11 +12,12 @@ import stat
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Callable
 
-from .contracts import RunReport
+from .contracts import ContractError, Envelope, RunReport, SCHEDULING_STATE_LISTS
 
 
 BROKERS = ("rabbitmq", "jetstream")
 MODES = ("naive", "protected")
+SCENARIOS = ("inventory", "scheduling")
 SLOTS = frozenset((broker, mode) for broker in BROKERS for mode in MODES)
 FAULT = "postcommit-preack"
 SOURCE_CHANGED = "The checkout source changed during the comparison. Preserve the evidence and use a fresh reviewed checkout."
@@ -212,6 +213,20 @@ def _validate_start(details: dict, manifest: dict) -> None:
     _require(_source(details["source"]) and _matches(_SHA, details["fixture_sha256"])
              and _identifier(details["fault"]), "The trial provenance is invalid.")
     seed, request = details["seed"], details["request"]
+    if manifest["scenario"] == "scheduling":
+        _require(seed == {} and _fields(request, _MESSAGE_IDS | {"operation_type", "payload"}),
+                 "The scheduling trial seed or request is invalid.")
+        try:
+            Envelope(manifest["run_id"], "scheduling", **request).operation_semantics()
+        except ContractError:
+            raise EvidenceError("The scheduling trial request is invalid.") from None
+    else:
+        _validate_inventory_inputs(seed, request)
+
+    _validate_runtime(details, manifest, broker, mode)
+
+
+def _validate_inventory_inputs(seed, request) -> None:
     _require(_fields(seed, {"item_id", "stock"}) and _identifier(seed["item_id"])
              and type(seed["stock"]) is int and seed["stock"] >= 0,
              "The trial seed is invalid.")
@@ -222,6 +237,7 @@ def _validate_start(details: dict, manifest: dict) -> None:
              and _identifier(request["payload"]["item_id"]) and _positive_int(request["payload"]["quantity"]),
              "The trial request is invalid.")
 
+def _validate_runtime(details: dict, manifest: dict, broker: str, mode: str) -> None:
     invocation = details["invocation"]
     _require(_fields(invocation, {"command", "arguments"}) and invocation["command"] == "retry-lab compare-brokers",
              "The sanitized command is invalid.")
@@ -229,7 +245,7 @@ def _validate_start(details: dict, manifest: dict) -> None:
     _require(_fields(args, {"project", "output"}, {"broker", "mode", "scenario"})
              and _matches(_PROJECT, args["project"]) and args["output"] == "<fresh-output>"
              and args.get("broker", broker) == broker and args.get("mode", mode) == mode
-             and args.get("scenario", "inventory") == "inventory",
+             and args.get("scenario", "inventory") == manifest["scenario"],
              "The sanitized trial arguments are invalid.")
 
     dependencies = details["dependencies"]
@@ -255,19 +271,31 @@ def _validate_start(details: dict, manifest: dict) -> None:
              "The trial deadline settings are invalid.")
 
 
-def _result(value) -> bool:
+def _result(value, scenario: str) -> bool:
+    id_field = "appointment_id" if scenario == "scheduling" else "reservation_id"
     return (
-        _fields(value, {"status"}, {"reservation_id", "kind", "diagnostic_id"})
+        _fields(value, {"status"}, {id_field, "kind", "diagnostic_id"})
         and all(_identifier(field) for field in value.values())
     )
 
 
-def _readback_state(value) -> bool:
-    if not (_fields(value, {"item_id", "stock", "reservations", "receipts", "results", "conflicts"})
+def _readback_state(value, scenario: str) -> bool:
+    if scenario == "scheduling":
+        if not (_fields(value, set(SCHEDULING_STATE_LISTS))
+                and all(isinstance(value[key], list) for key in SCHEDULING_STATE_LISTS)):
+            return False
+        for row in value["appointments"]:
+            if not _booking_row(row, {"appointment_id", "operation_id", "patient_id", "location_id"}):
+                return False
+        for row in value["allocations"]:
+            if not (_booking_row(row, {"appointment_id", "resource_kind", "resource_id"})
+                    and row["resource_kind"] in ("patient", "provider", "room", "equipment")):
+                return False
+    elif not (_fields(value, {"item_id", "stock", "reservations", "receipts", "results", "conflicts"})
             and _identifier(value["item_id"]) and type(value["stock"]) is int
             and all(isinstance(value[key], list) for key in ("reservations", "receipts", "results", "conflicts"))):
         return False
-    for row in value["reservations"]:
+    for row in value.get("reservations", ()):
         if not (_fields(row, {"reservation_id", "item_id", "quantity", "operation_id"})
                 and type(row["quantity"]) is int
                 and all(_identifier(row[key]) for key in ("reservation_id", "item_id", "operation_id"))):
@@ -277,11 +305,19 @@ def _readback_state(value) -> bool:
             and all(_identifier(field) for field in row.values()) for row in value["receipts"])
         and all(_fields(row, {"operation_type", "operation_id", "result"})
                 and _identifier(row["operation_type"]) and _identifier(row["operation_id"])
-                and _result(row["result"]) for row in value["results"])
+                and _result(row["result"], scenario) for row in value["results"])
         and all(_fields(row, _MESSAGE_IDS | {"diagnostic_id", "run_id", "logical_consumer_id",
                                               "operation_type", "kind", "comparison_sha256"})
                 and all(_matches(_SHA, field) if key == "comparison_sha256" else _identifier(field)
                         for key, field in row.items()) for row in value["conflicts"])
+    )
+
+
+def _booking_row(row, fields: set[str]) -> bool:
+    return (
+        _fields(row, fields | {"slot_start_utc"})
+        and all(_identifier(row[key]) for key in fields)
+        and _utc_timestamp(row["slot_start_utc"])
     )
 
 
@@ -346,7 +382,7 @@ def _validate_event(event: str, details: dict, manifest: dict) -> None:
         _require(_matches(_SHA, details["body_sha256"]) and _native_delivery(broker, details),
                  "The delivery digest or native observation has invalid types.")
     elif event == "delivery_result":
-        _require(_result(details["result"]), "The application result has invalid types.")
+        _require(_result(details["result"], manifest["scenario"]), "The application result has invalid types.")
     elif event == "worker_exited":
         _require(type(details["exit_code"]) is int and type(details["forced"]) is bool,
                  "The recorded process exit has invalid types.")
@@ -359,7 +395,8 @@ def _validate_event(event: str, details: dict, manifest: dict) -> None:
     elif event == "readback_observed":
         _require(details["namespace"] == manifest["run_id"]
                  and details["phase"] in ("initial", "at_checkpoint", "after_recovery")
-                 and details["provenance"] == "independent_postgresql" and _readback_state(details["state"]),
+                 and details["provenance"] == "independent_postgresql"
+                 and _readback_state(details["state"], manifest["scenario"]),
                  "An independent readback is invalid or attributed to the wrong trial.")
 
 
@@ -403,7 +440,7 @@ def validate_broker_trace(manifest: dict, rows, *, live: bool = False) -> None:
     _require(_fields(manifest, _MANIFEST_FIELDS - {"trace"}, {"trace"})
              and type(manifest["schema_version"]) is int and manifest["schema_version"] == 2
              and manifest["broker"] in BROKERS and manifest["mode"] in MODES
-             and manifest["scenario"] == "inventory" and _identifier(manifest["comparison_id"])
+             and manifest["scenario"] in SCENARIOS and _identifier(manifest["comparison_id"])
              and _identifier(manifest["run_id"]) and _destination(manifest["broker"], manifest["destination"])
              and manifest["status"] in _RUN_STATUSES and isinstance(manifest["started"], dict)
              and (manifest["reason"] is None or _bounded_text(manifest["reason"]))
@@ -413,7 +450,7 @@ def validate_broker_trace(manifest: dict, rows, *, live: bool = False) -> None:
 
 def _validate_index(index: dict) -> None:
     _require(_fields(index, _INDEX_FIELDS, {"source_after"}) and type(index["schema_version"]) is int
-             and index["schema_version"] == 2 and index["scenario"] == "inventory"
+             and index["schema_version"] == 2 and index["scenario"] in SCENARIOS
              and _identifier(index["comparison_id"]) and index["fault"] == FAULT
              and _matches(_SHA, index["fixture_sha256"]) and _source(index["source"])
              and index["source_scope"] in ("committed", "diagnostic")
@@ -569,14 +606,21 @@ def render_broker_report(index: dict, summary: dict, *, include_application_resu
             if worker_exit:
                 lines.append(f"- Original worker exit at observation {worker_exit['seq']}.")
             for phase, readback in proof["readbacks"].items():
+                if index["scenario"] == "scheduling":
+                    effects = (f"{len(readback['appointments'])} appointment records and "
+                               f"{len(readback['allocations'])} resource allocation records.")
+                else:
+                    effects = f"Stock {readback['stock']} with {len(readback['reservations'])} reservation records."
                 lines.append(f"- Independent {phase.replace('_', ' ')} readback at observation {readback['seq']}. "
-                             f"Stock {readback['stock']} with {len(readback['reservations'])} reservation records.")
+                             f"{effects}")
             applications = proof["application_results"] if include_application_results else ()
             for application in applications:
                 outcome = application["result"]
                 detail = f"{application['disposition']}, {outcome['status']}"
                 if "reservation_id" in outcome:
                     detail += f", reservation `{outcome['reservation_id']}`"
+                if "appointment_id" in outcome:
+                    detail += f", appointment `{outcome['appointment_id']}`"
                 lines.append(f"- Application result at observation {application['seq']} ({detail}).")
             acknowledgment = proof["acknowledgment"]
             if acknowledgment:
@@ -606,14 +650,14 @@ def broker_source_scope(index: dict, trials: dict) -> str:
 
 def write_broker_comparison(
     root: Path, comparison_id: str, reports: list[RunReport], *,
-    fixture_sha256: str, source: dict, unstarted: dict[tuple[str, str], str] | None = None,
+    fixture_sha256: str, source: dict, scenario: str = "inventory", unstarted: dict[tuple[str, str], str] | None = None,
     source_after: dict | None = None, check_source: Callable[[], dict] | None = None,
 ) -> dict:
     """Export the matched verdict and the original v2 observations."""
     from .report import verify_broker_comparison
 
     index = {
-        "schema_version": 2, "scenario": "inventory", "comparison_id": comparison_id, "fault": FAULT,
+        "schema_version": 2, "scenario": scenario, "comparison_id": comparison_id, "fault": FAULT,
         "fixture_sha256": fixture_sha256, "source": source, "source_scope": "diagnostic",
         "status": "incomplete", "reason": None, "report": {}, "slots": {broker: {} for broker in BROKERS},
     }
@@ -626,7 +670,7 @@ def write_broker_comparison(
         broker, mode = spec.transport, spec.mode.value
         _require((broker, mode) in SLOTS and mode not in index["slots"][broker],
                  "A broker and mode slot was supplied more than once or is unknown.")
-        _require(spec.comparison_id == comparison_id and spec.scenario == "inventory" and spec.fault == FAULT,
+        _require(spec.comparison_id == comparison_id and spec.scenario == scenario and spec.fault == FAULT,
                  "A trial does not belong to this comparison.")
         rows = list(report.observations)
         start = rows[0].get("details") if rows else None
@@ -636,7 +680,7 @@ def write_broker_comparison(
         trace_data = b"".join((json.dumps(row, sort_keys=True, allow_nan=False) + "\n").encode() for row in rows)
         trace_ref = _reference(f"{base}.jsonl", trace_data)
         manifest = {
-            "schema_version": 2, "comparison_id": comparison_id, "run_id": spec.run_id, "scenario": "inventory",
+            "schema_version": 2, "comparison_id": comparison_id, "run_id": spec.run_id, "scenario": scenario,
             "broker": broker, "mode": mode, "destination": start["destination"], "status": report.status.value,
             "reason": report.reason, "trace": trace_ref, "readback_refs": list(report.readback_refs), "started": start,
         }

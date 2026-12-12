@@ -416,3 +416,49 @@ def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, dr
     finish = affected.observations[-1]["details"]
     assert finish["phase"] == "source_identity" and finish["source_after"] == changed
     assert not unstarted or all("checkout" in reason for reason in unstarted.values())
+
+
+@pytest.mark.parametrize(("selector", "scenario", "verdict", "code"), (
+    ((), "inventory", "verified", 0),
+    (("--scenario", "inventory"), "inventory", "verified", 0),
+    (("--scenario", "scheduling"), "scheduling", "verified", 0),
+    (("--scenario", "scheduling"), "scheduling", "failed", 1),
+    (("--scenario", "scheduling"), "scheduling", "incomplete", 2),
+))
+def test_broker_comparison_selects_scenario(monkeypatch, capsys, tmp_path, selector, scenario, verdict, code):
+    import json
+    from retry_lab import __main__ as cli, runner
+
+    def compare(project, output, *, root, progress, scenario="inventory"):
+        return {"project": project, "scenario": scenario, "status": verdict}
+
+    monkeypatch.setattr(runner, "run_broker_comparison", compare)
+    assert cli.main(["compare-brokers", "--project", "proof", "--output", str(tmp_path / "out"), *selector]) == code
+    stdout, stderr = capsys.readouterr()
+    assert json.loads(stdout) == {"project": "proof", "scenario": scenario, "status": verdict}
+    assert "RabbitMQ" in stderr and "JetStream" in stderr
+
+
+@pytest.mark.parametrize("in_checkout", (True, False))
+def test_scheduling_comparison_validates_output_before_acquiring_resources(monkeypatch, tmp_path, in_checkout):
+    from retry_lab import __main__ as cli, runner
+
+    root = tmp_path / "checkout"
+    root.mkdir()
+    monkeypatch.chdir(root)
+
+    def unexpected(*_args):
+        pytest.fail("Invalid output reached project acquisition")
+
+    monkeypatch.setattr(runner, "LabEnvironment", unexpected)
+    output = root / "proof" if in_checkout else tmp_path / "absent" / "proof"
+    assert cli.main(["compare-brokers", "--project", "proof", "--scenario", "scheduling",
+                     "--output", str(output)]) == 1
+    assert not output.exists()
+
+
+def test_unsupported_broker_comparison_scenario_is_refused(tmp_path):
+    output = tmp_path / "proof"
+    response = invoke("compare-brokers", "--project", "proof", "--scenario", "unavailable", "--output", str(output))
+    assert response.returncode == 1 and "scenario" in response.stderr and not response.stdout
+    assert not output.exists()

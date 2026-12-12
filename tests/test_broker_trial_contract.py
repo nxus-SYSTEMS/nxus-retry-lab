@@ -45,3 +45,44 @@ def test_initial_inventory_requires_the_actual_fresh_snapshot(changes):
     snapshot = {**seed, "reservations": [], "receipts": [], "results": [], "conflicts": []}
     assert contracts.matches_inventory_seed(snapshot, seed)
     assert not contracts.matches_inventory_seed({**snapshot, **changes}, seed)
+
+
+@pytest.mark.parametrize("broker", ("rabbitmq", "jetstream"))
+@pytest.mark.parametrize("mode", tuple(contracts.ProtectionMode))
+def test_scheduling_comparison_uses_the_same_fixed_slot_and_distinct_native_targets(broker, mode):
+    from pathlib import Path
+    from retry_lab.runner import _load_fixture
+
+    root = Path(__file__).resolve().parents[1]
+    spec = contracts.RunSpec("proof", f"{broker}-{mode.value}", "scheduling", mode,
+                             transport=broker, comparison_id="comparison")
+    data, seed, envelope = _load_fixture(root, spec, broker_comparison=True)
+    assert seed == {}
+    assert data == (root / "scenarios/scheduling.json").read_bytes()
+    assert envelope.schema_version == 1 and envelope.operation_type == "book_appointment"
+    assert envelope.operation_semantics()["payload"]["slot_start_utc"] == "2030-01-15T14:00:00Z"
+    assert set(envelope.payload) == {"patient_id", "provider_id", "location_id", "room_id",
+                                     "equipment_id", "slot_start_utc"}
+    assert set(spec.broker_destination.values()) >= {f"retry-lab-{broker}-{mode.value}"}
+    if broker == "jetstream":
+        with pytest.raises(contracts.ContractError, match="transport"):
+            _load_fixture(root, spec)
+    invalid = contracts.RunSpec("proof", "invalid", "scheduling", mode, fault="precommit-preack",
+                                transport=broker, comparison_id="comparison")
+    with pytest.raises(contracts.ContractError, match="fault"):
+        _load_fixture(root, invalid, broker_comparison=True)
+
+
+def test_scheduling_comparison_rejects_a_nonempty_seed(tmp_path):
+    import json
+    from pathlib import Path
+    from retry_lab.runner import _load_fixture
+
+    root = Path(__file__).resolve().parents[1]
+    fixture = json.loads((root / "scenarios/scheduling.json").read_bytes())
+    fixture["seed"] = {"unexpected": True}
+    changed = tmp_path / "scheduling.json"
+    changed.write_text(json.dumps(fixture))
+    spec = contracts.RunSpec("proof", "trial", "scheduling", contracts.ProtectionMode.PROTECTED, fixture=changed)
+    with pytest.raises(contracts.ContractError, match="fixture"):
+        _load_fixture(root, spec, broker_comparison=True)

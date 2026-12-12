@@ -67,15 +67,20 @@ def source_identity(root: Path) -> dict:
     return {"revision": revision, "working_tree": "dirty" if changes else "clean"}
 
 
-def committed_inventory_fixture_digest(root: Path, revision: str) -> str | None:
-    """Hash the inventory blob stored at the exact revision, straight from Git."""
-    if not _GIT_REVISION.fullmatch(revision):
+def committed_fixture_digest(root: Path, revision: str, scenario: str) -> str | None:
+    """Hash an allowlisted fixture blob at the exact revision without reading the working tree."""
+    if scenario not in ("inventory", "scheduling") or not _GIT_REVISION.fullmatch(revision):
         return None
     try:
-        committed = _git_output(root, "cat-file", "blob", f"{revision}:scenarios/inventory.json")
+        committed = _git_output(root, "cat-file", "blob", f"{revision}:scenarios/{scenario}.json")
     except (OSError, subprocess.SubprocessError):
         return None
     return sha256(committed).hexdigest()
+
+
+def committed_inventory_fixture_digest(root: Path, revision: str) -> str | None:
+    """Keep inventory callers on the original fixture contract."""
+    return committed_fixture_digest(root, revision, "inventory")
 
 
 def dependency_identity(root: Path, *, broker: str | None = None) -> dict:

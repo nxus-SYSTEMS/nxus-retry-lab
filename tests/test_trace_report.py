@@ -349,3 +349,41 @@ def test_legacy_replay_keeps_mode_leg_projection_through_dispatch(tmp_path, scen
     assert directory_view["status"] == "verified" and directory_view["view"] == "recorded_replay"
     assert set(directory_view["legs"]) == {"naive", "protected"}
     assert "slots" not in directory_view
+
+
+def test_committed_fixture_digest_reads_the_selected_allowlisted_git_blob(monkeypatch, tmp_path):
+    from hashlib import sha256
+    from retry_lab import trace
+
+    revision = "a" * 40
+    data = b'{"scenario": "scheduling"}\n'
+    queried = []
+
+    def git(root, *args):
+        queried.append((root, args))
+        return data
+
+    monkeypatch.setattr(trace, "_git_output", git)
+    assert trace.committed_fixture_digest(tmp_path, revision, "scheduling") == sha256(data).hexdigest()
+    assert queried == [(tmp_path, ("cat-file", "blob", f"{revision}:scenarios/scheduling.json"))]
+    assert trace.committed_fixture_digest(tmp_path, revision, "../outside") is None
+    assert len(queried) == 1
+
+
+def test_committed_scheduling_blob_must_exist_at_the_recorded_revision(monkeypatch, tmp_path):
+    from hashlib import sha256
+    from subprocess import CalledProcessError
+    from retry_lab import trace
+
+    revision = "a" * 40
+    checkout_data = b"fixture in checkout"
+    (tmp_path / "scenarios").mkdir()
+    (tmp_path / "scenarios/scheduling.json").write_bytes(checkout_data)
+    monkeypatch.setattr(trace, "_git_output", lambda *_: b"different committed bytes")
+    assert trace.committed_fixture_digest(tmp_path, revision, "scheduling") != sha256(checkout_data).hexdigest()
+
+    def missing(*_args):
+        raise CalledProcessError(1, "git")
+
+    monkeypatch.setattr(trace, "_git_output", missing)
+    assert trace.committed_fixture_digest(tmp_path, revision, "scheduling") is None

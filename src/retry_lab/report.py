@@ -660,6 +660,51 @@ def _inventory_values(checkpoint, row, payload, mode, operation_id):
     return issues
 
 
+def _booking_snapshot(snapshot, payload, operation_id, label, contradictions):
+    """Check the exact appointment and allocation rows witnessed at one phase."""
+    appointments = snapshot["appointments"]
+    expected = {"operation_id": operation_id, "patient_id": payload["patient_id"],
+                "location_id": payload["location_id"], "slot_start_utc": payload["slot_start_utc"]}
+    if len(appointments) != 1 or not _same_fields(expected, appointments[0]):
+        contradictions.append(f"{label} did not contain the single expected appointment.")
+        return None
+    appointment_id = appointments[0]["appointment_id"]
+    expected_allocations = [
+        {"appointment_id": appointment_id, "resource_kind": kind, "resource_id": payload[f"{kind}_id"],
+         "slot_start_utc": payload["slot_start_utc"]}
+        for kind in ("equipment", "patient", "provider", "room")
+    ]
+    if sorted(snapshot["allocations"], key=lambda row: row["resource_kind"]) != expected_allocations:
+        contradictions.append(f"{label} allocation records did not match the four original booking resources.")
+    if snapshot["conflicts"]:
+        contradictions.append(f"{label} contained unexpected identity conflicts.")
+    return appointment_id
+
+
+def _check_booking_result(result, expected_id, label, gaps, contradictions):
+    try:
+        _validate_result_fields(result)
+    except _InvalidEvidence as error:
+        gaps.append(f"{label}: {error}")
+        return
+    if result["status"] != "booked" or set(result) != {"status", "appointment_id"}:
+        contradictions.append(f"{label} did not contain a booked result with its appointment ID.")
+    elif expected_id is not None and result["appointment_id"] != expected_id:
+        contradictions.append(f"{label} recorded a different appointment ID from the original.")
+
+
+def _check_booking_metadata(snapshot, envelope, appointment_id, label, gaps, contradictions):
+    identity = {"operation_type": envelope.operation_type, "operation_id": envelope.operation_id}
+    expected = {**identity, "event_id": envelope.event_id, "logical_consumer_id": "retry-lab"}
+    if snapshot["receipts"] != [expected]:
+        contradictions.append(f"{label} durable receipt did not match the protected booking request.")
+    stored = snapshot["results"]
+    if len(stored) != 1 or not _same_fields(identity, stored[0]):
+        contradictions.append(f"{label} durable result records did not match the protected booking request.")
+    for row in stored:
+        _check_booking_result(row["result"], appointment_id, f"{label} durable result", gaps, contradictions)
+
+
 def _native_broker_delivery(broker, accepted, delivery, destination, number):
     native = delivery["details"]["native"]
     if broker == "rabbitmq":
@@ -719,7 +764,7 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
     from collections import defaultdict
     from signal import SIGKILL
 
-    from .contracts import matches_inventory_seed
+    from .contracts import matches_inventory_seed, matches_scheduling_seed
 
     events = defaultdict(list)
     for row in rows:
@@ -728,18 +773,25 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
     start = _one(events["run_started"], "trial start")
     started = start["details"]
     _require(started["fault"] == "postcommit-preack", "The recorded failure boundary is outside this comparison.")
-    envelope = Envelope(manifest["run_id"], "inventory", **started["request"])
+    scheduling = manifest["scenario"] == "scheduling"
+    protected = manifest["mode"] == "protected"
+    envelope = Envelope(manifest["run_id"], manifest["scenario"], **started["request"])
     payload = envelope.operation_semantics()["payload"]
-    _require(started["seed"] == {"item_id": payload["item_id"], "stock": 10} and payload["quantity"] == 1,
-             "The recorded trial inputs are outside the baseline inventory fixture.")
+    if not scheduling:
+        _require(started["seed"] == {"item_id": payload["item_id"], "stock": 10} and payload["quantity"] == 1,
+                 "The recorded trial inputs are outside the baseline inventory fixture.")
     body_digest = sha256(envelope.to_bytes()).hexdigest()
     identities = {"event_id": envelope.event_id, "operation_id": envelope.operation_id}
 
     initial = _broker_readback(events, "initial")
     _in_order((start, initial, *events["publish_attempted"]))
     _record_broker_readback(proof, initial)
-    _require(matches_inventory_seed(initial["details"]["state"], started["seed"]),
-             "The initial independent inventory did not match a fresh fixture namespace.")
+    if scheduling:
+        _require(matches_scheduling_seed(initial["details"]["state"], started["seed"]),
+                 "The initial independent scheduling scope was not empty.")
+    else:
+        _require(matches_inventory_seed(initial["details"]["state"], started["seed"]),
+                 "The initial independent inventory did not match a fresh fixture namespace.")
     attempt = _one(events["publish_attempted"], "publisher attempt")
     acceptance = _one(events["publish_confirmed"], "publisher acceptance")
     _require(not events["publish_failed"] and _same_fields(identities, attempt["details"])
@@ -763,16 +815,25 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
     _require(all(paired), "First-worker readiness, delivery, commit or result evidence is missing.")
     ready, first, committed, original_result = (pair[0] for pair in paired)
     original_worker = ready["details"]["worker_id"]
-    checkpoint = _one(events["checkpoint_observed"], "postcommit checkpoint")
-    _require(_same_fields({"name": "postcommit-preack", "preceding": "outer_commit"}, checkpoint["details"])
-             and committed["details"]["boundary"] == "outer_transaction",
-             "The named checkpoint was not reached after the outer transaction committed.")
-    _match_broker_worker((first, committed, original_result, checkpoint), original_worker, identities)
+    if not scheduling:
+        checkpoint = _one(events["checkpoint_observed"], "postcommit checkpoint")
+    _require(committed["details"]["boundary"] == "outer_transaction", "The original outer commit was not observed.")
+    _match_broker_worker((first, committed, original_result), original_worker, identities)
     _native_broker_delivery(broker, acceptance, first, destination, 1)
     _require(first["details"]["body_sha256"] == body_digest, "The original delivery does not match the encoded request.")
-    _in_order((acceptance, ready, first, committed, original_result, checkpoint))
-    proof["deliveries"].append({"seq": first["seq"], **first["details"]})
-    proof["application_results"].append({"seq": original_result["seq"], **original_result["details"]})
+    _in_order((acceptance, ready, first, committed, original_result))
+    if scheduling:
+        # A deliberately withheld checkpoint still leaves an attributable publication and first delivery.
+        proof["deliveries"].append({"seq": first["seq"], **first["details"]})
+        proof["application_results"].append({"seq": original_result["seq"], **original_result["details"]})
+        checkpoint = _one(events["checkpoint_observed"], "postcommit checkpoint")
+    _require(_same_fields({"name": "postcommit-preack", "preceding": "outer_commit"}, checkpoint["details"]),
+             "The named checkpoint was not reached after the outer transaction committed.")
+    _match_broker_worker((checkpoint,), original_worker, identities)
+    _in_order((original_result, checkpoint))
+    if not scheduling:
+        proof["deliveries"].append({"seq": first["seq"], **first["details"]})
+        proof["application_results"].append({"seq": original_result["seq"], **original_result["details"]})
 
     parked = _broker_readback(events, "at_checkpoint")
     _in_order((checkpoint, parked))
@@ -782,7 +843,17 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
              "Unexpected exit, acknowledgment or extra delivery preceded the parked checkpoint readback.")
     proof["checkpoint"] = {"seq": checkpoint["seq"], "name": checkpoint["details"]["name"]}
     _record_broker_readback(proof, parked)
-    contradictions.extend(_inventory_values(True, parked, payload, manifest["mode"], envelope.operation_id))
+    before = parked["details"]["state"]
+    if scheduling:
+        appointment_id = _booking_snapshot(before, payload, envelope.operation_id, "Checkpoint", contradictions)
+        _check_booking_result(original_result["details"]["result"], appointment_id, "Original scheduling result",
+                              gaps, contradictions)
+        if original_result["details"]["disposition"] != "applied":
+            contradictions.append("The original scheduling result was not applied.")
+        if protected:
+            _check_booking_metadata(before, envelope, appointment_id, "Checkpoint", gaps, contradictions)
+    else:
+        contradictions.extend(_inventory_values(True, parked, payload, manifest["mode"], envelope.operation_id))
 
     _require(all(len(pair) == 2 for pair in paired),
              "Expected exactly two worker readiness, delivery, commit and result observations.")
@@ -806,6 +877,11 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
     proof["worker_exit"] = {"seq": stopped["seq"], **stopped["details"]}
     proof["deliveries"].append({"seq": replay["seq"], **replay["details"]})
     proof["application_results"].append({"seq": replay_result["seq"], **replay_result["details"]})
+    if scheduling and protected:
+        _check_booking_result(replay_result["details"]["result"], appointment_id, "Protected scheduling replay",
+                              gaps, contradictions)
+        if replay_result["details"]["disposition"] != "replayed":
+            contradictions.append("The protected scheduling result was not replayed.")
 
     ack = _one(events["ack_attempted"], "replacement acknowledgment attempt")
     receipts = events["ack_receipt"]
@@ -823,8 +899,34 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
     recovered = _broker_readback(events, "after_recovery")
     _in_order((ack, *receipts, recovered, *events["run_finished"]))
     _record_broker_readback(proof, recovered)
-    contradictions.extend(_inventory_values(False, recovered, payload, manifest["mode"], envelope.operation_id))
-    before, after = parked["details"]["state"], recovered["details"]["state"]
+    after = recovered["details"]["state"]
+    if scheduling:
+        _booking_snapshot(after, payload, envelope.operation_id, "Recovery", contradictions)
+        if before["appointments"] != after["appointments"]:
+            contradictions.append("Recovery changed the original committed appointment.")
+        if sorted(before["allocations"], key=lambda row: tuple(sorted(row.items()))) != sorted(
+            after["allocations"], key=lambda row: tuple(sorted(row.items()))
+        ):
+            contradictions.append("Recovery changed the original allocation records.")
+        if protected:
+            _check_booking_metadata(after, envelope, appointment_id, "Recovery", gaps, contradictions)
+    else:
+        contradictions.extend(_inventory_values(False, recovered, payload, manifest["mode"], envelope.operation_id))
+        _check_inventory_recovery(manifest, envelope, payload, before, after, original_result, replay_result,
+                                  parked, recovered, gaps, contradictions)
+
+    # Cleanup happens after the readback and cannot erase already-attributed facts.
+    exited = _one([row for row in events["worker_exited"] if row is not stopped],
+                  "confirmed replacement worker exit")
+    _require(_same_fields({"worker_id": replacement, "exit_code": 0, "forced": False}, exited["details"]),
+             "The normal replacement exit was not confirmed.")
+    _in_order((recovered, exited, *events["run_finished"]))
+    _require(not (events["terminal_reject_attempted"] or events["worker_error"]),
+             "An unexpected terminal rejection or worker error occurred during recovery.")
+
+
+def _check_inventory_recovery(manifest, envelope, payload, before, after, original_result, replay_result,
+                              parked, recovered, gaps, contradictions):
     original = before["reservations"]
     if len(original) == 1 and original[0] not in after["reservations"]:
         contradictions.append("Recovery did not retain the original committed reservation.")
@@ -837,21 +939,12 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
             _validate_result_fields(row["result"])
     else:
         matches, observed_payload = _verify_effect(
-            manifest, identities, [parked["details"], recovered["details"]],
+            manifest, {"event_id": envelope.event_id, "operation_id": envelope.operation_id},
+            [parked["details"], recovered["details"]],
             [original_result["details"], replay_result["details"]],
         )
         if not matches or observed_payload != payload:
             contradictions.append("Recovery application result or durable receipt did not match the expected reservation.")
-
-    # Cleanup happens after the readback and cannot erase already-attributed facts.
-    exited = _one([row for row in events["worker_exited"] if row is not stopped],
-                  "confirmed replacement worker exit")
-    _require(_same_fields({"worker_id": replacement, "exit_code": 0, "forced": False}, exited["details"]),
-             "The normal replacement exit was not confirmed.")
-    _in_order((recovered, exited, *events["run_finished"]))
-    _require(not (events["terminal_reject_attempted"] or events["worker_error"]),
-             "An unexpected terminal rejection or worker error occurred during recovery.")
-
 
 def _broker_trial(manifest, rows, *, live=False):
     from .comparison_evidence import SOURCE_CHANGED, EvidenceError, validate_broker_trace

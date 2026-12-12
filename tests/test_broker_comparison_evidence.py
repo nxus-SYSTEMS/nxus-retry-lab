@@ -1021,3 +1021,128 @@ def test_v2_checks_loaded_fixture_against_the_recorded_revision(
             assert slot["status"] == "unstarted"
             assert any("fixture" in gap and "revision" in gap for gap in slot["gaps"])
         assert not any("disagrees" in gap for gap in replay["gaps"])
+
+
+def _scheduling_report(broker="rabbitmq", mode=ProtectionMode.PROTECTED, *, slot="2030-01-15T14:00:00Z"):
+    from copy import deepcopy
+
+    base = _report(broker, mode)
+    spec = replace(base.spec, scenario="scheduling")
+    payload = {"patient_id": "patient-1", "provider_id": "provider-1", "location_id": "location-1",
+               "room_id": "room-1", "equipment_id": "equipment-1", "slot_start_utc": slot}
+    request = {"event_id": "event", "operation_id": "intent", "operation_type": "book_appointment",
+               "payload": payload}
+    expected_slot = "2030-01-15T14:00:00Z"
+    digest = sha256(Envelope(spec.run_id, "scheduling", **request).to_bytes()).hexdigest()
+    appointment = {"appointment_id": f"{spec.run_id}-booking", "operation_id": "intent",
+                   "patient_id": payload["patient_id"], "location_id": payload["location_id"],
+                   "slot_start_utc": expected_slot}
+    allocations = [
+        {"appointment_id": appointment["appointment_id"], "resource_kind": resource,
+         "resource_id": payload[f"{resource}_id"], "slot_start_utc": expected_slot}
+        for resource in ("equipment", "patient", "provider", "room")
+    ]
+    result = {"status": "booked", "appointment_id": appointment["appointment_id"]}
+    rows = deepcopy(base.observations)
+    for row in rows:
+        row["scenario"] = "scheduling"
+        event, details = row["event_type"], row["details"]
+        if event == "run_started":
+            details.update(seed={}, request=request)
+            details["invocation"]["arguments"]["scenario"] = "scheduling"
+        elif event == "delivery_received":
+            details["body_sha256"] = digest
+        elif event == "delivery_result":
+            is_conflict = details["worker_id"] == "replacement" and mode == ProtectionMode.NAIVE
+            details["result"] = {"status": "resource_conflict"} if is_conflict else result.copy()
+        elif event == "readback_observed":
+            state = details["state"]
+            initial = details["phase"] == "initial"
+            state.pop("item_id")
+            state.pop("stock")
+            del state["reservations"]
+            state["appointments"] = [] if initial else [appointment.copy()]
+            state["allocations"] = [] if initial else [item.copy() for item in allocations]
+            for receipt in state["receipts"]:
+                receipt["operation_type"] = "book_appointment"
+            for stored in state["results"]:
+                stored.update(operation_type="book_appointment", result=result.copy())
+    return replace(base, spec=spec, observations=rows)
+
+
+def _scheduling_manifest(report):
+    return {"schema_version": 2, "comparison_id": "comparison", "scenario": "scheduling",
+            "run_id": report.spec.run_id, "broker": report.spec.transport, "mode": report.spec.mode.value,
+            "destination": report.spec.broker_destination, "status": report.status.value,
+            "reason": report.reason, "readback_refs": list(report.readback_refs),
+            "started": report.observations[0]["details"]}
+
+
+@pytest.mark.parametrize("broker,mode", _SLOTS)
+def test_v2_accepts_the_typed_scheduling_trace(broker, mode):
+    report = _scheduling_report(broker, mode)
+    evidence.validate_broker_trace(_scheduling_manifest(report), report.observations)
+
+
+@pytest.mark.parametrize("substitution", ("manifest", "trace", "invocation", "snapshot", "result"))
+def test_v2_refuses_cross_scenario_scheduling_attribution(substitution):
+    report = _scheduling_report()
+    manifest = _scheduling_manifest(report)
+    rows = report.observations
+    if substitution == "manifest":
+        manifest["scenario"] = "inventory"
+    elif substitution == "trace":
+        rows[1]["scenario"] = "inventory"
+    elif substitution == "invocation":
+        manifest["started"]["invocation"]["arguments"].pop("scenario")
+    elif substitution == "snapshot":
+        rows[1]["details"]["state"] = _report().observations[1]["details"]["state"]
+    else:
+        next(row for row in rows if row["event_type"] == "delivery_result")["details"]["result"] = {
+            "status": "reserved", "reservation_id": "other"
+        }
+    with pytest.raises(evidence.EvidenceError):
+        evidence.validate_broker_trace(manifest, rows)
+
+
+def test_v2_writes_and_reads_a_scheduling_matrix(tmp_path):
+    index = write_broker_comparison(tmp_path, "comparison", [_scheduling_report(*slot) for slot in _SLOTS],
+                                   scenario="scheduling", fixture_sha256=_FIXTURE, source=_SOURCE)
+    assert evidence.load_broker_index(tmp_path) == index
+    assert index["scenario"] == "scheduling"
+    for broker, mode in _SLOTS:
+        manifest, rows = evidence.load_broker_trial(tmp_path, index, broker, mode.value)
+        assert manifest["scenario"] == "scheduling" and all(row["scenario"] == "scheduling" for row in rows)
+    index["scenario"] = "inventory"
+    with pytest.raises(evidence.EvidenceError, match="manifest"):
+        evidence.load_broker_trial(tmp_path, index, "rabbitmq", "protected")
+
+
+@pytest.mark.parametrize("broker", ("rabbitmq", "jetstream"))
+def test_protected_scheduling_proves_original_commit_and_replay(broker):
+    report = _scheduling_report(broker, slot="2030-01-15T09:00:00-05:00")
+    checked = verification.verify_broker_trial(_scheduling_manifest(report), report.observations)
+    assert checked["status"] == "verified", checked["gaps"]
+    proof = checked["proof"]
+    assert proof["readbacks"]["initial"]["appointments"] == []
+    assert proof["readbacks"]["at_checkpoint"]["allocations"] == proof["readbacks"]["after_recovery"]["allocations"]
+    [original] = proof["readbacks"]["at_checkpoint"]["appointments"]
+    assert proof["application_results"][1]["result"] == {"status": "booked", "appointment_id": original["appointment_id"]}
+    assert proof["acknowledgment"]["receipt"] == ("confirmed" if broker == "jetstream" else "unknown")
+
+
+def test_scheduling_retains_proven_contradictions_alongside_a_result_gap():
+    report = _scheduling_report()
+    rows = report.observations
+    recovery = next(row["details"]["state"] for row in rows if row["event_type"] == "readback_observed"
+                    and row["details"]["phase"] == "after_recovery")
+    recovery["allocations"][0]["resource_id"] = "other-equipment"
+    recovery["results"][0]["result"].pop("appointment_id")
+    replay = next(row["details"] for row in rows if row["event_type"] == "delivery_result"
+                  and row["details"]["worker_id"] == "replacement")
+    replay["result"]["appointment_id"] = "another-booking"
+    checked = verification.verify_broker_trial(_scheduling_manifest(report), rows)
+    assert checked["status"] == "incomplete" and checked["committed_effect"] == "unknown"
+    assert any("record ID" in gap for gap in checked["gaps"])
+    assert any("allocation" in issue for issue in checked["contradictions"])
+    assert any("different appointment ID" in issue for issue in checked["contradictions"])

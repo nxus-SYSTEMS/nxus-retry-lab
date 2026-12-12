@@ -246,6 +246,18 @@ class RunSpec:
     transport: str = "rabbitmq"
     comparison_id: str | None = None
 
+    def validate_scope(self, *, broker_comparison: bool) -> None:
+        """Keep the scheduling comparison on the same postcommit boundary on both brokers."""
+        transport_allowed = self.transport == "rabbitmq" or (
+            broker_comparison and self.transport == "jetstream"
+        )
+        fault_allowed = self.fault == "postcommit-preack" or (
+            not broker_comparison and self.scenario == "inventory"
+            and self.mode == ProtectionMode.PROTECTED and self.fault == "precommit-preack"
+        )
+        if self.scenario not in _OPERATIONS or not transport_allowed or not fault_allowed:
+            raise ContractError("unsupported scenario, fault or transport")
+
     @property
     def destination(self) -> str:
         return f"retry-lab-{self.run_id}"
@@ -271,6 +283,14 @@ def matches_inventory_seed(state: dict, seed: dict) -> bool:
         and state.get("item_id") == seed.get("item_id")
         and all(state.get(key) == [] for key in ("reservations", "receipts", "results", "conflicts"))
     )
+
+
+SCHEDULING_STATE_LISTS = ("appointments", "allocations", "receipts", "results", "conflicts")
+
+
+def matches_scheduling_seed(state: dict, seed: dict) -> bool:
+    """Verify the independent read of a freshly initialized booking scope."""
+    return seed == {} and all(state.get(key) == [] for key in SCHEDULING_STATE_LISTS)
 
 
 @dataclass(frozen=True)

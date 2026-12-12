@@ -244,3 +244,48 @@ def test_broker_trial_keeps_final_readback_when_optional_receipt_outlives_its_bu
     kinds = [row["event_type"] for row in report.observations]
     assert "ack_attempted" in kinds and "ack_receipt" not in kinds
     assert report.observations[report.readback_refs[-1] - 1]["details"]["phase"] == "after_recovery"
+
+
+@pytest.mark.parametrize("nonempty", (False, True))
+def test_scheduling_uses_an_independent_empty_read_and_keeps_the_exact_request(monkeypatch, tmp_path, nonempty):
+    fixture = json.loads((ROOT / "scenarios/scheduling.json").read_bytes())
+    exact_slot = "2030-01-15T09:00:00-05:00"
+    fixture["requests"][0]["payload"]["slot_start_utc"] = exact_slot
+    path = tmp_path / "scheduling.json"
+    path.write_text(json.dumps(fixture))
+    spec = RunSpec("proof", "new-trial", "scheduling", ProtectionMode.PROTECTED, fixture=path,
+                   comparison_id="new-comparison")
+    reads, published = [], []
+
+    class FakeStore:
+        def __init__(self, dsn):
+            pass
+
+        def initialize(self, run_id, scenario, seed, *, mode, deadline):
+            assert (run_id, scenario, seed, mode) == (spec.run_id, spec.scenario, {}, spec.mode)
+
+        def readback(self, run_id, scenario, *, deadline):
+            reads.append((run_id, scenario, deadline))
+            return {"appointments": [{}] if nonempty else [], "allocations": [],
+                    "receipts": [], "results": [], "conflicts": []}
+
+    async def publish(_lab, _queue, envelope, _attempt, _wait, *, broker, on_attempt):
+        assert reads and broker == "rabbitmq"
+        on_attempt()
+        published.append(json.loads(envelope.to_bytes()))
+        raise TimeoutError
+
+    monkeypatch.setattr(runner, "Store", FakeStore)
+    monkeypatch.setattr(runner, "_publish", publish)
+    monkeypatch.setattr(runner, "monotonic", lambda: 100.0)
+    report = runner._observe_run(spec, ROOT, SimpleNamespace(db_dsn="local", images={}), broker_comparison=True)
+    assert reads == [(spec.run_id, spec.scenario, 105.0)]
+    assert report.status == "incomplete"
+    assert report.observations[0]["details"]["request"]["payload"]["slot_start_utc"] == exact_slot
+    assert report.observations[1]["details"]["phase"] == "initial"
+    if nonempty:
+        assert not published and "starting scheduling scope" in report.reason
+    else:
+        assert published[0]["payload"]["slot_start_utc"] == exact_slot
+        assert report.observations[-1]["details"]["deadline_exceeded"] is True
+        assert report.observations[-1]["details"]["phase"] == "publish"

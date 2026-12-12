@@ -17,7 +17,7 @@ from . import report as proof
 from .comparison_evidence import BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, SOURCE_CHANGED, write_broker_comparison
 from .contracts import (
     ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus,
-    matches_inventory_seed,
+    matches_inventory_seed, matches_scheduling_seed,
 )
 from .environment import EnvironmentError, EnvironmentTimeout, LabEndpoints, LabEnvironment
 from .store import Store
@@ -215,15 +215,7 @@ class Worker:
 def _load_fixture(
     root: Path, spec: RunSpec, *, broker_comparison: bool = False,
 ) -> tuple[bytes, dict, Envelope]:
-    faults = {_POSTCOMMIT}
-    if spec.scenario == "inventory" and spec.mode == ProtectionMode.PROTECTED:
-        faults.add(_PRECOMMIT)
-    jetstream_inventory = (
-        broker_comparison and spec.transport == "jetstream" and spec.scenario == "inventory" and spec.fault == _POSTCOMMIT
-    )
-    if (spec.transport != "rabbitmq" and not jetstream_inventory
-            or spec.scenario not in {"inventory", "scheduling"} or spec.fault not in faults):
-        raise ContractError("unsupported scenario, fault or transport")
+    spec.validate_scope(broker_comparison=broker_comparison)
     fixture = spec.fixture or (root / "scenarios" / f"{spec.scenario}.json")
     try:
         data = fixture.read_bytes()
@@ -232,6 +224,8 @@ def _load_fixture(
         if parsed["scenario"] != spec.scenario:
             raise ValueError("scenario mismatch")
         seed = parsed["seed"]
+        if broker_comparison and spec.scenario == "scheduling" and seed != {}:
+            raise ValueError("the scheduling comparison starts with an empty seed")
         envelope = Envelope(run_id=spec.run_id, scenario=spec.scenario, **request)
         envelope.operation_semantics()
     except (OSError, ValueError, KeyError, TypeError):
@@ -331,12 +325,16 @@ def _observe_run(
             seed=seed,
             request={
                 "event_id": envelope.event_id, "operation_id": envelope.operation_id,
-                **envelope.operation_semantics(),
+                "operation_type": envelope.operation_type,
+                # The wire digest binds the exact request. Semantic comparison uses the normalized slot.
+                "payload": dict(envelope.payload) if spec.scenario == "scheduling" else expected_payload,
             },
             invocation={"command": "retry-lab compare-brokers", "arguments": {
                 "project": spec.project, "output": "<fresh-output>",
             }},
         )
+        if spec.scenario == "scheduling":
+            started["invocation"]["arguments"]["scenario"] = spec.scenario
         started["deadlines_seconds"]["replacement_handling"] = _REPLACEMENT_HANDLING_LIMIT
         if spec.transport == "jetstream":
             started["deadlines_seconds"]["ack_wait"] = 30.0
@@ -347,7 +345,7 @@ def _observe_run(
     deadline_exceeded = False
 
     def readback(name: str) -> dict:
-        options = {"include_inventory_item": True} if broker_comparison else {}
+        options = {"include_inventory_item": True} if broker_comparison and spec.scenario == "inventory" else {}
         state = store.readback(spec.run_id, spec.scenario, deadline=phase_deadline(name, _SQL_LIMIT), **options)
         observed = {"phase": name, "state": state, "provenance": "independent_postgresql"}
         if broker_comparison:
@@ -371,8 +369,13 @@ def _observe_run(
     try:
         store.initialize(spec.run_id, spec.scenario, seed, mode=spec.mode,
                          deadline=phase_deadline("initialize", _SQL_LIMIT))
-        if broker_comparison and not matches_inventory_seed(readback("initial"), seed):
-            raise IncompleteRun("The independently observed starting inventory does not match the fixture.")
+        if broker_comparison:
+            initial = readback("initial")
+            if spec.scenario == "scheduling":
+                if not matches_scheduling_seed(initial, seed):
+                    raise IncompleteRun("The independently observed starting scheduling scope is not empty.")
+            elif not matches_inventory_seed(initial, seed):
+                raise IncompleteRun("The independently observed starting inventory does not match the fixture.")
         attempt = uuid4().hex
         published = {"attempt_id": attempt, "event_id": envelope.event_id,
                      "operation_id": envelope.operation_id,
