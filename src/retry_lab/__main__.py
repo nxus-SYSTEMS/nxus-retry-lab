@@ -32,6 +32,7 @@ def _parser() -> Parser:
         if name == "start":
             command.add_argument("--profile", choices=["broker-comparison"])
         if name == "compare-brokers":
+            command.add_argument("--scenario", choices=("inventory", "scheduling"), default="inventory")
             command.add_argument("--output", type=Path, required=True)
         if name in ("run", "compare"):
             command.add_argument("--scenario", choices=["inventory", "scheduling"], required=True)
@@ -90,10 +91,12 @@ def main(argv: list[str] | None = None) -> int:
             scope = LabEnvironment(root).reset(args.project, args.confirm, on_scope=_scope)
             outcome = {"status": "removed", "project": scope.project}
         elif args.command == "compare-brokers":
-            _progress("Comparing RabbitMQ and JetStream on the owned local lab.")
+            subject = " on" if args.scenario == "inventory" else " scheduling on"
+            _progress(f"Comparing RabbitMQ and JetStream{subject} the owned local lab.")
             from .runner import run_broker_comparison
 
-            outcome = run_broker_comparison(args.project, args.output, root=root, progress=_progress)
+            scenario_options = {"scenario": args.scenario} if args.scenario == "scheduling" else {}
+            outcome = run_broker_comparison(args.project, args.output, root=root, progress=_progress, **scenario_options)
         elif args.command == "compare":
             _progress("Comparing two runs against the owned local lab.")
             from .runner import run_comparison

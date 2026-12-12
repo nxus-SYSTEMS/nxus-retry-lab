@@ -59,3 +59,57 @@ def test_scheduling_protected_pair_preserves_each_original_booking(comparison_la
         _assert_booking_trial(run.observations, spec.mode)
         assert spec.destination not in destinations
         destinations.add(spec.destination)
+
+
+def test_scheduling_public_four_trial_comparison_and_scoped_reset(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    from retry_lab.comparison_evidence import SLOTS, load_broker_index, load_broker_trial
+    from conftest import owned_lab_project
+    from test_broker_comparison import _bundle_bytes, _cli, _offline_report, _project_resources
+
+    output = tmp_path / "complete"
+    with owned_lab_project() as (_, separate), owned_lab_project() as (_, target):
+        profile = "broker-comparison"
+        unrelated = _project_resources(separate.project, profile)
+        assert unrelated
+        command = [
+            sys.executable, "-m", "retry_lab", "compare-brokers", "--project", target.project,
+            "--scenario", "scheduling", "--output", str(output),
+        ]
+        result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, timeout=4 * 215 + 60)
+        assert result.returncode == 0, result.stderr + result.stdout
+        index = load_broker_index(output)
+        assert json.loads(result.stdout) == index and index["status"] == "verified"
+        assert index["scenario"] == "scheduling"
+        destinations, run_ids = set(), set()
+        for broker, mode in SLOTS:
+            manifest, rows = load_broker_trial(output, index, broker, mode)
+            assert manifest["status"] == "verified"
+            _assert_booking_trial(rows, ProtectionMode(mode))
+            first, replacement = _observed(rows, "delivery_received")
+            if broker == "rabbitmq":
+                assert [first["native"]["redelivered"], replacement["native"]["redelivered"]] == [False, True]
+            else:
+                assert [first["native"]["delivery_count"], replacement["native"]["delivery_count"]] == [1, 2]
+                for key in ("stream", "consumer", "stream_sequence"):
+                    assert first["native"][key] == replacement["native"][key]
+            run_ids.add(manifest["run_id"])
+            destinations.add(tuple(sorted(manifest["destination"].items())))
+        assert len(run_ids) == len(destinations) == 4
+        retained = _bundle_bytes(output)
+        wrong = _cli("reset", "--project", target.project, "--confirm", target.project, cwd=tmp_path)
+        assert wrong.returncode == 1 and _project_resources(target.project, profile)
+        assert _cli("reset", "--project", target.project, "--confirm", separate.project).returncode == 1
+        result = _cli("reset", "--project", target.project, "--confirm", target.project)
+        assert result.returncode == 0, result.stderr
+        assert not _project_resources(target.project, profile)
+        assert _project_resources(separate.project, profile) == unrelated
+
+    replay = _offline_report(output)
+    assert replay.returncode == 0, replay.stdout + replay.stderr
+    summary = json.loads(replay.stdout)
+    assert (summary["view"], summary["status"], summary["scenario"]) == ("recorded_replay", "verified", "scheduling")
+    assert _bundle_bytes(output) == retained

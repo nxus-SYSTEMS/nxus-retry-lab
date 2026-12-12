@@ -14,7 +14,11 @@ from time import monotonic
 from uuid import uuid4
 
 from . import report as proof
-from .comparison_evidence import BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, SOURCE_CHANGED, write_broker_comparison
+from . import trace
+from .comparison_evidence import (
+    BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, SCHEDULING_FIXTURE_SOURCE_UNVERIFIED, SOURCE_CHANGED,
+    write_broker_comparison,
+)
 from .contracts import (
     ContractError, Envelope, ProtectionMode, PublishStatus, RunReport, RunSpec, RunStatus,
     matches_inventory_seed, matches_scheduling_seed,
@@ -553,14 +557,14 @@ def run_comparison(
 
 
 def run_broker_comparison(
-    project: str, output: Path, *, root: Path | None = None,
+    project: str, output: Path, *, scenario: str = "inventory", root: Path | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> dict:
     root = (root or Path.cwd()).resolve()
     destination = validate_output(Path(output), root)
     comparison_id = uuid4().hex
     specs = [
-        RunSpec(project, uuid4().hex, "inventory", ProtectionMode(mode),
+        RunSpec(project, uuid4().hex, scenario, ProtectionMode(mode),
                 transport=broker, comparison_id=comparison_id)
         for broker in BROKERS for mode in MODES
     ]
@@ -568,14 +572,18 @@ def run_broker_comparison(
     raw, seed, exemplar = _load_fixture(root, specs[0], broker_comparison=True)
     fixture_source = source_identity(root)
     source_after = fixture_source if fixture_source != source else None
-    if (seed != {"item_id": exemplar.payload["item_id"], "stock": 10}
-            or type(seed["stock"]) is not int or exemplar.payload["quantity"] != 1):
+    if scenario == "inventory" and (seed != {"item_id": exemplar.payload["item_id"], "stock": 10}
+                                    or type(seed["stock"]) is not int or exemplar.payload["quantity"] != 1):
         raise ContractError("The comparison requires the ten-unit inventory seed and a one-unit request.")
     fixture_digest = sha256(raw).hexdigest()
-    fixture_source_unverified = (
-        source_after is None and source["working_tree"] == "clean"
-        and committed_inventory_fixture_digest(root, source["revision"]) != fixture_digest
-    )
+    fixture_gap = None
+    if source_after is None and source["working_tree"] == "clean":
+        if scenario == "scheduling":
+            committed = trace.committed_fixture_digest(root, source["revision"], scenario)
+            if committed != fixture_digest:
+                fixture_gap = SCHEDULING_FIXTURE_SOURCE_UNVERIFIED
+        elif committed_inventory_fixture_digest(root, source["revision"]) != fixture_digest:
+            fixture_gap = FIXTURE_SOURCE_UNVERIFIED
 
     reports = []
     unstarted = {}
@@ -603,9 +611,7 @@ def run_broker_comparison(
 
     with LabEnvironment(root).comparison(project) as session:
         output_root = create_output(destination, root)
-        unavailable = check_source()
-        if unavailable is None and fixture_source_unverified:
-            unavailable = FIXTURE_SOURCE_UNVERIFIED
+        unavailable = check_source() or fixture_gap
         if unavailable is None:
             try:
                 lab = session.ready()
@@ -635,10 +641,11 @@ def run_broker_comparison(
                 except EnvironmentError as error:
                     unavailable = str(error)
         check_source()
+        scenario_options = {"scenario": scenario} if scenario == "scheduling" else {}
         return write_broker_comparison(
             output_root, comparison_id, reports, fixture_sha256=fixture_digest,
             source=source, unstarted=unstarted, source_after=source_after,
-            check_source=lambda: source_identity(root),
+            check_source=lambda: source_identity(root), **scenario_options,
         )
 
 

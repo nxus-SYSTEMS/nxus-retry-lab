@@ -693,7 +693,11 @@ def _check_booking_result(result, expected_id, label, gaps, contradictions):
         contradictions.append(f"{label} recorded a different appointment ID from the original.")
 
 
-def _check_booking_metadata(snapshot, envelope, appointment_id, label, gaps, contradictions):
+def _check_booking_metadata(snapshot, envelope, appointment_id, label, protected, gaps, contradictions):
+    if not protected:
+        if snapshot["receipts"] or snapshot["results"]:
+            contradictions.append(f"{label} naïve booking contained protected receipt or result records.")
+        return
     identity = {"operation_type": envelope.operation_type, "operation_id": envelope.operation_id}
     expected = {**identity, "event_id": envelope.event_id, "logical_consumer_id": "retry-lab"}
     if snapshot["receipts"] != [expected]:
@@ -850,8 +854,7 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
                               gaps, contradictions)
         if original_result["details"]["disposition"] != "applied":
             contradictions.append("The original scheduling result was not applied.")
-        if protected:
-            _check_booking_metadata(before, envelope, appointment_id, "Checkpoint", gaps, contradictions)
+        _check_booking_metadata(before, envelope, appointment_id, "Checkpoint", protected, gaps, contradictions)
     else:
         contradictions.extend(_inventory_values(True, parked, payload, manifest["mode"], envelope.operation_id))
 
@@ -877,11 +880,20 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
     proof["worker_exit"] = {"seq": stopped["seq"], **stopped["details"]}
     proof["deliveries"].append({"seq": replay["seq"], **replay["details"]})
     proof["application_results"].append({"seq": replay_result["seq"], **replay_result["details"]})
-    if scheduling and protected:
-        _check_booking_result(replay_result["details"]["result"], appointment_id, "Protected scheduling replay",
-                              gaps, contradictions)
-        if replay_result["details"]["disposition"] != "replayed":
-            contradictions.append("The protected scheduling result was not replayed.")
+    if scheduling:
+        details = replay_result["details"]
+        if protected:
+            _check_booking_result(details["result"], appointment_id, "Protected scheduling replay", gaps, contradictions)
+            if details["disposition"] != "replayed":
+                contradictions.append("The protected scheduling result was not replayed.")
+        else:
+            try:
+                _validate_result_fields(details["result"])
+            except _InvalidEvidence as error:
+                gaps.append(f"Naïve scheduling replay: {error}")
+            else:
+                if details["result"] != {"status": "resource_conflict"} or details["disposition"] != "applied":
+                    contradictions.append("Naïve scheduling replay did not return an applied resource_conflict.")
 
     ack = _one(events["ack_attempted"], "replacement acknowledgment attempt")
     receipts = events["ack_receipt"]
@@ -908,8 +920,7 @@ def _broker_effects(manifest, rows, proof, gaps, contradictions):
             after["allocations"], key=lambda row: tuple(sorted(row.items()))
         ):
             contradictions.append("Recovery changed the original allocation records.")
-        if protected:
-            _check_booking_metadata(after, envelope, appointment_id, "Recovery", gaps, contradictions)
+        _check_booking_metadata(after, envelope, appointment_id, "Recovery", protected, gaps, contradictions)
     else:
         contradictions.extend(_inventory_values(False, recovered, payload, manifest["mode"], envelope.operation_id))
         _check_inventory_recovery(manifest, envelope, payload, before, after, original_result, replay_result,
@@ -984,15 +995,17 @@ def verify_broker_trial(manifest: dict, rows, *, live: bool = False) -> dict:
     return result
 
 
-def _shared_trial_scope(started):
+def _shared_trial_scope(started, scenario):
     dependencies = dict(started["dependencies"])
     dependencies["packages"] = {key: value for key, value in dependencies["packages"].items() if key != "nats-py"}
     deadlines = {key: value for key, value in started["deadlines_seconds"].items() if key != "ack_wait"}
     request = started["request"]
+    canonical = (Envelope(started["namespace"], scenario, **request).operation_semantics()
+                 if scenario == "scheduling" else {key: request[key] for key in ("operation_type", "payload")})
     return {
         "project": started["invocation"]["arguments"]["project"], "source and revision": started["source"],
         "fixture digest": started["fixture_sha256"], "fault": started["fault"], "seed": started["seed"],
-        "canonical request": {key: request[key] for key in ("operation_type", "payload")},
+        "canonical request": canonical,
         "common dependencies": dependencies, "PostgreSQL image": started["images"]["postgres"],
         "shared deadlines": deadlines,
     }
@@ -1050,9 +1063,9 @@ def verify_broker_comparison(index: dict, trials, *, unavailable=None) -> dict:
             output["contradictions"].extend(f"{label} · {text}" for text in result["contradictions"])
 
     if scopes:
-        first_scope = _shared_trial_scope(scopes[0][1])
+        first_scope, *others = [_shared_trial_scope(started, index["scenario"]) for _, started in scopes]
         for field, value in first_scope.items():
-            if any(_shared_trial_scope(started)[field] != value for _, started in scopes[1:]):
+            if any(scope[field] != value for scope in others):
                 output["gaps"].append(f"Comparison trials disagree on recorded {field}.")
         for broker in BROKERS:
             service_scopes = [_broker_service_scope(broker, started) for candidate, started in scopes if candidate == broker]
@@ -1134,7 +1147,8 @@ def _incomplete_broker_phase(checked: dict, rows: list[dict]) -> str | None:
 
 def _read_v2_comparison(root: Path, index: dict) -> dict:
     from .comparison_evidence import (
-        BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, VERDICT_REASONS, EvidenceError, broker_source_scope,
+        BROKERS, FIXTURE_SOURCE_UNVERIFIED, MODES, SCHEDULING_FIXTURE_SOURCE_UNVERIFIED, VERDICT_REASONS,
+        EvidenceError, broker_source_scope,
         load_broker_trial, read_broker_report, render_broker_report, validate_broker_index,
     )
 
@@ -1185,7 +1199,10 @@ def _read_v2_comparison(root: Path, index: dict) -> dict:
                 integrity.append("The recorded comparison report disagrees with recomputed evidence.")
 
     phases = {"source_identity"} if "source_after" in index else set()
-    unstarted_phases = {_READINESS_TIMEOUT: "service_readiness", FIXTURE_SOURCE_UNVERIFIED: "source_identity"}
+    unstarted_phases = {
+        _READINESS_TIMEOUT: "service_readiness", FIXTURE_SOURCE_UNVERIFIED: "source_identity",
+        SCHEDULING_FIXTURE_SOURCE_UNVERIFIED: "source_identity",
+    }
     for broker in BROKERS:
         for mode in MODES:
             key = broker, mode

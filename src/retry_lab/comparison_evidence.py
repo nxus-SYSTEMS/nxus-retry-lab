@@ -25,6 +25,10 @@ FIXTURE_SOURCE_UNVERIFIED = (
     "The loaded inventory fixture could not be verified against the recorded revision. "
     "Preserve the evidence and use a fresh reviewed checkout."
 )
+SCHEDULING_FIXTURE_SOURCE_UNVERIFIED = (
+    "The loaded scheduling fixture could not be verified against the recorded revision. "
+    "Preserve the evidence and use a fresh reviewed checkout."
+)
 VERDICT_REASONS = {
     "verified": None,
     "failed": "One or more trials contradict the expected results.",

@@ -216,10 +216,10 @@ def test_standalone_readiness_timeout_preserves_incomplete_run(tmp_path, monkeyp
     manifest = json.loads((out / "protected.manifest.json").read_text())
     assert manifest["started"] == {} and not manifest["readback_refs"]
 
-def test_compare_brokers_offers_fixed_inventory_help_and_refuses_in_checkout_output():
+def test_compare_brokers_lists_scenarios_and_refuses_in_checkout_output():
     help_result = invoke("compare-brokers", "--help")
     assert help_result.returncode == 0 and "--project" in help_result.stdout
-    assert "--scenario" not in help_result.stdout
+    assert "--scenario {inventory,scheduling}" in help_result.stdout
     output = ROOT / "prohibited-comparison-output"
     result = invoke("compare-brokers", "--project", "not-started", "--output", str(output))
     assert result.returncode == 1 and "outside the checkout" in result.stderr
@@ -362,8 +362,9 @@ def test_comparison_continues_only_while_its_owned_scope_is_usable(monkeypatch, 
     assert len(unstarted) == (3 if loses_ownership else 0)
 
 
+@pytest.mark.parametrize("scenario", ("inventory", "scheduling"))
 @pytest.mark.parametrize(("drift_slot", "final_only"), ((2, False), (4, False), (4, True)))
-def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, drift_slot, final_only):
+def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, drift_slot, final_only, scenario):
     from contextlib import contextmanager
     from hashlib import sha256
     from retry_lab import runner
@@ -398,16 +399,19 @@ def test_comparison_detects_source_drift_before_export(monkeypatch, tmp_path, dr
             {"event_type": "run_finished", "details": {"status": "verified", "reason": None}},
         ))
 
-    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted, source_after, check_source):
+    def write(root, comparison_id, reports, *, fixture_sha256, source, unstarted, source_after, check_source, scenario='inventory'):
         return reports, unstarted
 
-    digest = sha256((ROOT / "scenarios/inventory.json").read_bytes()).hexdigest()
+    digest = sha256((ROOT / f"scenarios/{scenario}.json").read_bytes()).hexdigest()
     monkeypatch.setattr(runner, "source_identity", source_identity)
     monkeypatch.setattr(runner, "committed_inventory_fixture_digest", lambda *_: digest)
+    monkeypatch.setattr("retry_lab.trace.committed_fixture_digest", lambda *_: digest)
     monkeypatch.setattr(runner.LabEnvironment, "comparison", comparison)
     monkeypatch.setattr(runner, "_observe_run", observe)
     monkeypatch.setattr(runner, "write_broker_comparison", write)
-    reports, unstarted = runner.run_broker_comparison("proof", tmp_path / "capture", root=ROOT)
+    selector = {"scenario": scenario} if scenario == "scheduling" else {}
+    reports, unstarted = runner.run_broker_comparison("proof", tmp_path / "capture", root=ROOT, **selector)
+    assert all(trial.spec.scenario == scenario for trial in reports)
     assert len(reports) == drift_slot and len(unstarted) == 4 - drift_slot
     assert all(trial.status is RunStatus.VERIFIED for trial in reports[:-1])
     affected = reports[-1]
@@ -462,3 +466,34 @@ def test_unsupported_broker_comparison_scenario_is_refused(tmp_path):
     response = invoke("compare-brokers", "--project", "proof", "--scenario", "unavailable", "--output", str(output))
     assert response.returncode == 1 and "scenario" in response.stderr and not response.stdout
     assert not output.exists()
+
+
+@pytest.mark.parametrize("committed", (None, "a" * 64))
+def test_scheduling_fixture_provenance_refusal_keeps_four_diagnostic_slots(monkeypatch, tmp_path, committed):
+    from contextlib import contextmanager
+    import json
+    from retry_lab import runner
+
+    @contextmanager
+    def comparison(self, project):
+        class Owned:
+            def ready(self):
+                pytest.fail("An unverified fixture reached readiness")
+        yield Owned()
+
+    stamp = {"revision": "e" * 40, "working_tree": "clean"}
+    monkeypatch.setattr(runner, "source_identity", lambda _root: stamp)
+    monkeypatch.setattr("retry_lab.trace.committed_fixture_digest", lambda *_: committed)
+    monkeypatch.setattr(runner.LabEnvironment, "comparison", comparison)
+    output = tmp_path / "diagnostic"
+    emitted = runner.run_broker_comparison("proof", output, root=ROOT, scenario="scheduling")
+    assert emitted["source_scope"] == "diagnostic"
+    assert emitted["scenario"] == "scheduling" and emitted["status"] == "incomplete"
+    all_slots = [slot for modes in emitted["slots"].values() for slot in modes.values()]
+    assert len(all_slots) == 4 and all(slot["status"] == "unstarted" for slot in all_slots)
+    assert all("scheduling fixture" in slot["reason"] for slot in all_slots)
+    result = invoke("report", "--input", str(output))
+    assert result.returncode == 2
+    replay = json.loads(result.stdout)
+    assert replay["source_scope"] == "diagnostic"
+    assert replay["incomplete_phase"] == "source_identity"

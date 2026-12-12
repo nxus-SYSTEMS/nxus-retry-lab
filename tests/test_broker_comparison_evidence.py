@@ -869,9 +869,10 @@ def test_source_drift_keeps_v2_readbacks_but_prevents_committed_qualification(tm
     assert replay["slots"]["rabbitmq"]["protected"]["status"] == "verified"
 
 
+@pytest.mark.parametrize("scenario", ("inventory", "scheduling"))
 @pytest.mark.parametrize("change_during", ("fixture", "trial artifact", "rendered report", "staged index"))
 def test_v2_source_drift_during_fixture_or_artifact_write_is_diagnostic(
-    change_during, tmp_path, monkeypatch, capsys,
+    change_during, tmp_path, monkeypatch, capsys, scenario,
 ):
     from contextlib import contextmanager
     from types import SimpleNamespace
@@ -900,7 +901,8 @@ def test_v2_source_drift_during_fixture_or_artifact_write_is_diagnostic(
 
     def observe(spec, _root, _lab, *, prepared, comparison_source, **_options):
         observed_trials.append(spec)
-        trial = _report(spec.transport, spec.mode, run_id=spec.run_id)
+        trial = (_scheduling_report(spec.transport, spec.mode) if scenario == "scheduling"
+                 else _report(spec.transport, spec.mode, run_id=spec.run_id))
         started = trial.observations[0]["details"]
         started["fixture_sha256"] = sha256(prepared[0]).hexdigest()
         started["source"] = comparison_source
@@ -921,16 +923,18 @@ def test_v2_source_drift_during_fixture_or_artifact_write_is_diagnostic(
 
     monkeypatch.setattr(evidence.os, "fsync", sync_index)
     monkeypatch.setattr(runner.LabEnvironment, "comparison", session)
-    digest = sha256((checkout / "scenarios/inventory.json").read_bytes()).hexdigest()
+    digest = sha256((checkout / f"scenarios/{scenario}.json").read_bytes()).hexdigest()
     monkeypatch.setattr(runner, "source_identity", lambda _: source)
     monkeypatch.setattr(runner, "committed_inventory_fixture_digest", lambda *_: digest)
+    monkeypatch.setattr("retry_lab.trace.committed_fixture_digest", lambda *_: digest)
     monkeypatch.setattr(runner, "_load_fixture", load)
     monkeypatch.setattr(runner, "_observe_run", observe)
     monkeypatch.setattr(runner, "uuid4", lambda: SimpleNamespace(hex=next(identities)))
     monkeypatch.setattr(evidence, "_write_artifact", write)
 
     target = tmp_path / "export"
-    live = runner.run_broker_comparison("fixture-project", target, root=checkout)
+    options = {"scenario": scenario} if scenario == "scheduling" else {}
+    live = runner.run_broker_comparison("fixture-project", target, root=checkout, **options)
     code, replay = _replay_cli(target, capsys)
     assert code == 2 and live["status"] == replay["status"] == "incomplete"
     assert live["source_scope"] == replay["source_scope"] == "diagnostic"
@@ -945,7 +949,11 @@ def test_v2_source_drift_during_fixture_or_artifact_write_is_diagnostic(
     else:
         assert len(observed_trials) == 4
         assert slot["status"] == "verified"
-        assert slot["proof"]["readbacks"]["after_recovery"]["stock"] == 9
+        recovered = slot["proof"]["readbacks"]["after_recovery"]
+        if scenario == "scheduling":
+            assert len(recovered["appointments"]) == 1 and len(recovered["allocations"]) == 4
+        else:
+            assert recovered["stock"] == 9
 
 
 @pytest.mark.parametrize("revision_fixture", ("matches", "different_bytes", "absent"))
@@ -1146,3 +1154,62 @@ def test_scheduling_retains_proven_contradictions_alongside_a_result_gap():
     assert any("record ID" in gap for gap in checked["gaps"])
     assert any("allocation" in issue for issue in checked["contradictions"])
     assert any("different appointment ID" in issue for issue in checked["contradictions"])
+
+
+def _write_scheduling(root, reports=None, *, unstarted=None):
+    return write_broker_comparison(root, "comparison", reports if reports is not None else [
+        _scheduling_report(*slot) for slot in _SLOTS
+    ], scenario="scheduling", fixture_sha256=_FIXTURE, source=_SOURCE, unstarted=unstarted)
+
+
+def test_scheduling_matches_canonical_requests_across_all_four_distinct_trials(tmp_path, capsys):
+    reports = [_scheduling_report(*slot, slot=(
+        "2030-01-15T09:00:00-05:00" if slot[0] == "jetstream" else "2030-01-15T14:00:00Z"
+    )) for slot in _SLOTS]
+    index = _write_scheduling(tmp_path, reports)
+    assert index["status"] == "verified"
+    exit_code, offline = _replay_cli(tmp_path, capsys)
+    assert exit_code == 0 and offline["status"] == "verified"
+
+
+@pytest.mark.parametrize("mutation", ("return", "extra-allocation", "receipt", "stored"))
+def test_scheduling_naive_control_checks_returns_and_committed_effects_independently(mutation):
+    report = _scheduling_report("rabbitmq", ProtectionMode.NAIVE)
+    rows = report.observations
+    recovered = next(row["details"]["state"] for row in rows if row["event_type"] == "readback_observed"
+                     and row["details"]["phase"] == "after_recovery")
+    replay = next(row["details"] for row in rows if row["event_type"] == "delivery_result"
+                  and row["details"]["worker_id"] == "replacement")
+    if mutation == "return":
+        replay["result"] = {"status": "booked", "appointment_id": recovered["appointments"][0]["appointment_id"]}
+    elif mutation == "extra-allocation":
+        recovered["allocations"].append({**recovered["allocations"][0], "resource_id": "extra-resource"})
+    elif mutation == "receipt":
+        recovered["receipts"].append({"event_id": "event", "operation_id": "intent",
+                                      "operation_type": "book_appointment", "logical_consumer_id": "retry-lab"})
+    else:
+        recovered["results"].append({"operation_id": "intent", "operation_type": "book_appointment",
+                                     "result": {"status": "booked", "appointment_id": "some-booking"}})
+    checked = verification.verify_broker_trial(_scheduling_manifest(report), rows)
+    assert checked["status"] == "failed" and checked["committed_effect"] == "observed"
+    clue = {"return": "resource_conflict", "extra-allocation": "allocation", "receipt": "receipt", "stored": "result"}
+    assert any(clue[mutation] in issue for issue in checked["contradictions"])
+
+
+@pytest.mark.parametrize(("field", "clue"), (("fixture_sha256", "fixture digest"), ("source", "source identity"),
+                                            ("fault", "failure boundary"), ("dependencies", "common dependencies")))
+def test_scheduling_matrix_refuses_unmatched_trial_metadata(tmp_path, capsys, field, clue):
+    reports = [_scheduling_report(*slot) for slot in _SLOTS]
+    start = reports[1].observations[0]["details"]
+    if field == "dependencies":
+        start[field]["python"] = "3.11.12"
+    elif field == "source":
+        start[field] = {"revision": "c" * 40, "working_tree": "clean"}
+    elif field == "fault":
+        start[field] = "precommit-preack"
+    else:
+        start[field] = "d" * 64
+    index = _write_scheduling(tmp_path, reports)
+    assert index["status"] == "incomplete"
+    code, result = _replay_cli(tmp_path, capsys)
+    assert code == 2 and any(clue in gap for gap in result["gaps"])
